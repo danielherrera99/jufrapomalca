@@ -1193,8 +1193,13 @@ const Dashboard = ({ user, onLogout }) => {
     (!selectedFraternidadId && user?.fraternidadId === POMALCA_ID) ||
     (activeFraternidad?.nombre && activeFraternidad.nombre.toUpperCase().includes('POMALCA'));
 
+  const esSuperAdmin = ['superadmin', 'admin_nacional'].includes(user?.rol);
   const esAdmin = ['admin', 'superadmin', 'admin_nacional'].includes(user?.rol);
   const esConsejo = ['admin', 'superadmin', 'admin_nacional', 'consejo'].includes(user?.rol);
+
+  const modulosNacionales = useMemo(() => [
+    'OfsConfig', 'OfsFraternidades', 'Fraternidades'
+  ], []);
 
   // Módulos reservados exclusivamente para el Consejo Local y Administradores
   const modulosConsejo = useMemo(() => [
@@ -1213,8 +1218,9 @@ const Dashboard = ({ user, onLogout }) => {
     const foundModule = modules.find(m => m.id.toLowerCase() === lastSegment.toLowerCase());
     if (!foundModule) return 'Dashboard';
     if (!esConsejo && modulosConsejo.includes(foundModule.id)) return 'Dashboard';
+    if (!esSuperAdmin && modulosNacionales.includes(foundModule.id)) return 'Dashboard';
     return foundModule.id;
-  }, [location.pathname, esConsejo, modulosConsejo]);
+  }, [location.pathname, esConsejo, esSuperAdmin, modulosConsejo, modulosNacionales]);
 
   const setActiveTab = (tabId) => {
     setSearchTerm('');
@@ -1318,6 +1324,8 @@ const Dashboard = ({ user, onLogout }) => {
               {modules.filter(m => {
                 // Redes sociales actualmente exclusivas de JUFRA Pomalca
                 if (m.id === 'Redes' && !isPomalca) return false;
+                // Módulos nacionales exclusivos para SuperAdmin / Admin Nacional
+                if (modulosNacionales.includes(m.id) && !esSuperAdmin) return false;
                 return ['Solicitudes', 'Redes', 'GaleriaWeb', 'QuienesSomos', 'WebConfig', 'Campanas', 'RegistrosMascotas', 'OfsConfig', 'OfsFraternidades', 'Fraternidades'].includes(m.id);
               }).map((mod) => (
                  <a key={mod.id} href="#" onClick={(e) => { e.preventDefault(); setActiveTab(mod.id); setIsSidebarOpen(false); }}
@@ -1478,9 +1486,9 @@ const Dashboard = ({ user, onLogout }) => {
           <Route path="webconfig" element={esConsejo ? <WebConfigView /> : <Navigate to="/dashboard" />} />
           <Route path="campanas" element={esConsejo ? <CampaignsAdminView ActivityIndicator={ActivityIndicator} /> : <Navigate to="/dashboard" />} />
           <Route path="registrosmascotas" element={esConsejo ? <RegistrosMascotasAdminView /> : <Navigate to="/dashboard" />} />
-          <Route path="ofsconfig" element={esConsejo ? <OfsConfigView /> : <Navigate to="/dashboard" />} />
-          <Route path="ofsfraternidades" element={esConsejo ? <OfsFraternidadesAdminView ActivityIndicator={ActivityIndicator} /> : <Navigate to="/dashboard" />} />
-          <Route path="fraternidades" element={esConsejo ? <FraternidadesAdminView /> : <Navigate to="/dashboard" />} />
+          <Route path="ofsconfig" element={esSuperAdmin ? <OfsConfigView /> : <Navigate to="/dashboard" />} />
+          <Route path="ofsfraternidades" element={esSuperAdmin ? <OfsFraternidadesAdminView ActivityIndicator={ActivityIndicator} /> : <Navigate to="/dashboard" />} />
+          <Route path="fraternidades" element={esSuperAdmin ? <FraternidadesAdminView /> : <Navigate to="/dashboard" />} />
           <Route path="consejo" element={esConsejo ? <Consejo /> : <Navigate to="/dashboard" />} />
           <Route path="comunicacion" element={esConsejo ? <ComunicacionView ActivityIndicator={ActivityIndicator} /> : <Navigate to="/dashboard" />} />
           <Route path="mensajes" element={esConsejo ? <MensajesAdminView ActivityIndicator={ActivityIndicator} formatSafeDate={formatSafeDate} /> : <Navigate to="/dashboard" />} />
