@@ -1193,9 +1193,10 @@ const Dashboard = ({ user, onLogout }) => {
     (!selectedFraternidadId && user?.fraternidadId === POMALCA_ID) ||
     (activeFraternidad?.nombre && activeFraternidad.nombre.toUpperCase().includes('POMALCA'));
 
-  const esSuperAdmin = ['superadmin', 'admin_nacional'].includes(user?.rol);
-  const esAdmin = ['admin', 'superadmin', 'admin_nacional'].includes(user?.rol);
-  const esConsejo = ['admin', 'superadmin', 'admin_nacional', 'consejo'].includes(user?.rol);
+  const rolNormalized = String(user?.rol || '').toLowerCase().trim();
+  const esSuperAdmin = ['superadmin', 'admin_nacional'].includes(rolNormalized) || Boolean(user?.isSuperAdmin);
+  const esAdmin = ['admin', 'superadmin', 'admin_nacional'].includes(rolNormalized);
+  const esConsejo = ['admin', 'superadmin', 'admin_nacional', 'consejo'].includes(rolNormalized);
 
   const modulosNacionales = useMemo(() => [
     'OfsConfig', 'OfsFraternidades', 'Fraternidades'
@@ -1225,6 +1226,10 @@ const Dashboard = ({ user, onLogout }) => {
   const setActiveTab = (tabId) => {
     setSearchTerm('');
     if (!esConsejo && modulosConsejo.includes(tabId)) {
+      navigate('/dashboard');
+      return;
+    }
+    if (!esSuperAdmin && modulosNacionales.includes(tabId)) {
       navigate('/dashboard');
       return;
     }
@@ -1324,10 +1329,25 @@ const Dashboard = ({ user, onLogout }) => {
               {modules.filter(m => {
                 // Redes sociales actualmente exclusivas de JUFRA Pomalca
                 if (m.id === 'Redes' && !isPomalca) return false;
-                // Módulos nacionales exclusivos para SuperAdmin / Admin Nacional
-                if (modulosNacionales.includes(m.id) && !esSuperAdmin) return false;
-                return ['Solicitudes', 'Redes', 'GaleriaWeb', 'QuienesSomos', 'WebConfig', 'Campanas', 'RegistrosMascotas', 'OfsConfig', 'OfsFraternidades', 'Fraternidades'].includes(m.id);
+                return ['Solicitudes', 'Redes', 'GaleriaWeb', 'QuienesSomos', 'WebConfig', 'Campanas', 'RegistrosMascotas'].includes(m.id);
               }).map((mod) => (
+                 <a key={mod.id} href="#" onClick={(e) => { e.preventDefault(); setActiveTab(mod.id); setIsSidebarOpen(false); }}
+                  className={`nav-link ${activeTab === mod.id ? 'active' : ''}`}
+                >
+                  <span style={{ marginRight: '8px' }}>{mod.icon}</span> {mod.label}
+                </a>
+              ))}
+            </>
+          )}
+
+          {/* GRUPO: ADMINISTRACIÓN NACIONAL (EXCLUSIVO SUPERADMIN / ADMIN NACIONAL) */}
+          {esSuperAdmin && (
+            <>
+              <div className="nav-section-title" style={{ marginTop: '1.5rem', color: '#c2410c', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <span>🇵🇪</span>
+                <span>GESTIÓN NACIONAL</span>
+              </div>
+              {modules.filter(m => modulosNacionales.includes(m.id)).map((mod) => (
                  <a key={mod.id} href="#" onClick={(e) => { e.preventDefault(); setActiveTab(mod.id); setIsSidebarOpen(false); }}
                   className={`nav-link ${activeTab === mod.id ? 'active' : ''}`}
                 >
