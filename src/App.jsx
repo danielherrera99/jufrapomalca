@@ -1202,6 +1202,11 @@ const Dashboard = ({ user, onLogout }) => {
     'OfsConfig', 'OfsFraternidades', 'Fraternidades'
   ], []);
 
+  // Módulos web que actualmente son exclusivos de JUFRA Pomalca (hasta habilitar páginas independientes a otras fraternidades)
+  const modulosWebPomalca = useMemo(() => [
+    'Solicitudes', 'Redes', 'GaleriaWeb', 'QuienesSomos', 'WebConfig', 'Campanas', 'RegistrosMascotas'
+  ], []);
+
   // Módulos reservados exclusivamente para el Consejo Local y Administradores
   const modulosConsejo = useMemo(() => [
     'Consejo', 'Actas', 'Finanzas', 'Inventario', 'Solicitudes', 'Redes', 
@@ -1209,7 +1214,7 @@ const Dashboard = ({ user, onLogout }) => {
     'OfsConfig', 'OfsFraternidades', 'Fraternidades', 'Comunicacion', 'Mensajes', 'Asistente'
   ], []);
 
-  // Obtener el tab activo de la URL con protección de rol
+  // Obtener el tab activo de la URL con protección de rol y fraternidad
   const activeTab = useMemo(() => {
     const segments = location.pathname.split('/');
     const lastSegment = segments[segments.length - 1];
@@ -1220,8 +1225,9 @@ const Dashboard = ({ user, onLogout }) => {
     if (!foundModule) return 'Dashboard';
     if (!esConsejo && modulosConsejo.includes(foundModule.id)) return 'Dashboard';
     if (!esSuperAdmin && modulosNacionales.includes(foundModule.id)) return 'Dashboard';
+    if (!isPomalca && modulosWebPomalca.includes(foundModule.id)) return 'Dashboard';
     return foundModule.id;
-  }, [location.pathname, esConsejo, esSuperAdmin, modulosConsejo, modulosNacionales]);
+  }, [location.pathname, esConsejo, esSuperAdmin, isPomalca, modulosConsejo, modulosNacionales, modulosWebPomalca]);
 
   const setActiveTab = (tabId) => {
     setSearchTerm('');
@@ -1230,6 +1236,10 @@ const Dashboard = ({ user, onLogout }) => {
       return;
     }
     if (!esSuperAdmin && modulosNacionales.includes(tabId)) {
+      navigate('/dashboard');
+      return;
+    }
+    if (!isPomalca && modulosWebPomalca.includes(tabId)) {
       navigate('/dashboard');
       return;
     }
@@ -1322,15 +1332,11 @@ const Dashboard = ({ user, onLogout }) => {
             </a>
           ))}
 
-          {/* GRUPO: GESTIÓN WEB (SOLO CONSEJO Y ADMIN) */}
-          {esConsejo && (
+          {/* GRUPO: GESTIÓN WEB (EXCLUSIVO JUFRA POMALCA HASTA HABILITAR PÁGINAS A OTRAS FRATERNIDADES) */}
+          {esConsejo && isPomalca && (
             <>
-              <div className="nav-section-title" style={{ marginTop: '1.5rem' }}>GESTIÓN WEB</div>
-              {modules.filter(m => {
-                // Redes sociales actualmente exclusivas de JUFRA Pomalca
-                if (m.id === 'Redes' && !isPomalca) return false;
-                return ['Solicitudes', 'Redes', 'GaleriaWeb', 'QuienesSomos', 'WebConfig', 'Campanas', 'RegistrosMascotas'].includes(m.id);
-              }).map((mod) => (
+              <div className="nav-section-title" style={{ marginTop: '1.5rem' }}>GESTIÓN WEB (POMALCA)</div>
+              {modules.filter(m => modulosWebPomalca.includes(m.id)).map((mod) => (
                  <a key={mod.id} href="#" onClick={(e) => { e.preventDefault(); setActiveTab(mod.id); setIsSidebarOpen(false); }}
                   className={`nav-link ${activeTab === mod.id ? 'active' : ''}`}
                 >
@@ -1498,23 +1504,23 @@ const Dashboard = ({ user, onLogout }) => {
           <Route path="espiritu" element={<EspirituView />} />
 
           {/* Vistas exclusivas de Consejo y Administración */}
-          <Route path="actas" element={esConsejo ? <ActasView formatSafeDate={formatSafeDate} ActivityIndicator={ActivityIndicator} /> : <Navigate to="/dashboard" />} />
-          <Route path="finanzas" element={esConsejo ? <FinanzasView formatSafeDate={formatSafeDate} ActivityIndicator={ActivityIndicator} /> : <Navigate to="/dashboard" />} />
-          <Route path="inventario" element={esAdmin ? <InventarioView ActivityIndicator={ActivityIndicator} formatSafeDate={formatSafeDate} /> : <Navigate to="/dashboard" />} />
-          <Route path="solicitudes" element={esConsejo ? <SolicitudesView formatSafeDate={formatSafeDate} /> : <Navigate to="/dashboard" />} />
-          <Route path="redes" element={esConsejo ? <RedesAdminView /> : <Navigate to="/dashboard" />} />
-          <Route path="webconfig" element={esConsejo ? <WebConfigView /> : <Navigate to="/dashboard" />} />
-          <Route path="campanas" element={esConsejo ? <CampaignsAdminView ActivityIndicator={ActivityIndicator} /> : <Navigate to="/dashboard" />} />
-          <Route path="registrosmascotas" element={esConsejo ? <RegistrosMascotasAdminView /> : <Navigate to="/dashboard" />} />
-          <Route path="ofsconfig" element={esSuperAdmin ? <OfsConfigView /> : <Navigate to="/dashboard" />} />
-          <Route path="ofsfraternidades" element={esSuperAdmin ? <OfsFraternidadesAdminView ActivityIndicator={ActivityIndicator} /> : <Navigate to="/dashboard" />} />
-          <Route path="fraternidades" element={esSuperAdmin ? <FraternidadesAdminView /> : <Navigate to="/dashboard" />} />
-          <Route path="consejo" element={esConsejo ? <Consejo /> : <Navigate to="/dashboard" />} />
-          <Route path="comunicacion" element={esConsejo ? <ComunicacionView ActivityIndicator={ActivityIndicator} /> : <Navigate to="/dashboard" />} />
-          <Route path="mensajes" element={esConsejo ? <MensajesAdminView ActivityIndicator={ActivityIndicator} formatSafeDate={formatSafeDate} /> : <Navigate to="/dashboard" />} />
-          <Route path="asistente" element={esConsejo ? <AsistenteIAView /> : <Navigate to="/dashboard" />} />
-          <Route path="galeriaweb" element={esConsejo ? <GaleriaWebAdminView /> : <Navigate to="/dashboard" />} />
-          <Route path="quienessomos" element={esConsejo ? <QuienesSomosView /> : <Navigate to="/dashboard" />} />
+          <Route path="actas" element={esConsejo ? <ActasView formatSafeDate={formatSafeDate} ActivityIndicator={ActivityIndicator} /> : <Navigate to="/dashboard" replace />} />
+          <Route path="finanzas" element={esConsejo ? <FinanzasView formatSafeDate={formatSafeDate} ActivityIndicator={ActivityIndicator} /> : <Navigate to="/dashboard" replace />} />
+          <Route path="inventario" element={esAdmin ? <InventarioView ActivityIndicator={ActivityIndicator} formatSafeDate={formatSafeDate} /> : <Navigate to="/dashboard" replace />} />
+          <Route path="solicitudes" element={esConsejo && isPomalca ? <SolicitudesView formatSafeDate={formatSafeDate} /> : <Navigate to="/dashboard" replace />} />
+          <Route path="redes" element={esConsejo && isPomalca ? <RedesAdminView /> : <Navigate to="/dashboard" replace />} />
+          <Route path="webconfig" element={esConsejo && isPomalca ? <WebConfigView /> : <Navigate to="/dashboard" replace />} />
+          <Route path="campanas" element={esConsejo && isPomalca ? <CampaignsAdminView ActivityIndicator={ActivityIndicator} /> : <Navigate to="/dashboard" replace />} />
+          <Route path="registrosmascotas" element={esConsejo && isPomalca ? <RegistrosMascotasAdminView /> : <Navigate to="/dashboard" replace />} />
+          <Route path="ofsconfig" element={esSuperAdmin ? <OfsConfigView /> : <Navigate to="/dashboard" replace />} />
+          <Route path="ofsfraternidades" element={esSuperAdmin ? <OfsFraternidadesAdminView ActivityIndicator={ActivityIndicator} /> : <Navigate to="/dashboard" replace />} />
+          <Route path="fraternidades" element={esSuperAdmin ? <FraternidadesAdminView /> : <Navigate to="/dashboard" replace />} />
+          <Route path="consejo" element={esConsejo ? <Consejo /> : <Navigate to="/dashboard" replace />} />
+          <Route path="comunicacion" element={esConsejo ? <ComunicacionView ActivityIndicator={ActivityIndicator} /> : <Navigate to="/dashboard" replace />} />
+          <Route path="mensajes" element={esConsejo ? <MensajesAdminView ActivityIndicator={ActivityIndicator} formatSafeDate={formatSafeDate} /> : <Navigate to="/dashboard" replace />} />
+          <Route path="asistente" element={esConsejo ? <AsistenteIAView /> : <Navigate to="/dashboard" replace />} />
+          <Route path="galeriaweb" element={esConsejo && isPomalca ? <GaleriaWebAdminView /> : <Navigate to="/dashboard" replace />} />
+          <Route path="quienessomos" element={esConsejo && isPomalca ? <QuienesSomosView /> : <Navigate to="/dashboard" replace />} />
         </Routes>
         </div>
 
