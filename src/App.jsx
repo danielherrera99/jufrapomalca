@@ -44,6 +44,7 @@ import FinanzasView from './components/views/FinanzasView';
 import RegistrosMascotasAdminView from './components/views/RegistrosMascotasAdminView';
 import InventarioView from './components/views/InventarioView';
 import MantenimientoView from './components/views/MantenimientoView';
+import MiPortalWebView from './components/views/MiPortalWebView';
 import { FraternidadProvider, useFraternidad, POMALCA_ID } from './context/FraternidadContext';
 import FraternidadSelector from './components/FraternidadSelector';
 import { format, parseISO } from 'date-fns';
@@ -1178,6 +1179,7 @@ const modules = [
   { id: 'WebConfig', label: 'Web Institucional', icon: '🌐' },
   { id: 'Campanas', label: 'Gestor de Campañas', icon: '🎯' },
   { id: 'RegistrosMascotas', label: 'Registro de Mascotas', icon: '🐾' },
+  { id: 'MiPortalWeb', label: 'Mi Portal Web', icon: '🌐' },
   { id: 'OfsConfig', label: 'Configuración OFS', icon: '☦️' },
   { id: 'OfsFraternidades', label: 'Fraternidades OFS', icon: '🕊️' },
   { id: 'Fraternidades', label: 'JUFRA Perú', icon: '🇵🇪' },
@@ -1211,7 +1213,7 @@ const Dashboard = ({ user, onLogout }) => {
   const modulosConsejo = useMemo(() => [
     'Consejo', 'Actas', 'Finanzas', 'Inventario', 'Solicitudes', 'Redes', 
     'GaleriaWeb', 'QuienesSomos', 'WebConfig', 'Campanas', 'RegistrosMascotas', 
-    'OfsConfig', 'OfsFraternidades', 'Fraternidades', 'Comunicacion', 'Mensajes', 'Asistente'
+    'MiPortalWeb', 'OfsConfig', 'OfsFraternidades', 'Fraternidades', 'Comunicacion', 'Mensajes', 'Asistente'
   ], []);
 
   // Obtener el tab activo de la URL con protección de rol y fraternidad
@@ -1331,6 +1333,20 @@ const Dashboard = ({ user, onLogout }) => {
               <span style={{ marginRight: '8px' }}>{mod.icon}</span> {mod.label}
             </a>
           ))}
+
+          {/* GRUPO: GESTIÓN WEB LOCAL (PARA OTRAS FRATERNIDADES O CUANDO SE GESTIONA OTRA SEDE) */}
+          {esConsejo && !isPomalca && selectedFraternidadId !== 'all-peru' && (
+            <>
+              <div className="nav-section-title" style={{ marginTop: '1.5rem', color: '#ea580c' }}>MI WEB LOCAL</div>
+              <a 
+                href="#" 
+                onClick={(e) => { e.preventDefault(); setActiveTab('MiPortalWeb'); setIsSidebarOpen(false); }}
+                className={`nav-link ${activeTab === 'MiPortalWeb' ? 'active' : ''}`}
+              >
+                <span style={{ marginRight: '8px' }}>🌐</span> Mi Portal Web
+              </a>
+            </>
+          )}
 
           {/* GRUPO: GESTIÓN WEB (EXCLUSIVO JUFRA POMALCA HASTA HABILITAR PÁGINAS A OTRAS FRATERNIDADES) */}
           {esConsejo && isPomalca && (
@@ -1519,6 +1535,7 @@ const Dashboard = ({ user, onLogout }) => {
           <Route path="comunicacion" element={esConsejo ? <ComunicacionView ActivityIndicator={ActivityIndicator} /> : <Navigate to="/dashboard" replace />} />
           <Route path="mensajes" element={esConsejo ? <MensajesAdminView ActivityIndicator={ActivityIndicator} formatSafeDate={formatSafeDate} /> : <Navigate to="/dashboard" replace />} />
           <Route path="asistente" element={esConsejo ? <AsistenteIAView /> : <Navigate to="/dashboard" replace />} />
+          <Route path="miportalweb" element={esConsejo ? <MiPortalWebView user={user} setActiveTab={setActiveTab} /> : <Navigate to="/dashboard" replace />} />
           <Route path="galeriaweb" element={esConsejo && isPomalca ? <GaleriaWebAdminView /> : <Navigate to="/dashboard" replace />} />
           <Route path="quienessomos" element={esConsejo && isPomalca ? <QuienesSomosView /> : <Navigate to="/dashboard" replace />} />
         </Routes>
