@@ -1232,7 +1232,6 @@ const Dashboard = ({ user, onLogout }) => {
   }, [location.pathname, esConsejo, esSuperAdmin, isPomalca, modulosConsejo, modulosNacionales, modulosWebPomalca]);
 
   const setActiveTab = (tabId) => {
-    setSearchTerm('');
     if (!esConsejo && modulosConsejo.includes(tabId)) {
       navigate('/dashboard');
       return;
@@ -1248,7 +1247,6 @@ const Dashboard = ({ user, onLogout }) => {
     if (tabId === 'Dashboard') navigate('/dashboard');
     else navigate(`/dashboard/${tabId.toLowerCase()}`);
   };
-  const [searchTerm, setSearchTerm] = useState('');
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
   const formatSafeDate = (dateStr, fmt = 'dd MMM yyyy') => {
@@ -1442,33 +1440,6 @@ const Dashboard = ({ user, onLogout }) => {
             </div>
             
             <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexShrink: 0, flexWrap: 'nowrap' }}>
-              <div style={{ position: 'relative', width: '200px' }}>
-                <span style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', display: 'flex', alignItems: 'center', color: '#78716c', pointerEvents: 'none' }}>
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                    <circle cx="11" cy="11" r="8"/>
-                    <line x1="21" y1="21" x2="16.65" y2="16.65"/>
-                  </svg>
-                </span>
-                <input 
-                  type="text" 
-                  placeholder="Buscar hermano o tema..." 
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  style={{
-                    width: '100%',
-                    height: '32px',
-                    padding: '0 10px 0 30px',
-                    borderRadius: '8px',
-                    border: '1px solid #e7e5e4',
-                    backgroundColor: '#ffffff',
-                    fontSize: '0.78rem',
-                    color: '#1c1917',
-                    outline: 'none',
-                    boxSizing: 'border-box'
-                  }}
-                />
-              </div>
-
               <a 
                 href="/" 
                 target="_blank" 
