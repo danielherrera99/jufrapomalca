@@ -29,7 +29,8 @@ const ItemReadModal = ({
   formatSafeDate, 
   getTipoIcon, 
   SafeImage, 
-  ActivityIndicator 
+  ActivityIndicator,
+  onEditItem
 }) => {
   if (!readItem) return null;
 
@@ -610,47 +611,247 @@ const ItemReadModal = ({
             </div>
           </>
         ) : (
-          <>
+          <div style={{ display: 'flex', flexDirection: 'column', maxHeight: '92vh', overflow: 'hidden' }}>
+            {/* Barra superior fina o imagen de portada */}
             {readItem.imagen ? (
-              <SafeImg src={readItem.imagen.replace('http://', 'https://')} style={{ width: '100%', minHeight: '220px', maxHeight: '220px' }} fallbackIcon="🖼️" />
+              <div style={{ maxHeight: '220px', overflow: 'hidden', borderBottom: '1px solid #f0e8e0', flexShrink: 0 }}>
+                <SafeImg
+                  src={String(readItem.imagen).replace('http://', 'https://')}
+                  style={{ width: '100%', height: '220px', objectFit: 'cover', display: 'block' }}
+                  fallbackIcon="🖼️"
+                />
+              </div>
             ) : (
-               <div style={{ width: '100%', minHeight: '80px', background: 'linear-gradient(135deg, var(--primary), var(--secondary))' }}></div>
+              <div
+                style={{
+                  height: '6px',
+                  width: '100%',
+                  background: 'linear-gradient(90deg, #c2410c 0%, #ea580c 50%, #78350f 100%)',
+                  flexShrink: 0,
+                }}
+              />
             )}
-            <div style={{ padding: '2rem', overflowY: 'auto' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1rem' }}>
-                <span style={{ fontSize: '0.85rem', background: readItem.prioridad === 'alta' ? '#F44336' : 'rgba(0,0,0,0.05)', color: readItem.prioridad === 'alta' ? 'white' : 'var(--text-main)', padding: '5px 12px', borderRadius: '20px', fontWeight: 'bold' }}>
-                  {safeGetTipoIcon(readItem.tipo)} {readItem.tipo ? readItem.tipo.toUpperCase() : 'GENERAL'}
-                </span>
-                {readItem.destacado && <span style={{ fontSize: '1.2rem', color: '#ffb300', fontWeight: 'bold' }}>⭐ Destacado</span>}
-              </div>
-              
-              <h2 style={{ fontSize: '1.8rem', color: 'var(--primary)', marginBottom: '1rem', lineHeight: 1.2 }}>{readItem.titulo}</h2>
-              <div style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginBottom: '1.5rem', display: 'flex', gap: '2rem', borderBottom: '1px solid var(--border)', paddingBottom: '1rem' }}>
-                 <span>De: <b>{readItem.autor ? `${readItem.autor.nombre}` : 'Administrador JUFRA'}</b></span>
-                 <span>👁️ {readItem.vistas || 0} vistas</span>
-              </div>
-              
-              <p style={{ fontSize: '1.05rem', color: 'var(--text-main)', lineHeight: 1.6, whiteSpace: 'pre-line', maxHeight: '35vh', overflowY: 'auto', paddingRight: '1rem' }}>
-                {readItem.contenido}
-              </p>
 
-              {readItem.ubicacion && readItem.ubicacion.lat && readItem.ubicacion.lng && (
-                <div style={{ marginTop: '1.5rem' }}>
-                  <h4 style={{ color: 'var(--text-muted)', marginBottom: '0.5rem', fontSize: '0.9rem' }}>📍 Mapa de Ubicación</h4>
-                  <iframe
-                    width="100%"
-                    height="200"
-                    style={{ border: '1px solid var(--border)', borderRadius: '8px' }}
-                    src={`https://maps.google.com/maps?q=${readItem.ubicacion.lat},${readItem.ubicacion.lng}&z=15&output=embed`}
-                  ></iframe>
+            {/* Contenido del detalle */}
+            <div style={{ padding: '22px 26px', overflowY: 'auto', flex: 1 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
+                <div style={{ flex: 1 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '6px', fontSize: '0.8rem', fontWeight: 600, marginBottom: '6px' }}>
+                    <span style={{ color: '#c2410c', textTransform: 'capitalize' }}>
+                      {readItem.tipo === 'formacion' ? 'Formación' : readItem.tipo === 'evento' ? 'Eventos' : (readItem.tipo || 'General')}
+                    </span>
+                    <span style={{ color: '#b8aba0' }}>·</span>
+                    <span style={{ color: '#78695e' }}>
+                      Prioridad {readItem.prioridad === 'alta' ? 'Alta' : 'Normal'}
+                    </span>
+                    {readItem.destacado && (
+                      <>
+                        <span style={{ color: '#b8aba0' }}>·</span>
+                        <span style={{ color: '#d97706' }}>Destacado</span>
+                      </>
+                    )}
+                  </div>
+
+                  <h2 style={{ margin: '0 0 8px 0', fontSize: '1.35rem', fontWeight: 700, color: '#1c140f', lineHeight: 1.25 }}>
+                    {readItem.titulo}
+                  </h2>
+
+                  <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px', fontSize: '0.82rem', color: '#78695e', paddingBottom: '14px', borderBottom: '1px solid #f0e8e0' }}>
+                    <span>
+                      De:{' '}
+                      <strong style={{ color: '#1c140f' }}>
+                        {readItem.autor
+                          ? `${readItem.autor.nombre || ''} ${readItem.autor.apellido || ''}`.trim()
+                          : 'Administrador JUFRA'}
+                      </strong>
+                    </span>
+                    <span style={{ color: '#b8aba0' }}>·</span>
+                    <span>
+                      {readItem.esNacional || readItem.es_nacional
+                        ? 'Todo el Perú (Nacional)'
+                        : readItem.destinatarios === 'consejo'
+                        ? 'Solo Consejo'
+                        : readItem.destinatarios === 'formacion'
+                        ? 'Equipo Formación'
+                        : readItem.destinatarios === 'promesados'
+                        ? 'Promesados'
+                        : 'Toda la Fraternidad'}
+                    </span>
+                    <span style={{ color: '#b8aba0' }}>·</span>
+                    <span>{readItem.vistas || 0} vistas</span>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setReadItem(null)}
+                  aria-label="Cerrar"
+                  style={{
+                    width: '32px',
+                    height: '32px',
+                    borderRadius: '8px',
+                    border: 'none',
+                    backgroundColor: '#f7f3ee',
+                    color: '#574a40',
+                    fontSize: '1.1rem',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  ×
+                </button>
+              </div>
+
+              <div
+                style={{
+                  marginTop: '16px',
+                  fontSize: '0.92rem',
+                  color: '#3d3128',
+                  lineHeight: 1.65,
+                  whiteSpace: 'pre-line',
+                }}
+              >
+                {readItem.contenido}
+              </div>
+
+              {(readItem.lugar || (readItem.ubicacion?.lat && readItem.ubicacion?.lng)) && (
+                <div
+                  style={{
+                    marginTop: '18px',
+                    padding: '12px 15px',
+                    borderRadius: '12px',
+                    border: '1px solid #e8dfd6',
+                    backgroundColor: '#ffffff',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '12px',
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                    <svg
+                      width="18"
+                      height="18"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="#c2410c"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      style={{ flexShrink: 0 }}
+                    >
+                      <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+                      <circle cx="12" cy="10" r="3" />
+                    </svg>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: '0.86rem', fontWeight: 600, color: '#1c140f' }}>
+                        {readItem.lugar || 'Ubicación del encuentro'}
+                      </div>
+                      {readItem.ubicacion?.lat && readItem.ubicacion?.lng && (
+                        <div style={{ fontSize: '0.77rem', color: '#8a7a6e', marginTop: '2px', fontFamily: 'monospace' }}>
+                          {Number(readItem.ubicacion.lat).toFixed(4)}, {Number(readItem.ubicacion.lng).toFixed(4)}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {readItem.ubicacion?.lat && readItem.ubicacion?.lng && (
+                    <a
+                      href={`https://www.openstreetmap.org/?mlat=${readItem.ubicacion.lat}&mlon=${readItem.ubicacion.lng}#map=16/${readItem.ubicacion.lat}/${readItem.ubicacion.lng}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      style={{
+                        padding: '6px 12px',
+                        borderRadius: '8px',
+                        border: '1px solid #e4dbd2',
+                        backgroundColor: '#faf7f4',
+                        color: '#2c1e16',
+                        fontSize: '0.78rem',
+                        fontWeight: 600,
+                        textDecoration: 'none',
+                        flexShrink: 0,
+                      }}
+                    >
+                      Abrir mapa ↗
+                    </a>
+                  )}
                 </div>
               )}
-              
-              <div style={{ marginTop: '2rem', display: 'flex', justifyContent: 'flex-end', borderTop: '1px solid var(--border)', paddingTop: '1.5rem' }}>
-                 <button className="btn btn-primary" style={{ width: 'auto' }} onClick={() => setReadItem(null)}>Entendido</button>
-              </div>
             </div>
-          </>
+
+            {/* Pie del modal */}
+            <div
+              style={{
+                padding: '14px 26px',
+                backgroundColor: '#fcfaf8',
+                borderTop: '1px solid #f0e8e0',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: onEditItem ? 'space-between' : 'flex-end',
+                gap: '10px',
+                flexShrink: 0,
+              }}
+            >
+              {onEditItem && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = readItem;
+                    setReadItem(null);
+                    onEditItem(target);
+                  }}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    padding: '8px 15px',
+                    borderRadius: '9px',
+                    border: '1px solid #e4dbd2',
+                    backgroundColor: '#ffffff',
+                    color: '#2c1e16',
+                    fontSize: '0.84rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <svg
+                    width="13"
+                    height="13"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="#6b5e54"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+                  </svg>
+                  <span>Editar anuncio</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setReadItem(null)}
+                style={{
+                  backgroundColor: '#c2410c',
+                  color: '#ffffff',
+                  border: 'none',
+                  borderRadius: '9px',
+                  padding: '9px 20px',
+                  fontSize: '0.85rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                Entendido
+              </button>
+            </div>
+          </div>
         )}
       </div>
     </div>

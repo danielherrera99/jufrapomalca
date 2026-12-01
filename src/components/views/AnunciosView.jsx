@@ -579,6 +579,7 @@ const AnunciosView = ({ user }) => {
           activeTab="Anuncios"
           getTipoIcon={getTipoIcon}
           SafeImage={SafeImage}
+          onEditItem={canModifyItem(readItem) ? openEditModal : undefined}
         />
       )}
     </div>
