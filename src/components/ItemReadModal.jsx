@@ -2,6 +2,7 @@ import { getImageUrl } from '../config/api';
 import React from 'react';
 import api from '../config/api';
 import DefaultSafeImage from './SafeImage';
+import EventoArtwork from './EventoArtwork';
 
 const defaultGetTipoIcon = (tipo) => {
   switch (tipo) {
@@ -97,248 +98,352 @@ const ItemReadModal = ({
             </div>
           </>
         ) : activeTab === 'Eventos' ? (
-          <div style={{ display: 'flex', flexDirection: 'column', maxHeight: '90vh', overflowY: 'auto' }}>
-            {/* Modal Header */}
-            <div style={{
-              padding: '24px 28px 16px',
-              borderBottom: '1px solid #f1f5f9',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'flex-start',
-              gap: '16px',
-              position: 'relative'
-            }}>
+          <div style={{ display: 'flex', flexDirection: 'column', maxHeight: '92vh', overflow: 'hidden' }}>
+            {/* Header */}
+            <div
+              style={{
+                padding: '20px 26px 16px',
+                borderBottom: '1px solid #f0e8e0',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'flex-start',
+                gap: '14px',
+                flexShrink: 0,
+              }}
+            >
               <div style={{ flex: 1 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px', flexWrap: 'wrap' }}>
-                  <span style={{
-                    fontSize: '0.75rem',
-                    background: 'linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%)',
-                    color: 'white',
-                    padding: '4px 12px',
-                    borderRadius: '20px',
-                    fontWeight: 700,
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.04em',
-                    boxShadow: '0 2px 8px rgba(124,58,237,0.25)'
-                  }}>
-                    📅 DETALLE DEL EVENTO
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: '6px',
+                    fontSize: '0.8rem',
+                    fontWeight: 600,
+                    marginBottom: '6px',
+                  }}
+                >
+                  <span style={{ color: '#c2410c' }}>
+                    Detalle del evento ·{' '}
+                    {readItem.tipo === 'misa'
+                      ? 'Misa'
+                      : readItem.tipo === 'reunion'
+                      ? 'Reunión'
+                      : readItem.tipo === 'formacion'
+                      ? 'Formación'
+                      : readItem.tipo === 'retiro'
+                      ? 'Retiro'
+                      : readItem.tipo === 'fraternidad'
+                      ? 'Fraternidad'
+                      : 'Evento'}
                   </span>
-                  {readItem.tipo && (
-                    <span style={{
-                      fontSize: '0.75rem',
-                      background: '#f1f5f9',
-                      color: '#475569',
-                      padding: '4px 10px',
-                      borderRadius: '20px',
-                      fontWeight: 600,
-                      textTransform: 'uppercase'
-                    }}>
-                      {readItem.tipo}
-                    </span>
-                  )}
+                  <span style={{ color: '#b8aba0' }}>·</span>
+                  <span style={{ color: '#78695e' }}>
+                    {readItem.visibilidad === 'app'
+                      ? 'Solo App (Interno)'
+                      : readItem.visibilidad === 'web'
+                      ? 'Solo Web (Público)'
+                      : readItem.visibilidad === 'consejo'
+                      ? 'Solo Consejo'
+                      : 'Ambos (App y Web)'}
+                  </span>
                 </div>
 
-                <h2 style={{
-                  margin: '0 0 12px 0',
-                  color: '#1e293b',
-                  fontSize: '1.45rem',
-                  fontWeight: 800,
-                  lineHeight: 1.3,
-                  letterSpacing: '-0.01em'
-                }}>
+                <h2
+                  style={{
+                    margin: 0,
+                    fontSize: '1.32rem',
+                    fontWeight: 700,
+                    color: '#1c140f',
+                    lineHeight: 1.25,
+                  }}
+                >
                   {readItem.titulo}
                 </h2>
-
-                <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
-                  <span style={{
-                    fontSize: '0.85rem',
-                    color: '#ef4444',
-                    fontWeight: 700,
-                    background: '#fef2f2',
-                    padding: '4px 10px',
-                    borderRadius: '8px',
-                    border: '1px solid #fee2e2'
-                  }}>
-                    🕒 {readItem.hora || 'Todo el día'}
-                  </span>
-                  <span style={{
-                    fontSize: '0.85rem',
-                    color: '#475569',
-                    fontWeight: 600,
-                    background: '#f8fafc',
-                    padding: '4px 10px',
-                    borderRadius: '8px',
-                    border: '1px solid #e2e8f0'
-                  }}>
-                    📍 {readItem.lugar || 'Sede Jufra'}
-                  </span>
-                  {readItem.fecha && (
-                    <span style={{
-                      fontSize: '0.85rem',
-                      color: '#7c3aed',
-                      fontWeight: 600,
-                      background: '#f5f3ff',
-                      padding: '4px 10px',
-                      borderRadius: '8px',
-                      border: '1px solid #ddd6fe'
-                    }}>
-                      📅 {safeFormatDate(readItem.fecha)}
-                    </span>
-                  )}
-                </div>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
                 <button
-                  className="btn"
-                  style={{
-                    background: '#f8fafc',
-                    border: '1px solid #e2e8f0',
-                    color: '#475569',
-                    padding: '6px 12px',
-                    borderRadius: '8px',
-                    fontSize: '0.82rem',
-                    fontWeight: 600,
-                    cursor: 'pointer'
-                  }}
+                  type="button"
                   onClick={() => window.print()}
-                >
-                  🖨️ Imprimir
-                </button>
-                <button
-                  onClick={() => setReadItem(null)}
                   style={{
-                    background: '#f1f5f9',
-                    border: 'none',
-                    borderRadius: '50%',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    padding: '7px 13px',
+                    borderRadius: '8px',
+                    border: '1px solid #e4dbd2',
+                    backgroundColor: '#f7f3ee',
+                    color: '#2c1e16',
+                    fontSize: '0.8rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <polyline points="6 9 6 2 18 2 18 9" />
+                    <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                    <rect width="12" height="8" x="6" y="14" />
+                  </svg>
+                  <span>Imprimir</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setReadItem(null)}
+                  aria-label="Cerrar"
+                  style={{
                     width: '32px',
                     height: '32px',
-                    fontSize: '1rem',
+                    borderRadius: '8px',
+                    border: 'none',
+                    backgroundColor: '#f7f3ee',
+                    color: '#574a40',
+                    fontSize: '1.1rem',
                     cursor: 'pointer',
-                    color: '#64748b',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    transition: 'all 0.15s ease'
                   }}
                 >
-                  ✕
+                  ×
                 </button>
               </div>
             </div>
 
-            {/* Modal Body */}
-            <div style={{ padding: '24px 28px', flex: 1 }}>
-              {readItem.imagenUrl && (
-                <div style={{
-                  width: '100%',
-                  height: '240px',
-                  borderRadius: '14px',
-                  overflow: 'hidden',
-                  marginBottom: '20px',
-                  boxShadow: '0 4px 16px rgba(0,0,0,0.08)',
-                  border: '1px solid #e2e8f0'
-                }}>
-                  <img
-                    src={readItem.imagenUrl}
-                    alt={readItem.titulo}
-                    style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-                  />
-                </div>
-              )}
+            {/* Body */}
+            <div style={{ padding: '20px 26px', overflowY: 'auto', flex: 1 }}>
+              {/* Fecha, Hora, Lugar */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '16px', fontSize: '0.85rem', color: '#4a3d33' }}>
+                <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#c2410c" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <rect width="18" height="18" x="3" y="4" rx="2" ry="2" />
+                      <line x1="16" x2="16" y1="2" y2="6" />
+                      <line x1="8" x2="8" y1="2" y2="6" />
+                      <line x1="3" x2="21" y1="10" y2="10" />
+                    </svg>
+                    <span>
+                      {readItem.fecha
+                        ? (() => {
+                            const m = String(readItem.fecha).match(/^(\d{4}-\d{2}-\d{2})/);
+                            const dt = m ? new Date(`${m[1]}T12:00:00`) : new Date(readItem.fecha);
+                            const str = dt.toLocaleDateString('es-ES', {
+                              weekday: 'long',
+                              day: 'numeric',
+                              month: 'long',
+                              year: 'numeric',
+                            });
+                            return str.charAt(0).toUpperCase() + str.slice(1);
+                          })()
+                        : 'Sin fecha'}
+                    </span>
+                  </span>
 
-              <div style={{
-                background: '#f8fafc',
-                padding: '20px',
-                borderRadius: '14px',
-                border: '1px solid #e2e8f0',
-                marginBottom: '16px'
-              }}>
-                <h3 style={{
-                  margin: '0 0 10px 0',
-                  color: '#7c3aed',
-                  fontSize: '0.98rem',
-                  fontWeight: 700,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px'
-                }}>
-                  ℹ️ Acerca de este evento
-                </h3>
-                <p style={{
-                  fontSize: '0.95rem',
-                  color: '#334155',
-                  lineHeight: '1.65',
-                  whiteSpace: 'pre-line',
-                  margin: 0
-                }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#d97706" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <circle cx="12" cy="12" r="10" />
+                      <polyline points="12 6 12 12 16 14" />
+                    </svg>
+                    <span>{readItem.hora ? `${readItem.hora} hrs` : 'Todo el día'}</span>
+                  </span>
+                </div>
+
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#15803d" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+                    <circle cx="12" cy="10" r="3" />
+                  </svg>
+                  <span>{readItem.lugar || 'Sede JUFRA'}</span>
+                </div>
+              </div>
+
+              {/* Portada o Ilustración */}
+              <div
+                style={{
+                  borderRadius: '12px',
+                  overflow: 'hidden',
+                  border: '1px solid #ece4dc',
+                  marginBottom: '16px',
+                  backgroundColor: '#faf7f4',
+                }}
+              >
+                {readItem.imagenUrl ? (
+                  <img
+                    src={String(readItem.imagenUrl).replace('http://', 'https://')}
+                    alt={readItem.titulo}
+                    style={{ width: '100%', height: '210px', objectFit: 'cover', display: 'block' }}
+                  />
+                ) : (
+                  <EventoArtwork tipo={readItem.tipo} height={190} />
+                )}
+              </div>
+
+              {/* Acerca de este evento */}
+              <div
+                style={{
+                  padding: '15px 18px',
+                  borderRadius: '12px',
+                  border: '1px solid #ece4dc',
+                  backgroundColor: '#ffffff',
+                  marginBottom: '14px',
+                }}
+              >
+                <h4
+                  style={{
+                    margin: '0 0 6px 0',
+                    color: '#c2410c',
+                    fontSize: '0.84rem',
+                    fontWeight: 700,
+                  }}
+                >
+                  Acerca de este evento
+                </h4>
+                <p
+                  style={{
+                    margin: 0,
+                    fontSize: '0.88rem',
+                    color: '#3d3128',
+                    lineHeight: 1.6,
+                    whiteSpace: 'pre-line',
+                  }}
+                >
                   {readItem.descripcion || 'Sin descripción detallada.'}
                 </p>
               </div>
 
-              {readItem.ubicacion && readItem.ubicacion.lat && (
-                <div style={{
-                  background: 'linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%)',
-                  padding: '16px 20px',
-                  borderRadius: '14px',
-                  border: '1px solid #ddd6fe',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  flexWrap: 'wrap',
-                  gap: '12px'
-                }}>
-                  <div>
-                    <h4 style={{ margin: '0 0 4px 0', color: '#6d28d9', fontSize: '0.96rem', fontWeight: 700 }}>
-                      📍 Ubicación en Mapa
-                    </h4>
-                    <p style={{ margin: 0, color: '#64748b', fontSize: '0.84rem' }}>
-                      Coordenadas registradas para navegación
-                    </p>
+              {/* Ubicación en mapa */}
+              {readItem.ubicacion && readItem.ubicacion.lat && readItem.ubicacion.lng && (
+                <div
+                  style={{
+                    padding: '14px 16px',
+                    borderRadius: '12px',
+                    border: '1px solid #e8dfd6',
+                    backgroundColor: '#faf7f4',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: '12px',
+                  }}
+                >
+                  <div style={{ minWidth: 0 }}>
+                    <div
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        fontSize: '0.86rem',
+                        fontWeight: 700,
+                        color: '#1c140f',
+                      }}
+                    >
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#c2410c" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+                        <circle cx="12" cy="10" r="3" />
+                      </svg>
+                      <span>Ubicación en mapa</span>
+                    </div>
+                    <div style={{ fontSize: '0.8rem', color: '#6b5e54', marginTop: '3px' }}>
+                      {readItem.lugar || 'Punto geográfico'}
+                    </div>
+                    <div style={{ fontSize: '0.76rem', color: '#8a7a6e', marginTop: '2px', fontFamily: 'monospace' }}>
+                      {Number(readItem.ubicacion.lat).toFixed(4)}, {Number(readItem.ubicacion.lng).toFixed(4)}
+                    </div>
                   </div>
+
                   <a
                     href={`https://www.google.com/maps/search/?api=1&query=${readItem.ubicacion.lat},${readItem.ubicacion.lng}`}
                     target="_blank"
                     rel="noreferrer"
                     style={{
-                      textDecoration: 'none',
-                      background: 'linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%)',
-                      color: 'white',
-                      fontWeight: 600,
-                      fontSize: '0.88rem',
-                      padding: '10px 18px',
-                      borderRadius: '10px',
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: '6px',
-                      boxShadow: '0 4px 12px rgba(109,40,217,0.25)'
+                      backgroundColor: '#c2410c',
+                      color: '#ffffff',
+                      padding: '9px 16px',
+                      borderRadius: '9px',
+                      fontSize: '0.82rem',
+                      fontWeight: 600,
+                      textDecoration: 'none',
+                      flexShrink: 0,
                     }}
                   >
-                    🗺️ Abrir en Google Maps
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                      <polyline points="15 3 21 3 21 9" />
+                      <line x1="10" x2="21" y1="14" y2="3" />
+                    </svg>
+                    <span>Abrir en Google Maps</span>
                   </a>
                 </div>
               )}
             </div>
 
-            {/* Modal Footer */}
-            <div style={{
-              padding: '16px 28px 24px',
-              borderTop: '1px solid #f1f5f9',
-              display: 'flex',
-              justifyContent: 'flex-end',
-              background: '#fcfcfd'
-            }}>
+            {/* Footer */}
+            <div
+              style={{
+                padding: '14px 26px',
+                backgroundColor: '#fcfaf8',
+                borderTop: '1px solid #f0e8e0',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: onEditItem ? 'space-between' : 'flex-end',
+                gap: '10px',
+                flexShrink: 0,
+              }}
+            >
+              {onEditItem && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = readItem;
+                    setReadItem(null);
+                    onEditItem(target);
+                  }}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    padding: '8px 15px',
+                    borderRadius: '9px',
+                    border: '1px solid #e4dbd2',
+                    backgroundColor: '#ffffff',
+                    color: '#2c1e16',
+                    fontSize: '0.84rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#6b5e54" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+                  </svg>
+                  <span>Editar evento</span>
+                </button>
+              )}
+
               <button
+                type="button"
                 onClick={() => setReadItem(null)}
                 style={{
-                  background: '#f1f5f9',
-                  border: '1px solid #cbd5e1',
-                  color: '#334155',
+                  backgroundColor: '#2c1e16',
+                  color: '#ffffff',
+                  border: 'none',
+                  borderRadius: '9px',
+                  padding: '9px 20px',
+                  fontSize: '0.85rem',
                   fontWeight: 600,
-                  fontSize: '0.9rem',
-                  padding: '10px 24px',
-                  borderRadius: '10px',
-                  cursor: 'pointer'
+                  cursor: 'pointer',
                 }}
               >
                 Cerrar
