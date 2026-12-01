@@ -1,5 +1,17 @@
 import React, { useRef, useEffect, useMemo } from 'react';
-import { MapContainer, TileLayer, Marker, useMapEvents } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, useMapEvents, useMap } from 'react-leaflet';
+
+const RecenterMap = ({ lat, lng }) => {
+  const map = useMap();
+  useEffect(() => {
+    const nLat = parseFloat(lat);
+    const nLng = parseFloat(lng);
+    if (!isNaN(nLat) && !isNaN(nLng)) {
+      map.setView([nLat, nLng], map.getZoom(), { animate: true });
+    }
+  }, [lat, lng, map]);
+  return null;
+};
 
 const LocationListener = ({ onChange }) => {
   const onChangeRef = useRef(onChange);
@@ -48,6 +60,7 @@ const MapPicker = ({ lat, lng, onChange }) => {
     <div style={{ height: '230px', width: '100%', borderRadius: '8px', overflow: 'hidden', border: '1px solid var(--border)', marginTop: '0.5rem', position: 'relative' }}>
       <MapContainer center={position} zoom={14} style={{ height: '100%', width: '100%' }}>
         <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+        <RecenterMap lat={lat} lng={lng} />
         <LocationListener onChange={onChange} />
         {lat && lng && (
           <Marker 
