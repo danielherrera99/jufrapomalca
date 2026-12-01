@@ -1502,7 +1502,7 @@ const Dashboard = ({ user, onLogout }) => {
           <Route path="ofsconfig" element={esSuperAdmin ? <OfsConfigView /> : <Navigate to="/dashboard" replace />} />
           <Route path="ofsfraternidades" element={esSuperAdmin ? <OfsFraternidadesAdminView ActivityIndicator={ActivityIndicator} /> : <Navigate to="/dashboard" replace />} />
           <Route path="fraternidades" element={esSuperAdmin ? <FraternidadesAdminView /> : <Navigate to="/dashboard" replace />} />
-          <Route path="consejo" element={esConsejo ? <Consejo /> : <Navigate to="/dashboard" replace />} />
+          <Route path="consejo" element={esConsejo ? <Consejo user={user} /> : <Navigate to="/dashboard" replace />} />
           <Route path="comunicacion" element={esConsejo ? <ComunicacionView ActivityIndicator={ActivityIndicator} /> : <Navigate to="/dashboard" replace />} />
           <Route path="mensajes" element={esConsejo ? <MensajesAdminView ActivityIndicator={ActivityIndicator} formatSafeDate={formatSafeDate} /> : <Navigate to="/dashboard" replace />} />
           <Route path="asistente" element={esConsejo ? <AsistenteIAView /> : <Navigate to="/dashboard" replace />} />
