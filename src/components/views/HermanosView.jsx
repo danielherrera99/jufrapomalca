@@ -187,8 +187,13 @@ const HermanosView = ({ handleApprove, user }) => {
   }, [data, searchTerm, hermanosFilter, etapaFilter, fratMap]);
 
   const openEditModal = (item) => {
+    const resolvedEtapa = resolveEtapa(item);
     setIsCreating(false);
-    setSelectedItem({ ...item });
+    setSelectedItem({
+      ...item,
+      etapaFormacion: resolvedEtapa,
+      etapa_formacion: resolvedEtapa,
+    });
     setIsModalOpen(true);
   };
 

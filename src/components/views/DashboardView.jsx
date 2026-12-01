@@ -9,12 +9,11 @@ import { useFraternidad, POMALCA_ID } from '../../context/FraternidadContext';
 export const resolveEtapa = (h) => {
   if (!h) return 'aspirante';
 
-  // 1. Si tiene etapaFormacion o etapa_formacion explícita, normalizarla
+  // 1. Si tiene etapaFormacion explícita distinta al valor por defecto ('aspirante'), normalizarla
   const rawEtapa = String(h.etapaFormacion || h.etapa_formacion || h.etapa || '').toLowerCase().trim();
   if (rawEtapa.includes('prome')) return 'promesado';
   if (rawEtapa.includes('formaci')) return 'en_formacion';
   if (rawEtapa.includes('inici')) return 'iniciado';
-  if (rawEtapa.includes('aspir') || rawEtapa.includes('acogi')) return 'aspirante';
 
   // 2. Si tiene fecha de promesa registrada, es Promesado
   if (h.fechaPromesa || h.fecha_promesa) return 'promesado';
@@ -50,6 +49,9 @@ export const resolveEtapa = (h) => {
       return 'aspirante';
     }
   }
+
+  // 5. Fallback explícito (ej. 'aspirante' / 'acogida')
+  if (rawEtapa.includes('aspir') || rawEtapa.includes('acogi')) return 'aspirante';
 
   return 'aspirante';
 };
