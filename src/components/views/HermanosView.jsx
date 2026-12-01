@@ -63,6 +63,7 @@ const HermanosView = ({ handleApprove, user }) => {
   const [data, setData] = useState([]);
   const [asistenciaMap, setAsistenciaMap] = useState({});
   const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState('');
   const [saving, setSaving] = useState(false);
 
   const [searchTerm, setSearchTerm] = useState('');
@@ -99,6 +100,7 @@ const HermanosView = ({ handleApprove, user }) => {
 
   const fetchData = useCallback(async () => {
     setLoading(true);
+    setErrorMsg('');
     try {
       const [hermRes, asistRes] = await Promise.all([
         api.get('/hermanos?todos=true'),
@@ -123,6 +125,7 @@ const HermanosView = ({ handleApprove, user }) => {
       setAsistenciaMap(statsByUser);
     } catch (err) {
       console.error('Error fetching hermanos:', err);
+      setErrorMsg(err.response?.data?.message || 'No se pudo conectar con el servidor para cargar los hermanos.');
     } finally {
       setLoading(false);
     }
@@ -472,7 +475,7 @@ const HermanosView = ({ handleApprove, user }) => {
                 backgroundColor: '#ffffff',
                 color: '#1c140f',
                 fontSize: '0.85rem',
-                width: '250px',
+                width: '220px',
                 outline: 'none',
               }}
             />
@@ -491,6 +494,8 @@ const HermanosView = ({ handleApprove, user }) => {
               fontWeight: 500,
               cursor: 'pointer',
               outline: 'none',
+              width: 'auto',
+              minWidth: '160px',
             }}
           >
             <option value="todas">Todas las etapas</option>
@@ -514,6 +519,41 @@ const HermanosView = ({ handleApprove, user }) => {
           }}
         >
           <div className="spinner" style={{ margin: '0 auto' }} />
+        </div>
+      ) : errorMsg ? (
+        <div
+          style={{
+            backgroundColor: '#ffffff',
+            border: '1px solid #fecaca',
+            borderRadius: '14px',
+            textAlign: 'center',
+            padding: '3.5rem 2rem',
+          }}
+        >
+          <div style={{ fontSize: '2.2rem', marginBottom: '0.6rem' }}>⚠️</div>
+          <h3 style={{ color: '#991b1b', margin: '0 0 0.4rem 0', fontSize: '1.08rem' }}>
+            Error al cargar el directorio
+          </h3>
+          <p style={{ color: '#6b5e54', maxWidth: '420px', margin: '0 auto', fontSize: '0.88rem' }}>
+            {errorMsg}
+          </p>
+          <button
+            type="button"
+            onClick={fetchData}
+            style={{
+              marginTop: '1.25rem',
+              backgroundColor: '#c2410c',
+              color: '#ffffff',
+              border: 'none',
+              borderRadius: '9px',
+              padding: '9px 18px',
+              fontSize: '0.85rem',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            Reintentar
+          </button>
         </div>
       ) : filteredData.length > 0 ? (
         <div
