@@ -65,13 +65,23 @@ const etapaBadgeMap = {
 
 const DashboardView = ({ user, formatSafeDate, setActiveTab, ActivityIndicator, setIsModalOpen, handleApprove }) => {
   const esConsejo = ['admin', 'superadmin', 'admin_nacional', 'consejo'].includes(user?.rol);
-  const { selectedFraternidadId, activeFraternidad } = useFraternidad();
+  const { selectedFraternidadId, activeFraternidad, fraternidades } = useFraternidad();
   const isPomalca = (selectedFraternidadId === POMALCA_ID) || 
     (!selectedFraternidadId && user?.fraternidadId === POMALCA_ID) ||
     (activeFraternidad?.nombre && activeFraternidad.nombre.toUpperCase().includes('POMALCA'));
   const [data, setData] = useState({ hermanos: [], anuncios: [], eventos: [], asistencias: [], peticiones: [], metricas: null });
   const [loading, setLoading] = useState(true);
   const [showQRModal, setShowQRModal] = useState(false);
+  const [selectedAttIndex, setSelectedAttIndex] = useState(null);
+
+  const headerFratTitle = useMemo(() => {
+    if (selectedFraternidadId === 'all-peru' || selectedFraternidadId === 'all') {
+      return 'todo el Perú';
+    }
+    if (activeFraternidad?.nombre) return activeFraternidad.nombre;
+    const found = (fraternidades || []).find((f) => String(f.id) === String(selectedFraternidadId));
+    return found?.nombre || 'JUFRA Pomalca';
+  }, [selectedFraternidadId, activeFraternidad, fraternidades]);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -115,25 +125,41 @@ const DashboardView = ({ user, formatSafeDate, setActiveTab, ActivityIndicator, 
   const chartData = useMemo(() => {
     if (!data) return { attendance: [], distribution: [], birthdays: [] };
 
-    // 1. Procesar Asistencia (Tendencia)
+    // 1. Procesar Asistencia (Tendencia cronológica de los últimos 7 encuentros)
     const attendanceMap = {};
     (data.asistencias || []).forEach(asis => {
-      const date = formatSafeDate(asis.fecha, 'dd/MM');
+      if (!asis?.fecha) return;
+      const isoDate = String(asis.fecha).split('T')[0];
       const count = asis.presentes?.length ?? (asis.presente || asis.estado === 'presente' ? 1 : 0);
-      attendanceMap[date] = (attendanceMap[date] || 0) + count;
+      if (!attendanceMap[isoDate]) {
+        attendanceMap[isoDate] = { isoDate, count: 0 };
+      }
+      attendanceMap[isoDate].count += count;
     });
-    
-    const attendance = Object.keys(attendanceMap).map(date => ({
-      name: date,
-      asistencia: attendanceMap[date]
-    })).slice(-7);
+
+    const diasSemana = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+    const attendance = Object.values(attendanceMap)
+      .sort((a, b) => a.isoDate.localeCompare(b.isoDate))
+      .slice(-7)
+      .map(entry => {
+        const parts = entry.isoDate.split('-');
+        const ddMm = parts.length === 3 ? `${parts[2]}/${parts[1]}` : entry.isoDate;
+        const dObj = new Date(`${entry.isoDate}T12:00:00`);
+        const weekday = !isNaN(dObj.getTime()) ? diasSemana[dObj.getDay()] : 'Encuentro';
+        return {
+          isoDate: entry.isoDate,
+          name: ddMm,
+          fullLabel: `${weekday} ${ddMm}`,
+          asistencia: entry.count
+        };
+      });
 
     // 2. Procesar Etapas de Formación (Datos Reales y Deducidos)
     const stagesMap = {
       'aspirante': { name: 'Aspirantes', value: 0, color: '#94A3B8' },
-      'iniciado': { name: 'Iniciados', value: 0, color: '#0EA5E9' },
-      'en_formacion': { name: 'En Formación', value: 0, color: '#F59E0B' },
-      'promesado': { name: 'Promesados', value: 0, color: '#16A34A' }
+      'iniciado': { name: 'Iniciado', value: 0, color: '#15803D' },
+      'en_formacion': { name: 'Aceptado', value: 0, color: '#D97706' },
+      'promesado': { name: 'Comprometido', value: 0, color: '#C2410C' }
     };
 
     const birthdays = [];
@@ -176,6 +202,12 @@ const DashboardView = ({ user, formatSafeDate, setActiveTab, ActivityIndicator, 
     })
     .sort((a,b) => new Date(a.fecha) - new Date(b.fecha))[0];
   const ultimosAnuncios = (data.anuncios || []).slice(0, 3);
+
+  const resolvedAttIndex =
+    selectedAttIndex !== null && selectedAttIndex >= 0 && selectedAttIndex < chartData.attendance.length
+      ? selectedAttIndex
+      : chartData.attendance.length - 1;
+  const activeAttPoint = resolvedAttIndex >= 0 ? chartData.attendance[resolvedAttIndex] : null;
 
   return (
     <div className="animate-fade">
@@ -623,78 +655,330 @@ const DashboardView = ({ user, formatSafeDate, setActiveTab, ActivityIndicator, 
           </div>
 
           {/* SECCIÓN DE GRÁFICOS */}
-          <div className="charts-grid">
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))',
+              gap: '1.25rem',
+              marginBottom: '2rem',
+            }}
+          >
             {/* Gráfico de Tendencia de Asistencia */}
-            <div className="glass-card" style={{ padding: '1.5rem', minHeight: '350px' }}>
-              <h3 style={{ marginTop: 0, fontSize: '1.1rem', color: 'var(--primary)', marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '10px' }}>
-                📈 Tendencia de Asistencia
-              </h3>
-              <div style={{ width: '100%', height: 250 }}>
-                <ResponsiveContainer width="99%" height={250}>
-                  <AreaChart data={chartData.attendance}>
-                    <defs>
-                      <linearGradient id="colorAsis" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#818CF8" stopOpacity={0.3}/>
-                        <stop offset="95%" stopColor="#818CF8" stopOpacity={0}/>
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
-                    <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{fontSize: 12, fill: '#666'}} />
-                    <YAxis axisLine={false} tickLine={false} tick={{fontSize: 12, fill: '#666'}} />
-                    <Tooltip 
-                      contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
-                      itemStyle={{ color: '#4F46E5', fontWeight: 'bold' }}
-                    />
-                    <Area type="monotone" dataKey="asistencia" stroke="#4F46E5" strokeWidth={3} fillOpacity={1} fill="url(#colorAsis)" />
-                  </AreaChart>
-                </ResponsiveContainer>
+            <div
+              style={{
+                backgroundColor: '#ffffff',
+                border: '1px solid #e8dfd6',
+                borderRadius: '16px',
+                padding: '1.35rem 1.5rem',
+                boxShadow: '0 1px 3px rgba(44, 30, 22, 0.03)',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'flex-start',
+                  gap: '1rem',
+                  marginBottom: '1.25rem',
+                }}
+              >
+                <div>
+                  <h3
+                    style={{
+                      margin: 0,
+                      fontSize: '1.05rem',
+                      fontWeight: 700,
+                      color: '#1e1610',
+                    }}
+                  >
+                    Tendencia de asistencia
+                  </h3>
+                  <p style={{ margin: '4px 0 0 0', fontSize: '0.8rem', color: '#8a7e75' }}>
+                    Últimos 7 encuentros dominicales · selecciona un punto para ver detalle
+                  </p>
+                </div>
+
+                {activeAttPoint && (
+                  <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                    <div
+                      style={{
+                        fontSize: '0.95rem',
+                        fontWeight: 800,
+                        color: '#c2410c',
+                      }}
+                    >
+                      {activeAttPoint.asistencia} {activeAttPoint.asistencia === 1 ? 'hermano' : 'hermanos'}
+                    </div>
+                    <div style={{ fontSize: '0.78rem', color: '#8a7e75', marginTop: '2px' }}>
+                      {activeAttPoint.fullLabel}
+                    </div>
+                  </div>
+                )}
               </div>
-              <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', textAlign: 'center', marginTop: '10px' }}>Basado en los últimos 7 registros de asistencia.</p>
+
+              <div style={{ width: '100%', height: 220 }}>
+                {chartData.attendance.length > 0 ? (
+                  <ResponsiveContainer width="99%" height={220}>
+                    <AreaChart
+                      data={chartData.attendance}
+                      margin={{ top: 10, right: 16, left: -12, bottom: 4 }}
+                      onClick={(state) => {
+                        if (state && typeof state.activeTooltipIndex === 'number') {
+                          setSelectedAttIndex(state.activeTooltipIndex);
+                        }
+                      }}
+                    >
+                      <defs>
+                        <linearGradient id="colorAsisTerracotta" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#c2410c" stopOpacity={0.22} />
+                          <stop offset="95%" stopColor="#c2410c" stopOpacity={0.01} />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#efe7de" />
+                      <XAxis
+                        dataKey="name"
+                        axisLine={false}
+                        tickLine={false}
+                        tick={(tickProps) => {
+                          const { x, y, payload, index } = tickProps;
+                          const isSelectedTick = index === resolvedAttIndex;
+                          return (
+                            <text
+                              x={x}
+                              y={y + 14}
+                              textAnchor="middle"
+                              fill={isSelectedTick ? '#1e1610' : '#8a7e75'}
+                              fontSize={12}
+                              fontWeight={isSelectedTick ? 700 : 500}
+                            >
+                              {payload.value}
+                            </text>
+                          );
+                        }}
+                      />
+                      <YAxis
+                        axisLine={false}
+                        tickLine={false}
+                        allowDecimals={false}
+                        tick={{ fontSize: 12, fill: '#9a8d82' }}
+                      />
+                      <Tooltip
+                        formatter={(value) => [`${value} hermanos`, 'Asistencia']}
+                        labelFormatter={(_, payload) => payload?.[0]?.payload?.fullLabel || ''}
+                        contentStyle={{
+                          borderRadius: '10px',
+                          border: '1px solid #e8dfd6',
+                          boxShadow: '0 4px 12px rgba(44, 30, 22, 0.08)',
+                          fontSize: '0.84rem',
+                        }}
+                        itemStyle={{ color: '#c2410c', fontWeight: 700 }}
+                      />
+                      <Area
+                        type="linear"
+                        dataKey="asistencia"
+                        stroke="#c2410c"
+                        strokeWidth={2.4}
+                        fillOpacity={1}
+                        fill="url(#colorAsisTerracotta)"
+                        activeDot={{ r: 6, fill: '#c2410c', stroke: '#ffffff', strokeWidth: 2 }}
+                        dot={(dotProps) => {
+                          const { cx, cy, index } = dotProps;
+                          if (cx === undefined || cy === undefined) return null;
+                          const isSelectedDot = index === resolvedAttIndex;
+                          return (
+                            <circle
+                              key={`att-dot-${index}`}
+                              cx={cx}
+                              cy={cy}
+                              r={isSelectedDot ? 6 : 4}
+                              fill={isSelectedDot ? '#c2410c' : '#ffffff'}
+                              stroke={isSelectedDot ? '#ffffff' : '#c2410c'}
+                              strokeWidth={2}
+                              style={{ cursor: 'pointer' }}
+                              onClick={() => setSelectedAttIndex(index)}
+                            />
+                          );
+                        }}
+                      />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <div
+                    style={{
+                      height: '100%',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      color: '#8a7e75',
+                      fontSize: '0.88rem',
+                    }}
+                  >
+                    Aún no hay registros de asistencia para graficar.
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Gráfico de Distribución por Etapas */}
-            <div className="glass-card" style={{ padding: '1.5rem', minHeight: '350px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-                <h3 style={{ margin: 0, fontSize: '1.1rem', color: 'var(--primary)', display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  🍩 Distribución por Etapas
+            <div
+              style={{
+                backgroundColor: '#ffffff',
+                border: '1px solid #e8dfd6',
+                borderRadius: '16px',
+                padding: '1.35rem 1.5rem',
+                boxShadow: '0 1px 3px rgba(44, 30, 22, 0.03)',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+              }}
+            >
+              <div>
+                <h3
+                  style={{
+                    margin: 0,
+                    fontSize: '1.05rem',
+                    fontWeight: 700,
+                    color: '#1e1610',
+                  }}
+                >
+                  Distribución por etapas
                 </h3>
-                <span style={{ fontSize: '0.8rem', background: 'rgba(194, 65, 12, 0.1)', color: 'var(--primary)', padding: '3px 10px', borderRadius: '12px', fontWeight: 'bold' }}>
-                  {totalHermanos} Hermanos
-                </span>
+                <p style={{ margin: '4px 0 0 0', fontSize: '0.8rem', color: '#8a7e75' }}>
+                  Proceso formativo actual de los {totalHermanos} hermanos en {headerFratTitle}
+                </p>
               </div>
-              <div style={{ width: '100%', height: 250 }}>
-                <ResponsiveContainer width="99%" height={250}>
-                  <PieChart>
-                    <Pie
-                      data={chartData.distribution}
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={55}
-                      outerRadius={80}
-                      paddingAngle={4}
-                      dataKey="value"
-                    >
-                      {chartData.distribution.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={entry.color} />
-                      ))}
-                    </Pie>
-                    <Tooltip 
-                      formatter={(value, name) => [
-                        `${value} ${value === 1 ? 'hermano' : 'hermanos'} (${totalHermanos > 0 ? ((value / totalHermanos) * 100).toFixed(1) : 0}%)`,
-                        name
-                      ]}
-                      contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
-                    />
-                    <Legend 
-                      iconType="circle" 
-                      wrapperStyle={{ fontSize: '0.85rem' }} 
-                      formatter={(value) => {
-                        const item = chartData.distribution.find(d => d.name === value);
-                        return `${value} (${item ? item.value : 0})`;
+
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '1.75rem',
+                  flexWrap: 'wrap',
+                  padding: '0.85rem 0 0.25rem',
+                  flex: 1,
+                }}
+              >
+                {/* Donut con contador central */}
+                <div style={{ position: 'relative', width: 170, height: 170, flexShrink: 0 }}>
+                  <ResponsiveContainer width="100%" height={170}>
+                    <PieChart>
+                      <Pie
+                        data={chartData.distribution}
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={50}
+                        outerRadius={72}
+                        paddingAngle={chartData.distribution.length > 1 ? 1.5 : 0}
+                        stroke="none"
+                        dataKey="value"
+                      >
+                        {chartData.distribution.map((entry, index) => (
+                          <Cell key={`cell-${index}`} fill={entry.color} />
+                        ))}
+                      </Pie>
+                      <Tooltip
+                        formatter={(value, name) => [
+                          `${value} ${value === 1 ? 'hermano' : 'hermanos'} (${totalHermanos > 0 ? Math.round((value / totalHermanos) * 100) : 0}%)`,
+                          name,
+                        ]}
+                        contentStyle={{
+                          borderRadius: '10px',
+                          border: '1px solid #e8dfd6',
+                          boxShadow: '0 4px 12px rgba(44, 30, 22, 0.08)',
+                          fontSize: '0.84rem',
+                        }}
+                      />
+                    </PieChart>
+                  </ResponsiveContainer>
+
+                  <div
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      pointerEvents: 'none',
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontSize: '1.45rem',
+                        fontWeight: 800,
+                        color: '#1e1610',
+                        lineHeight: 1.1,
                       }}
-                    />
-                  </PieChart>
-                </ResponsiveContainer>
+                    >
+                      {totalHermanos}
+                    </span>
+                    <span style={{ fontSize: '0.75rem', color: '#8a7e75', marginTop: '2px' }}>
+                      Hermanos
+                    </span>
+                  </div>
+                </div>
+
+                {/* Desglose lateral */}
+                <div
+                  style={{
+                    flex: 1,
+                    minWidth: '180px',
+                    maxWidth: '280px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.7rem',
+                  }}
+                >
+                  {chartData.distribution.length === 0 ? (
+                    <div style={{ fontSize: '0.85rem', color: '#8a7e75' }}>
+                      Sin datos de etapas.
+                    </div>
+                  ) : (
+                    chartData.distribution.map((stage) => {
+                      const pct =
+                        totalHermanos > 0 ? Math.round((stage.value / totalHermanos) * 100) : 0;
+                      return (
+                        <div
+                          key={stage.name}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: '1rem',
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <span
+                              style={{
+                                width: '9px',
+                                height: '9px',
+                                borderRadius: '50%',
+                                backgroundColor: stage.color,
+                                flexShrink: 0,
+                              }}
+                            />
+                            <span style={{ fontSize: '0.86rem', color: '#3b3029', fontWeight: 500 }}>
+                              {stage.name}
+                            </span>
+                          </div>
+
+                          <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
+                            <span style={{ fontSize: '0.88rem', fontWeight: 700, color: '#1e1610' }}>
+                              {stage.value}
+                            </span>
+                            <span style={{ fontSize: '0.8rem', color: '#8a7e75' }}>
+                              ({pct}%)
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
               </div>
             </div>
           </div>
