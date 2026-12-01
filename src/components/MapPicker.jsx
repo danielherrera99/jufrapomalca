@@ -31,8 +31,8 @@ const LocationListener = ({ onChange }) => {
   return null;
 };
 
-const MapPicker = ({ lat, lng, onChange }) => {
-  const defaultPosition = [-6.764, -79.866]; 
+const MapPicker = ({ lat, lng, onChange, height = '230px', showCoordsBadge = false }) => {
+  const defaultPosition = [-6.7714, -79.7728];
   const position = useMemo(() => [lat || defaultPosition[0], lng || defaultPosition[1]], [lat, lng]);
   const markerRef = useRef(null);
   const onChangeRef = useRef(onChange);
@@ -56,22 +56,49 @@ const MapPicker = ({ lat, lng, onChange }) => {
     []
   );
 
+  const hasCoords = lat !== null && lat !== undefined && lng !== null && lng !== undefined && !isNaN(parseFloat(lat)) && !isNaN(parseFloat(lng));
+
   return (
-    <div style={{ height: '230px', width: '100%', borderRadius: '8px', overflow: 'hidden', border: '1px solid var(--border)', marginTop: '0.5rem', position: 'relative' }}>
+    <div style={{ height, width: '100%', borderRadius: '10px', overflow: 'hidden', border: '1px solid #dfd6cd', marginTop: '0.45rem', position: 'relative' }}>
       <MapContainer center={position} zoom={14} style={{ height: '100%', width: '100%' }}>
         <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
         <RecenterMap lat={lat} lng={lng} />
         <LocationListener onChange={onChange} />
-        {lat && lng && (
+        {hasCoords && (
           <Marker 
-            position={[lat, lng]} 
+            position={[parseFloat(lat), parseFloat(lng)]} 
             draggable={true}
             eventHandlers={eventHandlers}
             ref={markerRef}
           />
         )}
       </MapContainer>
-      <div style={{ position: 'absolute', background: 'rgba(0,0,0,0.7)', color: 'white', padding: '6px 12px', bottom: '10px', left: '10px', fontSize: '11px', borderRadius: '6px', zIndex: 1000, pointerEvents: 'none', fontWeight: 'bold' }}>📍 Arrastra el pin o haz clic en cualquier lugar</div>
+      {showCoordsBadge && hasCoords ? (
+        <div
+          style={{
+            position: 'absolute',
+            bottom: '10px',
+            left: '10px',
+            backgroundColor: 'rgba(255, 255, 255, 0.94)',
+            color: '#4a3f37',
+            border: '1px solid #e5dcd3',
+            padding: '4px 10px',
+            fontSize: '0.75rem',
+            fontFamily: 'monospace',
+            borderRadius: '6px',
+            zIndex: 1000,
+            pointerEvents: 'none',
+            fontWeight: 600,
+            boxShadow: '0 1px 4px rgba(0,0,0,0.1)',
+          }}
+        >
+          {Number(lat).toFixed(4)}, {Number(lng).toFixed(4)}
+        </div>
+      ) : (
+        <div style={{ position: 'absolute', background: 'rgba(0,0,0,0.7)', color: 'white', padding: '6px 12px', bottom: '10px', left: '10px', fontSize: '11px', borderRadius: '6px', zIndex: 1000, pointerEvents: 'none', fontWeight: 'bold' }}>
+          📍 Arrastra el pin o haz clic en cualquier lugar
+        </div>
+      )}
     </div>
   );
 };
