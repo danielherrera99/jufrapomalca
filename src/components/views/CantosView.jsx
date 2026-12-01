@@ -1,40 +1,129 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Swal from 'sweetalert2';
 import api from '../../config/api';
+import { useFraternidad, POMALCA_ID } from '../../context/FraternidadContext';
 import CantosList from '../lists/CantosList';
 import CantosNewModal from '../CantosNewModal';
 import CantosEditModal from '../CantosEditModal';
-import ItemReadModal from '../ItemReadModal';
+import CantoReadModal from '../CantoReadModal';
 
-const FILTROS_CANTOS = [
-  { id: 'todos', label: 'Todos', icon: '🎵' },
-  { id: 'franciscano', label: 'Franciscanos', icon: '🕊️' },
-  { id: 'mariano', label: 'Marianos', icon: '🌹' },
-  { id: 'entrada', label: 'Entrada', icon: '🚶' },
-  { id: 'animacion', label: 'Animación', icon: '🎸' },
-  { id: 'adoracion', label: 'Adoración', icon: '🙏' },
+const PRIMARY_FILTERS = [
+  { id: 'todos', label: 'Todos' },
+  { id: 'franciscano', label: 'Franciscanos' },
+  { id: 'mariano', label: 'Marianos' },
+  { id: 'entrada', label: 'Entrada' },
+  { id: 'animacion', label: 'Animación' },
+  { id: 'adoracion', label: 'Adoración' },
 ];
 
-const CantosView = () => {
+const SECONDARY_FILTERS = [
+  { id: 'ofertorio', label: 'Ofertorio' },
+  { id: 'comunion', label: 'Comunión' },
+  { id: 'salida', label: 'Salida' },
+  { id: 'otro', label: 'Otros' },
+];
+
+const EMPTY_CANTO = {
+  titulo: '',
+  contenido: '',
+  letra: '',
+  autor: '',
+  artista: '',
+  categoria: 'franciscano',
+  tonalidad: 'Do Mayor (C)',
+  archivoFile: null,
+  esNacional: false,
+};
+
+const SearchIcon = () => (
+  <svg
+    width="15"
+    height="15"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="#9a8d82"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    style={{ flexShrink: 0 }}
+  >
+    <circle cx="11" cy="11" r="8" />
+    <line x1="21" y1="21" x2="16.65" y2="16.65" />
+  </svg>
+);
+
+const MusicNoteIcon = () => (
+  <svg
+    width="18"
+    height="18"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="#c2410c"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    style={{ flexShrink: 0 }}
+  >
+    <path d="M9 18V5l12-2v13" />
+    <circle cx="6" cy="18" r="3" />
+    <circle cx="18" cy="16" r="3" />
+  </svg>
+);
+
+const CantosView = ({ user }) => {
+  const storedUser = useMemo(() => {
+    if (user) return user;
+    try {
+      return JSON.parse(localStorage.getItem('user') || 'null');
+    } catch {
+      return null;
+    }
+  }, [user]);
+
+  const esSuperAdmin = ['superadmin', 'admin_nacional'].includes(storedUser?.rol);
+  const esConsejo =
+    esSuperAdmin ||
+    ['admin', 'consejo', 'animador', 'coordinador'].includes(storedUser?.rol) ||
+    ['coordinador', 'vice-coordinador', 'secretario', 'tesorero', 'formador', 'animador'].includes(
+      storedUser?.cargo
+    );
+
+  const { selectedFraternidadId, activeFraternidad, fraternidades } = useFraternidad();
+
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [cantosFilter, setCantosFilter] = useState('todos');
   const [searchTerm, setSearchTerm] = useState('');
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
-  const [newItem, setNewItem] = useState({
-    titulo: '',
-    contenido: '',
-    letra: '',
-    artista: '',
-    categoria: 'otro',
-    archivoFile: null,
-  });
+  const [newItem, setNewItem] = useState(EMPTY_CANTO);
   const [selectedItem, setSelectedItem] = useState(null);
   const [readItem, setReadItem] = useState(null);
 
-  const fetchData = async () => {
+  const fratMap = useMemo(() => {
+    const map = {};
+    (fraternidades || []).forEach((f) => {
+      map[f.id] = f.nombre;
+    });
+    map[POMALCA_ID] = map[POMALCA_ID] || 'JUFRA Pomalca';
+    return map;
+  }, [fraternidades]);
+
+  const headerFratTitle = useMemo(() => {
+    if (selectedFraternidadId === 'all-peru' || selectedFraternidadId === 'all') {
+      return 'todo el Perú';
+    }
+    return (
+      activeFraternidad?.nombre ||
+      fratMap[selectedFraternidadId] ||
+      fratMap[storedUser?.fraternidadId] ||
+      'JUFRA Pomalca'
+    );
+  }, [selectedFraternidadId, activeFraternidad, fratMap, storedUser]);
+
+  const fetchData = useCallback(async () => {
     setLoading(true);
     try {
       const response = await api.get('/cantos');
@@ -45,52 +134,83 @@ const CantosView = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [selectedFraternidadId]);
 
   useEffect(() => {
     fetchData();
-  }, []);
+  }, [fetchData]);
+
+  useEffect(() => {
+    const handleFratChange = () => fetchData();
+    window.addEventListener('fraternidad_changed', handleFratChange);
+    return () => window.removeEventListener('fraternidad_changed', handleFratChange);
+  }, [fetchData]);
+
+  const visibleTabs = useMemo(() => {
+    const list = Array.isArray(data) ? data : [];
+    const secondaryWithItems = SECONDARY_FILTERS.filter((tab) =>
+      list.some((item) => (item.categoria || 'otro').toLowerCase() === tab.id)
+    );
+    return [...PRIMARY_FILTERS, ...secondaryWithItems];
+  }, [data]);
 
   const filteredData = useMemo(() => {
     let filtered = Array.isArray(data) ? data : [];
 
     if (cantosFilter !== 'todos') {
-      filtered = filtered.filter(item => (item.categoria || '').toLowerCase() === cantosFilter.toLowerCase());
+      filtered = filtered.filter(
+        (item) => (item.categoria || 'otro').toLowerCase() === cantosFilter.toLowerCase()
+      );
     }
 
-    if (!searchTerm) return filtered;
+    if (!searchTerm.trim()) return filtered;
 
-    const normalize = (str) => typeof str === 'string' ? str.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase() : '';
+    const normalize = (str) =>
+      typeof str === 'string'
+        ? str.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+        : '';
     const term = normalize(searchTerm).trim();
 
-    return filtered.filter(item => {
+    return filtered.filter((item) => {
       if (!item) return false;
-      const fallback = normalize(`${item.titulo || ''} ${item.letra || ''} ${item.artista || ''} ${item.categoria || ''}`);
-      return fallback.includes(term);
+      return normalize(
+        `${item.titulo || ''} ${item.letra || ''} ${item.autor || ''} ${item.artista || ''} ${item.categoria || ''} ${item.tonalidad || ''}`
+      ).includes(term);
     });
   }, [data, cantosFilter, searchTerm]);
 
+  const canModifyItem = useCallback(
+    (item) => {
+      if (!esConsejo) return false;
+      if (esSuperAdmin) return true;
+      return !(item.esNacional || item.es_nacional);
+    },
+    [esConsejo, esSuperAdmin]
+  );
+
   const handleCreate = async (e) => {
     e.preventDefault();
+    setSaving(true);
     try {
       const formData = new FormData();
       formData.append('titulo', newItem.titulo || '');
       formData.append('letra', newItem.letra || newItem.contenido || '');
-      formData.append('autor', newItem.artista || '');
-      formData.append('categoria', newItem.categoria || 'otro');
+      formData.append('autor', newItem.autor || newItem.artista || '');
+      formData.append('categoria', newItem.categoria || 'franciscano');
+      formData.append('tonalidad', newItem.tonalidad || '');
       if (newItem.esNacional) formData.append('esNacional', 'true');
       if (newItem.archivoFile) formData.append('archivo', newItem.archivoFile);
 
       await api.post('/cantos', formData);
       setIsModalOpen(false);
-      setNewItem({ titulo: '', contenido: '', letra: '', artista: '', categoria: 'otro', archivoFile: null });
-      fetchData();
+      setNewItem(EMPTY_CANTO);
+      await fetchData();
 
       Swal.fire({
         icon: 'success',
         title: '¡Canto agregado!',
         text: 'El canto ha sido incorporado al cancionero con éxito.',
-        timer: 2000,
+        timer: 1800,
         showConfirmButton: false,
       });
     } catch (error) {
@@ -98,31 +218,35 @@ const CantosView = () => {
         icon: 'error',
         title: 'Error al crear canto',
         text: error.response?.data?.message || error.message,
-        confirmButtonColor: '#7c3aed',
       });
+    } finally {
+      setSaving(false);
     }
   };
 
   const handleUpdate = async (e) => {
     e.preventDefault();
+    if (!selectedItem) return;
+    setSaving(true);
     try {
       const formData = new FormData();
       formData.append('titulo', selectedItem.titulo || '');
       formData.append('letra', selectedItem.letra || selectedItem.contenido || '');
       formData.append('autor', selectedItem.autor || selectedItem.artista || '');
-      formData.append('categoria', selectedItem.categoria || 'otro');
+      formData.append('categoria', selectedItem.categoria || 'franciscano');
+      formData.append('tonalidad', selectedItem.tonalidad || '');
       formData.append('esNacional', selectedItem.esNacional ? 'true' : 'false');
       if (selectedItem.nuevaImagenFile) formData.append('archivo', selectedItem.nuevaImagenFile);
 
-      await api.put(`/cantos/${selectedItem._id}`, formData);
+      await api.put(`/cantos/${selectedItem._id || selectedItem.id}`, formData);
       setIsEditModalOpen(false);
-      fetchData();
+      await fetchData();
 
       Swal.fire({
         icon: 'success',
         title: '¡Canto actualizado!',
         text: 'Los cambios se han guardado exitosamente.',
-        timer: 1800,
+        timer: 1600,
         showConfirmButton: false,
       });
     } catch (error) {
@@ -130,8 +254,9 @@ const CantosView = () => {
         icon: 'error',
         title: 'Error al actualizar',
         text: error.response?.data?.message || error.message,
-        confirmButtonColor: '#7c3aed',
       });
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -141,23 +266,21 @@ const CantosView = () => {
       text: 'Esta acción no se puede deshacer y el canto será eliminado del cancionero.',
       icon: 'warning',
       showCancelButton: true,
-      confirmButtonColor: '#ef4444',
-      cancelButtonColor: '#64748b',
-      confirmButtonText: '🗑️ Sí, eliminar',
+      confirmButtonColor: '#c2410c',
+      cancelButtonColor: '#78716c',
+      confirmButtonText: 'Sí, eliminar',
       cancelButtonText: 'Cancelar',
-      reverseButtons: true,
-      focusCancel: true,
     });
 
     if (result.isConfirmed) {
       try {
         await api.delete(`/cantos/${id}`);
-        fetchData();
+        await fetchData();
         Swal.fire({
           icon: 'success',
           title: '¡Eliminado!',
           text: 'El canto ha sido eliminado del cancionero.',
-          timer: 1600,
+          timer: 1500,
           showConfirmButton: false,
         });
       } catch (err) {
@@ -165,295 +288,248 @@ const CantosView = () => {
           icon: 'error',
           title: 'Error al eliminar',
           text: err.response?.data?.message || err.message,
-          confirmButtonColor: '#7c3aed',
         });
       }
     }
   };
 
   const openEditModal = (item) => {
-    setSelectedItem(item);
+    setReadItem(null);
+    setSelectedItem({
+      ...item,
+      esNacional: Boolean(item.esNacional || item.es_nacional),
+    });
     setIsEditModalOpen(true);
   };
 
   return (
-    <div className="animate-fade">
-      <style>{`
-        @keyframes modalScaleIn {
-          from { opacity: 0; transform: scale(0.95) translateY(-8px); }
-          to { opacity: 1; transform: scale(1) translateY(0); }
-        }
-        .canto-pill {
-          transition: all 0.2s ease;
-        }
-        .canto-pill.active {
-          background: linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%) !important;
-          color: white !important;
-          border-color: transparent !important;
-          box-shadow: 0 4px 12px rgba(124, 58, 237, 0.25) !important;
-        }
-        .canto-btn-primary {
-          background: linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%);
-          color: white;
-          border: none;
-          padding: 10px 20px;
-          border-radius: 10px;
-          font-weight: 600;
-          font-size: 0.92rem;
-          cursor: pointer;
-          display: inline-flex;
-          align-items: center;
-          gap: 8px;
-          box-shadow: 0 4px 14px rgba(124, 58, 237, 0.3);
-          transition: all 0.2s ease;
-        }
-        .canto-btn-primary:hover {
-          transform: translateY(-1px);
-          box-shadow: 0 6px 20px rgba(124, 58, 237, 0.45);
-        }
-        .canto-search-input:focus {
-          border-color: #7c3aed !important;
-          box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.15) !important;
-        }
-        .canto-modal-overlay {
-          position: fixed;
-          inset: 0;
-          background: rgba(15, 23, 42, 0.65);
-          backdrop-filter: blur(6px);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          z-index: 1000;
-          padding: 16px;
-        }
-        .canto-modal-box {
-          background: white;
-          border-radius: 20px;
-          width: 100%;
-          max-width: 650px;
-          max-height: 90vh;
-          overflow-y: auto;
-          box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
-          animation: modalScaleIn 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-          border: 1px solid rgba(255, 255, 255, 0.2);
-        }
-      `}</style>
-
-      {/* ── Header ── */}
-      <div style={{
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        marginBottom: '1.75rem',
-        flexWrap: 'wrap',
-        gap: '1rem',
-      }}>
+    <div className="fade-in" style={{ paddingBottom: '2rem' }}>
+      {/* Cabecera */}
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: '1rem',
+          marginBottom: '1.15rem',
+        }}
+      >
         <div>
-          <h2 style={{
-            margin: 0,
-            fontSize: '1.75rem',
-            fontWeight: 800,
-            color: '#1e293b',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '10px',
-            letterSpacing: '-0.02em',
-          }}>
-            🎵 Cancionero Fraterno
+          <h2
+            style={{
+              margin: 0,
+              fontSize: '1.55rem',
+              fontWeight: 800,
+              color: '#1e1610',
+              letterSpacing: '-0.02em',
+            }}
+          >
+            Cancionero Fraterno · {headerFratTitle}
           </h2>
-          <p style={{ margin: '4px 0 0', color: '#64748b', fontSize: '0.88rem' }}>
-            Explora las letras, partituras y acordes de cantos litúrgicos y de animación
+          <p style={{ margin: '4px 0 0 0', fontSize: '0.88rem', color: '#7a6f67' }}>
+            Explora las letras, partituras y acordes de cantos litúrgicos y de animación.
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
-          {/* Integrated Search Bar */}
-          <div style={{
-            position: 'relative',
-            display: 'flex',
-            alignItems: 'center',
-            background: 'white',
-            borderRadius: '10px',
-            border: '1px solid #e2e8f0',
-            padding: '2px 14px',
-            minWidth: '240px',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.03)',
-          }}>
-            <span style={{ fontSize: '0.95rem', opacity: 0.5, marginRight: '8px' }}>🔍</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              backgroundColor: '#ffffff',
+              border: '1px solid #e6ddd3',
+              borderRadius: '10px',
+              padding: '0 12px',
+              height: '40px',
+              minWidth: '240px',
+            }}
+          >
+            <SearchIcon />
             <input
               type="text"
-              placeholder="Buscar por título o letra..."
+              placeholder="Buscar por título, autor o letra..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="canto-search-input"
               style={{
                 border: 'none',
                 outline: 'none',
-                padding: '8px 0',
-                width: '100%',
-                fontSize: '0.88rem',
-                color: '#1e293b',
                 background: 'transparent',
+                fontSize: '0.88rem',
+                color: '#1e1610',
+                width: '100%',
+                padding: 0,
               }}
             />
-            {searchTerm && (
-              <button
-                onClick={() => setSearchTerm('')}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: '#94a3b8',
-                  cursor: 'pointer',
-                  padding: '2px',
-                  fontSize: '0.8rem',
-                }}
-              >
-                ✕
-              </button>
-            )}
           </div>
 
-          <button
-            className="canto-btn-primary"
-            onClick={() => setIsModalOpen(true)}
-          >
-            ➕ Nuevo Canto
-          </button>
-        </div>
-      </div>
-
-      {/* ── Filter Pills ── */}
-      <div style={{
-        display: 'flex',
-        gap: '8px',
-        marginBottom: '24px',
-        background: 'white',
-        padding: '6px',
-        borderRadius: '14px',
-        width: 'fit-content',
-        border: '1px solid #e2e8f0',
-        boxShadow: '0 1px 3px rgba(0,0,0,0.02)',
-        overflowX: 'auto',
-        maxWidth: '100%',
-      }}>
-        {FILTROS_CANTOS.map(filtro => {
-          const isActive = cantosFilter === filtro.id;
-          const count = filtro.id === 'todos'
-            ? data.length
-            : data.filter(item => (item.categoria || '').toLowerCase() === filtro.id.toLowerCase()).length;
-
-          return (
+          {esConsejo && (
             <button
-              key={filtro.id}
-              onClick={() => setCantosFilter(filtro.id)}
-              className={`canto-pill ${isActive ? 'active' : ''}`}
+              type="button"
+              onClick={() => {
+                setNewItem(EMPTY_CANTO);
+                setIsModalOpen(true);
+              }}
               style={{
-                padding: '8px 16px',
-                borderRadius: '9px',
-                fontSize: '0.86rem',
-                fontWeight: 600,
+                backgroundColor: '#c2410c',
+                color: '#ffffff',
                 border: 'none',
+                borderRadius: '10px',
+                padding: '0 16px',
+                height: '40px',
+                fontWeight: 700,
+                fontSize: '0.88rem',
                 cursor: 'pointer',
-                background: isActive ? undefined : 'transparent',
-                color: isActive ? undefined : '#64748b',
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '6px',
-                whiteSpace: 'nowrap',
+                boxShadow: '0 1px 3px rgba(194, 65, 12, 0.25)',
               }}
             >
-              <span>{filtro.icon}</span>
-              <span>{filtro.label}</span>
-              <span style={{
-                fontSize: '0.72rem',
-                padding: '2px 6px',
-                borderRadius: '8px',
-                background: isActive ? 'rgba(255,255,255,0.25)' : '#f1f5f9',
-                color: isActive ? 'white' : '#64748b',
-                fontWeight: 700,
-                marginLeft: '2px',
-              }}>
-                {count}
-              </span>
+              <span>+</span>
+              <span>Nuevo canto</span>
             </button>
-          );
-        })}
+          )}
+        </div>
       </div>
 
-      {/* ── Main List ── */}
-      {loading ? (
-        <div style={{ textAlign: 'center', padding: '60px 0' }}>
-          <div className="spinner" style={{ margin: '0 auto' }}></div>
-          <p style={{ color: '#64748b', fontSize: '0.88rem', marginTop: '14px' }}>Cargando cancionero...</p>
+      {/* Tabs categorías */}
+      <div style={{ marginBottom: '1.3rem' }}>
+        <div
+          style={{
+            display: 'inline-flex',
+            flexWrap: 'wrap',
+            gap: '4px',
+            backgroundColor: '#f4efe9',
+            border: '1px solid #e8dfd6',
+            borderRadius: '11px',
+            padding: '4px',
+          }}
+        >
+          {visibleTabs.map((tab) => {
+            const isActive = cantosFilter === tab.id;
+            const count =
+              tab.id === 'todos'
+                ? data.length
+                : data.filter((c) => (c.categoria || 'otro').toLowerCase() === tab.id).length;
+
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setCantosFilter(tab.id)}
+                style={{
+                  border: 'none',
+                  borderRadius: '8px',
+                  padding: '6px 13px',
+                  fontSize: '0.82rem',
+                  fontWeight: isActive ? 700 : 600,
+                  backgroundColor: isActive ? '#2c1e16' : 'transparent',
+                  color: isActive ? '#ffffff' : '#5c5047',
+                  cursor: 'pointer',
+                  transition: 'all 0.15s ease',
+                }}
+              >
+                {tab.label} ({count})
+              </button>
+            );
+          })}
         </div>
+      </div>
+
+      {/* Listado */}
+      {loading ? (
+        <div className="spinner" style={{ margin: '3rem auto' }}></div>
       ) : (
         <CantosList
           filteredData={filteredData}
           setReadItem={setReadItem}
           openEditModal={openEditModal}
-          handleDelete={(id) => handleDelete(id)}
+          handleDelete={handleDelete}
+          canModifyItem={canModifyItem}
+          fratMap={fratMap}
         />
       )}
 
-      {/* ── Create Modal ── */}
+      {/* Modal Nuevo canto al cancionero */}
       {isModalOpen && (
-        <div className="canto-modal-overlay" onClick={() => setIsModalOpen(false)}>
-          <div className="canto-modal-box" onClick={e => e.stopPropagation()}>
-            <div style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              padding: '20px 24px',
-              borderBottom: '1px solid #f1f5f9',
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <span style={{ fontSize: '1.4rem' }}>🎵</span>
-                <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 700, color: '#1e293b' }}>
-                  Añadir Nuevo Canto
+        <div className="modal-overlay" onClick={() => setIsModalOpen(false)}>
+          <div
+            className="modal-content animate-fade"
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              maxWidth: '600px',
+              width: '94%',
+              borderRadius: '18px',
+              padding: 0,
+              overflow: 'hidden',
+              backgroundColor: '#ffffff',
+            }}
+          >
+            <div
+              style={{
+                padding: '1.1rem 1.5rem',
+                borderBottom: '1px solid #efe7de',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '9px' }}>
+                <MusicNoteIcon />
+                <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: '#1e1610' }}>
+                  Nuevo canto al cancionero
                 </h3>
               </div>
               <button
+                type="button"
                 onClick={() => setIsModalOpen(false)}
+                aria-label="Cerrar"
                 style={{
-                  background: '#f1f5f9',
+                  width: '30px',
+                  height: '30px',
+                  borderRadius: '8px',
                   border: 'none',
-                  borderRadius: '50%',
-                  width: '32px',
-                  height: '32px',
-                  fontSize: '1rem',
+                  backgroundColor: 'transparent',
+                  color: '#6b5e54',
+                  fontSize: '1.3rem',
+                  lineHeight: 1,
                   cursor: 'pointer',
-                  color: '#64748b',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
               >
-                ✕
+                ×
               </button>
             </div>
 
-            <form onSubmit={handleCreate} style={{ padding: '24px' }}>
-              <CantosNewModal newItem={newItem} setNewItem={setNewItem} />
+            <form onSubmit={handleCreate}>
+              <div style={{ padding: '1.25rem 1.5rem', maxHeight: '75vh', overflowY: 'auto' }}>
+                <CantosNewModal newItem={newItem} setNewItem={setNewItem} />
+              </div>
 
-              <div style={{
-                display: 'flex',
-                justifyContent: 'flex-end',
-                gap: '12px',
-                marginTop: '24px',
-                paddingTop: '16px',
-                borderTop: '1px solid #f1f5f9',
-              }}>
+              <div
+                style={{
+                  padding: '0.9rem 1.5rem 1.2rem',
+                  borderTop: '1px solid #f1eae2',
+                  display: 'flex',
+                  justifyContent: 'flex-end',
+                  gap: '10px',
+                }}
+              >
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
                   style={{
-                    padding: '10px 18px',
+                    backgroundColor: '#ffffff',
+                    border: '1px solid #dfd6cd',
+                    color: '#4a3f37',
                     borderRadius: '10px',
-                    border: '1px solid #cbd5e1',
-                    background: 'white',
-                    color: '#64748b',
-                    fontWeight: 600,
+                    padding: '0.55rem 1.1rem',
                     fontSize: '0.88rem',
+                    fontWeight: 600,
                     cursor: 'pointer',
                   }}
                 >
@@ -461,9 +537,20 @@ const CantosView = () => {
                 </button>
                 <button
                   type="submit"
-                  className="canto-btn-primary"
+                  disabled={saving}
+                  style={{
+                    backgroundColor: '#c2410c',
+                    border: 'none',
+                    color: '#ffffff',
+                    borderRadius: '10px',
+                    padding: '0.55rem 1.25rem',
+                    fontSize: '0.88rem',
+                    fontWeight: 700,
+                    cursor: saving ? 'not-allowed' : 'pointer',
+                    opacity: saving ? 0.75 : 1,
+                  }}
                 >
-                  💾 Guardar Canto
+                  {saving ? 'Guardando...' : 'Guardar canto'}
                 </button>
               </div>
             </form>
@@ -471,68 +558,84 @@ const CantosView = () => {
         </div>
       )}
 
-      {/* ── Edit Modal ── */}
+      {/* Modal Editar canto */}
       {isEditModalOpen && selectedItem && (
-        <div className="canto-modal-overlay" onClick={() => setIsEditModalOpen(false)}>
-          <div className="canto-modal-box" onClick={e => e.stopPropagation()}>
-            <div style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              padding: '20px 24px',
-              borderBottom: '1px solid #f1f5f9',
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <span style={{ fontSize: '1.4rem' }}>✏️</span>
-                <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 700, color: '#1e293b' }}>
-                  Editar Canto
+        <div className="modal-overlay" onClick={() => setIsEditModalOpen(false)}>
+          <div
+            className="modal-content animate-fade"
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              maxWidth: '600px',
+              width: '94%',
+              borderRadius: '18px',
+              padding: 0,
+              overflow: 'hidden',
+              backgroundColor: '#ffffff',
+            }}
+          >
+            <div
+              style={{
+                padding: '1.1rem 1.5rem',
+                borderBottom: '1px solid #efe7de',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '9px' }}>
+                <MusicNoteIcon />
+                <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: '#1e1610' }}>
+                  Editar canto
                 </h3>
               </div>
               <button
+                type="button"
                 onClick={() => setIsEditModalOpen(false)}
+                aria-label="Cerrar"
                 style={{
-                  background: '#f1f5f9',
+                  width: '30px',
+                  height: '30px',
+                  borderRadius: '8px',
                   border: 'none',
-                  borderRadius: '50%',
-                  width: '32px',
-                  height: '32px',
-                  fontSize: '1rem',
+                  backgroundColor: 'transparent',
+                  color: '#6b5e54',
+                  fontSize: '1.3rem',
+                  lineHeight: 1,
                   cursor: 'pointer',
-                  color: '#64748b',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
               >
-                ✕
+                ×
               </button>
             </div>
 
-            <form onSubmit={handleUpdate} style={{ padding: '24px' }}>
-              <CantosEditModal
-                selectedItem={selectedItem}
-                setSelectedItem={setSelectedItem}
-              />
+            <form onSubmit={handleUpdate}>
+              <div style={{ padding: '1.25rem 1.5rem', maxHeight: '75vh', overflowY: 'auto' }}>
+                <CantosEditModal selectedItem={selectedItem} setSelectedItem={setSelectedItem} />
+              </div>
 
-              <div style={{
-                display: 'flex',
-                justifyContent: 'flex-end',
-                gap: '12px',
-                marginTop: '24px',
-                paddingTop: '16px',
-                borderTop: '1px solid #f1f5f9',
-              }}>
+              <div
+                style={{
+                  padding: '0.9rem 1.5rem 1.2rem',
+                  borderTop: '1px solid #f1eae2',
+                  display: 'flex',
+                  justifyContent: 'flex-end',
+                  gap: '10px',
+                }}
+              >
                 <button
                   type="button"
                   onClick={() => setIsEditModalOpen(false)}
                   style={{
-                    padding: '10px 18px',
+                    backgroundColor: '#ffffff',
+                    border: '1px solid #dfd6cd',
+                    color: '#4a3f37',
                     borderRadius: '10px',
-                    border: '1px solid #cbd5e1',
-                    background: 'white',
-                    color: '#64748b',
-                    fontWeight: 600,
+                    padding: '0.55rem 1.1rem',
                     fontSize: '0.88rem',
+                    fontWeight: 600,
                     cursor: 'pointer',
                   }}
                 >
@@ -540,9 +643,20 @@ const CantosView = () => {
                 </button>
                 <button
                   type="submit"
-                  className="canto-btn-primary"
+                  disabled={saving}
+                  style={{
+                    backgroundColor: '#c2410c',
+                    border: 'none',
+                    color: '#ffffff',
+                    borderRadius: '10px',
+                    padding: '0.55rem 1.25rem',
+                    fontSize: '0.88rem',
+                    fontWeight: 700,
+                    cursor: saving ? 'not-allowed' : 'pointer',
+                    opacity: saving ? 0.75 : 1,
+                  }}
                 >
-                  💾 Guardar Cambios
+                  {saving ? 'Guardando...' : 'Guardar cambios'}
                 </button>
               </div>
             </form>
@@ -550,12 +664,14 @@ const CantosView = () => {
         </div>
       )}
 
-      {/* ── Read Detail Modal ── */}
+      {/* Modal Leer Letra */}
       {readItem && (
-        <ItemReadModal
-          readItem={readItem}
-          setReadItem={setReadItem}
-          activeTab="Cantos"
+        <CantoReadModal
+          canto={readItem}
+          onClose={() => setReadItem(null)}
+          onEdit={openEditModal}
+          canModify={canModifyItem(readItem)}
+          fratMap={fratMap}
         />
       )}
     </div>

@@ -1483,7 +1483,7 @@ const Dashboard = ({ user, onLogout }) => {
           <Route path="formacion" element={<FormacionView formatSafeDate={formatSafeDate} SafeImage={SafeImage} ActivityIndicator={ActivityIndicator} />} />
           <Route path="documentos" element={<DocumentosView formatSafeDate={formatSafeDate} ActivityIndicator={ActivityIndicator} />} />
           <Route path="galeria" element={<GaleriaView formatSafeDate={formatSafeDate} SafeImage={SafeImage} ActivityIndicator={ActivityIndicator} />} />
-          <Route path="cantos" element={<CantosView ActivityIndicator={ActivityIndicator} />} />
+          <Route path="cantos" element={<CantosView user={user} ActivityIndicator={ActivityIndicator} />} />
           <Route path="asistencia" element={<AsistenciaView user={user} formatSafeDate={formatSafeDate} ActivityIndicator={ActivityIndicator} />} />
           <Route path="mapa" element={<MapaView user={user} ActivityIndicator={ActivityIndicator} setActiveTab={setActiveTab} />} />
           <Route path="chat" element={<MisMensajesView ActivityIndicator={ActivityIndicator} SafeImage={SafeImage} user={user} formatSafeDate={formatSafeDate} />} />

@@ -1,261 +1,311 @@
 import React from 'react';
 
-const getBadgeStyle = (cat = 'otro') => {
-  const c = cat.toLowerCase();
-  switch (c) {
-    case 'franciscano':
-      return { bg: '#faf5ff', color: '#7c3aed', border: '#ddd6fe', icon: '🕊️' };
-    case 'mariano':
-      return { bg: '#f0f9ff', color: '#0284c7', border: '#bae6fd', icon: '🌹' };
-    case 'entrada':
-      return { bg: '#f0fdf4', color: '#16a34a', border: '#bbf7d0', icon: '🚶' };
-    case 'animacion':
-      return { bg: '#fffbeb', color: '#d97706', border: '#fde68a', icon: '🎸' };
-    case 'adoracion':
-      return { bg: '#faf5ff', color: '#9333ea', border: '#f3e8ff', icon: '🙏' };
-    case 'comunion':
-      return { bg: '#eff6ff', color: '#2563eb', border: '#bfdbfe', icon: '🍞' };
-    case 'ofertorio':
-      return { bg: '#fff7ed', color: '#ea580c', border: '#fed7aa', icon: '🍷' };
-    case 'salida':
-      return { bg: '#fef2f2', color: '#dc2626', border: '#fecaca', icon: '✨' };
-    default:
-      return { bg: '#f1f5f9', color: '#475569', border: '#e2e8f0', icon: '🎵' };
-  }
+const CATEGORY_LABELS = {
+  franciscano: 'Franciscano',
+  mariano: 'Mariano',
+  entrada: 'Entrada',
+  animacion: 'Animación',
+  adoracion: 'Adoración',
+  ofertorio: 'Ofertorio',
+  comunion: 'Comunión',
+  salida: 'Salida',
+  otro: 'Otro',
 };
 
-const CantosList = ({ filteredData, setReadItem, openEditModal, handleDelete }) => {
-  if (filteredData.length === 0) {
+const EyeIcon = () => (
+  <svg
+    width="14"
+    height="14"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.9"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+    <circle cx="12" cy="12" r="3" />
+  </svg>
+);
+
+const EditIcon = () => (
+  <svg
+    width="14"
+    height="14"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.9"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d="M12 20h9" />
+    <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+  </svg>
+);
+
+const TrashIcon = () => (
+  <svg
+    width="14"
+    height="14"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.9"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d="M3 6h18" />
+    <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+    <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+  </svg>
+);
+
+const FilePdfIcon = () => (
+  <svg
+    width="13"
+    height="13"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+    <polyline points="14 2 14 8 20 8" />
+    <line x1="16" y1="13" x2="8" y2="13" />
+    <line x1="16" y1="17" x2="8" y2="17" />
+  </svg>
+);
+
+function getLyricExcerpt(letra = '') {
+  const lines = String(letra || '')
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  if (lines.length === 0) return '"Sin letra registrada"';
+  const joined = lines.slice(0, 2).join(' · ');
+  const clipped = joined.length > 98 ? `${joined.slice(0, 96).trim()}...` : joined;
+  return `"${clipped}"`;
+}
+
+const CantosList = ({ filteredData, setReadItem, openEditModal, handleDelete, canModifyItem, fratMap }) => {
+  if (!filteredData || filteredData.length === 0) {
     return (
-      <div style={{
-        textAlign: 'center',
-        padding: '60px 20px',
-        background: 'white',
-        borderRadius: '16px',
-        border: '1px dashed #cbd5e1',
-        color: '#64748b'
-      }}>
-        <div style={{ fontSize: '3rem', marginBottom: '12px' }}>🎵</div>
-        <p style={{ fontWeight: 700, color: '#334155', fontSize: '1.05rem', margin: 0 }}>
-          No hay cantos registrados
-        </p>
-        <p style={{ fontSize: '0.85rem', color: '#94a3b8', marginTop: '6px' }}>
-          No encontramos cantos para el filtro seleccionado. Haz clic en "+ Nuevo Canto" para agregar uno.
-        </p>
+      <div
+        style={{
+          backgroundColor: '#ffffff',
+          border: '1px solid #e8dfd6',
+          borderRadius: '14px',
+          padding: '3rem 1.5rem',
+          textAlign: 'center',
+          color: '#7a6f67',
+          fontSize: '0.95rem',
+        }}
+      >
+        No hay cantos registrados con los filtros actuales.
       </div>
     );
   }
 
   return (
-    <div style={{
-      display: 'grid',
-      gridTemplateColumns: 'repeat(auto-fill, minmax(330px, 1fr))',
-      gap: '20px'
-    }}>
-      <style>{`
-        .canto-card {
-          background: white;
-          border-radius: 16px;
-          border: 1px solid #e2e8f0;
-          overflow: hidden;
-          display: flex;
-          flex-direction: column;
-          transition: all 0.22s ease;
-          box-shadow: 0 2px 8px rgba(0,0,0,0.03);
-          position: relative;
-        }
-        .canto-card:hover {
-          transform: translateY(-3px);
-          box-shadow: 0 12px 24px -4px rgba(0,0,0,0.08);
-          border-color: #cbd5e1;
-        }
-        .canto-action-btn {
-          padding: 7px 12px;
-          border-radius: 8px;
-          font-size: 0.82rem;
-          font-weight: 600;
-          cursor: pointer;
-          transition: all 0.15s ease;
-          display: inline-flex;
-          align-items: center;
-          gap: 5px;
-          border: 1px solid transparent;
-        }
-        .canto-btn-view {
-          background: #f8fafc;
-          color: #475569;
-          border-color: #e2e8f0;
-        }
-        .canto-btn-view:hover {
-          background: #f1f5f9;
-          color: #1e293b;
-        }
-        .canto-btn-edit {
-          background: #f5f3ff;
-          color: #7c3aed;
-          border-color: #ddd6fe;
-        }
-        .canto-btn-edit:hover {
-          background: #ede9fe;
-          color: #6d28d9;
-        }
-        .canto-btn-del {
-          background: #fef2f2;
-          color: #dc2626;
-          border-color: #fecaca;
-        }
-        .canto-btn-del:hover {
-          background: #fee2e2;
-          color: #b91c1c;
-        }
-      `}</style>
-
+    <div
+      style={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
+        gap: '1.1rem',
+      }}
+    >
       {filteredData.map((item) => {
-        const badge = getBadgeStyle(item.categoria);
-        const autorNombre = typeof item.autor === 'object' && item.autor !== null
-          ? `${item.autor.nombre || ''} ${item.autor.apellido || ''}`.trim()
-          : (item.autor || item.artista || 'Desconocido');
+        const id = item._id || item.id;
+        const catKey = (item.categoria || 'otro').toLowerCase();
+        const catLabel = CATEGORY_LABELS[catKey] || item.categoria || 'Otro';
+        const tonalidad = (item.tonalidad || '').trim();
+        const isNacional = Boolean(item.esNacional || item.es_nacional);
+        const fratId = item.fraternidadId || item.fraternidad_id;
+        const scopeLabel = isNacional ? 'Todo el Perú' : fratMap?.[fratId] || 'JUFRA Pomalca';
+        const autorText = item.autor || item.artista || 'Tradicional';
+        const fileUrl = item.archivoUrl || item.archivo_url;
+        const fileName = item.archivoNombre || item.archivo_nombre || '';
+        const isAudio = /\.(mp3|wav|ogg|m4a)$/i.test(fileName);
+        const canModify = canModifyItem ? canModifyItem(item) : false;
 
         return (
-          <div key={item._id} className="canto-card">
-            {/* Main Clickable Area */}
-            <div
-              onClick={() => setReadItem(item)}
-              style={{
-                padding: '20px 22px 16px',
-                flex: 1,
-                display: 'flex',
-                flexDirection: 'column',
-                cursor: 'pointer'
-              }}
-            >
-              {/* Top Meta Bar */}
-              <div style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                marginBottom: '10px',
-                gap: '8px'
-              }}>
-                <span style={{
-                  fontSize: '0.74rem',
-                  fontWeight: 700,
-                  textTransform: 'uppercase',
-                  background: badge.bg,
-                  color: badge.color,
-                  border: `1px solid ${badge.border}`,
-                  padding: '3px 10px',
-                  borderRadius: '20px',
-                  display: 'inline-flex',
+          <article
+            key={id}
+            style={{
+              backgroundColor: '#ffffff',
+              border: '1px solid #e8dfd6',
+              borderRadius: '14px',
+              padding: '1.15rem 1.25rem',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'space-between',
+              boxShadow: '0 1px 2px rgba(44, 30, 22, 0.03)',
+            }}
+          >
+            <div>
+              {/* Meta top row */}
+              <div
+                style={{
+                  display: 'flex',
                   alignItems: 'center',
-                  gap: '4px'
-                }}>
-                  {badge.icon} {item.categoria || 'Otro'}
-                </span>
+                  justifyContent: 'space-between',
+                  gap: '8px',
+                  marginBottom: '0.45rem',
+                  fontSize: '0.78rem',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
+                  <span style={{ color: '#c2410c', fontWeight: 600 }}>{catLabel}</span>
+                  {tonalidad && (
+                    <>
+                      <span style={{ color: '#c9bdb2' }}>·</span>
+                      <span style={{ color: '#8a7e75' }}>{tonalidad}</span>
+                    </>
+                  )}
+                </div>
 
-                {item.archivoUrl && (
-                  <span style={{
-                    fontSize: '0.74rem',
-                    color: '#0284c7',
-                    background: '#f0f9ff',
-                    border: '1px solid #bae6fd',
-                    padding: '3px 8px',
-                    borderRadius: '12px',
-                    fontWeight: 600,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '4px'
-                  }}>
-                    📎 Adjunto
-                  </span>
+                {fileUrl && (
+                  <a
+                    href={fileUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      color: '#2563eb',
+                      fontSize: '0.76rem',
+                      fontWeight: 600,
+                      textDecoration: 'none',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <FilePdfIcon />
+                    <span>{isAudio ? 'Audio MP3' : 'Acordes PDF'}</span>
+                  </a>
                 )}
               </div>
 
-              {/* Title & Author */}
-              <h3 style={{
-                fontSize: '1.18rem',
-                fontWeight: 700,
-                color: '#1e293b',
-                margin: '0 0 4px 0',
-                lineHeight: 1.3
-              }}>
+              {/* Título */}
+              <h3
+                style={{
+                  margin: '0 0 3px 0',
+                  fontSize: '1.04rem',
+                  fontWeight: 800,
+                  color: '#1e1610',
+                  lineHeight: 1.3,
+                }}
+              >
                 {item.titulo}
               </h3>
 
-              <p style={{
-                fontSize: '0.84rem',
-                color: '#64748b',
-                fontWeight: 600,
-                margin: '0 0 12px 0'
-              }}>
-                👤 Autor: {autorNombre}
-              </p>
-
-              {/* Lyrics Snippet */}
-              <div style={{
-                fontSize: '0.88rem',
-                color: '#334155',
-                lineHeight: 1.6,
-                background: '#f8fafc',
-                padding: '12px 14px',
-                borderRadius: '10px',
-                borderLeft: '3px solid #7c3aed',
-                border: '1px solid #f1f5f9',
-                borderLeftWidth: '3px',
-                fontFamily: 'serif',
-                fontStyle: 'italic',
-                maxHeight: '100px',
-                overflow: 'hidden',
-                display: '-webkit-box',
-                WebkitLineClamp: 3,
-                WebkitBoxOrient: 'vertical',
-                flex: 1
-              }}>
-                {item.letra || item.contenido || 'Sin letra disponible.'}
+              {/* Autor y fraternidad */}
+              <div style={{ fontSize: '0.79rem', color: '#8a7e75', marginBottom: '0.75rem' }}>
+                {autorText} · {scopeLabel}
               </div>
+
+              {/* Extracto letra */}
+              <p
+                style={{
+                  margin: '0 0 1.05rem 0',
+                  fontSize: '0.84rem',
+                  fontStyle: 'italic',
+                  color: '#5c5047',
+                  lineHeight: 1.5,
+                  display: '-webkit-box',
+                  WebkitLineClamp: 2,
+                  WebkitBoxOrient: 'vertical',
+                  overflow: 'hidden',
+                }}
+              >
+                {getLyricExcerpt(item.letra || item.contenido)}
+              </p>
             </div>
 
-            {/* Footer Actions */}
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              padding: '12px 18px',
-              borderTop: '1px solid #f1f5f9',
-              background: '#fcfcfd'
-            }}>
+            {/* Footer acciones */}
+            <div
+              style={{
+                borderTop: '1px solid #f1eae2',
+                paddingTop: '0.8rem',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '8px',
+                flexWrap: 'wrap',
+              }}
+            >
               <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setReadItem(item);
+                type="button"
+                onClick={() => setReadItem(item)}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '6px 12px',
+                  borderRadius: '8px',
+                  border: '1px solid #ebe1d6',
+                  backgroundColor: '#f7f2ec',
+                  color: '#3b3029',
+                  fontSize: '0.8rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
                 }}
-                className="canto-action-btn canto-btn-view"
               >
-                📄 Ver Letra
+                <EyeIcon />
+                <span>Ver letra</span>
               </button>
 
-              <div style={{ display: 'flex', gap: '8px' }}>
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    openEditModal(item);
-                  }}
-                  className="canto-action-btn canto-btn-edit"
-                >
-                  ✏️ Editar
-                </button>
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleDelete(item._id);
-                  }}
-                  className="canto-action-btn canto-btn-del"
-                >
-                  🗑️ Eliminar
-                </button>
-              </div>
+              {canModify && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <button
+                    type="button"
+                    onClick={() => openEditModal(item)}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      padding: '6px 11px',
+                      borderRadius: '8px',
+                      border: '1px solid #ebe1d6',
+                      backgroundColor: '#f7f2ec',
+                      color: '#3b3029',
+                      fontSize: '0.8rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <EditIcon />
+                    <span>Editar</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(id)}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      padding: '6px 11px',
+                      borderRadius: '8px',
+                      border: '1px solid #fecaca',
+                      backgroundColor: '#fff5f5',
+                      color: '#dc2626',
+                      fontSize: '0.8rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <TrashIcon />
+                    <span>Eliminar</span>
+                  </button>
+                </div>
+              )}
             </div>
-          </div>
+          </article>
         );
       })}
     </div>
