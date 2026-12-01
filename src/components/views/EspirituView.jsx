@@ -1,36 +1,74 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import Swal from 'sweetalert2';
 import api from '../../config/api';
+import { useFraternidad, POMALCA_ID } from '../../context/FraternidadContext';
 import EspirituList from '../lists/EspirituList';
 import EspirituNewModal from '../EspirituNewModal';
 import EspirituEditModal from '../EspirituEditModal';
-import Swal from 'sweetalert2';
 
-/* ── Estilos encapsulados ── */
-const S = {
-  overlay: { position: 'fixed', inset: 0, background: 'rgba(10,10,20,0.65)', backdropFilter: 'blur(4px)', zIndex: 1000, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '2rem 1rem', overflowY: 'auto' },
-  modal: { background: 'var(--card-bg, #fff)', borderRadius: '20px', padding: '2rem', width: '100%', maxWidth: '580px', boxShadow: '0 24px 80px rgba(0,0,0,0.28)', animation: 'espScaleIn 0.22s ease' },
-  modalHeader: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', paddingBottom: '1rem', borderBottom: '1px solid var(--border, #e5e7eb)' },
-  modalTitle: { margin: 0, fontSize: '1.25rem', fontWeight: 700, color: 'var(--primary)' },
-  closeBtn: { background: 'none', border: 'none', fontSize: '1.4rem', cursor: 'pointer', color: 'var(--text-muted, #6b7280)', padding: '0.2rem' },
-  modalFooter: { display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '1.5rem', paddingTop: '1rem', borderTop: '1px solid var(--border, #e5e7eb)' },
-  btnPrimary: { background: 'linear-gradient(135deg, var(--primary), #7b4fcf)', color: '#fff', border: 'none', borderRadius: '10px', padding: '0.65rem 1.4rem', fontWeight: 600, fontSize: '0.95rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.4rem', boxShadow: '0 4px 14px rgba(106,67,201,0.35)', transition: 'transform 0.15s, box-shadow 0.15s' },
-  btnSecondary: { background: 'transparent', color: 'var(--text-color, #374151)', border: '1.5px solid var(--border, #e5e7eb)', borderRadius: '10px', padding: '0.65rem 1.3rem', fontWeight: 600, fontSize: '0.92rem', cursor: 'pointer' },
-  searchWrap: { display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'var(--card-bg, #fff)', border: '1.5px solid var(--border, #e5e7eb)', borderRadius: '10px', padding: '0.5rem 0.9rem', minWidth: '220px' },
-  searchInput: { border: 'none', outline: 'none', background: 'transparent', fontSize: '0.92rem', color: 'var(--text-color, #111827)', width: '100%' },
+const EMPTY_ITEM = {
+  titulo: '',
+  contenido: '',
+  tipo: 'oracion',
+  categoria: '',
+  fuente: '',
+  esNacional: false,
 };
 
-const EspirituView = () => {
+const EspirituView = ({ user }) => {
+  const storedUser = useMemo(() => {
+    if (user) return user;
+    try {
+      return JSON.parse(localStorage.getItem('user') || 'null');
+    } catch {
+      return null;
+    }
+  }, [user]);
+
+  const esSuperAdmin = ['superadmin', 'admin_nacional'].includes(storedUser?.rol);
+  const esConsejo =
+    esSuperAdmin ||
+    ['admin', 'consejo'].includes(storedUser?.rol) ||
+    ['coordinador', 'vice-coordinador', 'secretario', 'tesorero', 'formador', 'animador'].includes(
+      storedUser?.cargo
+    );
+
+  const { selectedFraternidadId, activeFraternidad, fraternidades } = useFraternidad();
+
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [espirituTab, setEspirituTab] = useState('oracion');
+  const [scopeFilter, setScopeFilter] = useState('todos'); // 'todos' | 'nacional' | 'local'
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
-  const [newItem, setNewItem] = useState({ titulo: '', contenido: '', tipo: 'oracion', categoria: '' });
+  const [newItem, setNewItem] = useState(EMPTY_ITEM);
   const [selectedItem, setSelectedItem] = useState(null);
 
-  const fetchData = async () => {
+  const fratMap = useMemo(() => {
+    const map = {};
+    (fraternidades || []).forEach((f) => {
+      map[f.id] = f.nombre;
+    });
+    map[POMALCA_ID] = map[POMALCA_ID] || 'JUFRA Pomalca';
+    return map;
+  }, [fraternidades]);
+
+  const headerFratTitle = useMemo(() => {
+    if (selectedFraternidadId === 'all-peru' || selectedFraternidadId === 'all') {
+      return 'todo el Perú';
+    }
+    return (
+      activeFraternidad?.nombre ||
+      fratMap[selectedFraternidadId] ||
+      fratMap[storedUser?.fraternidadId] ||
+      'JUFRA Pomalca'
+    );
+  }, [selectedFraternidadId, activeFraternidad, fratMap, storedUser]);
+
+  const fetchData = useCallback(async () => {
     setLoading(true);
     try {
       const response = await api.get('/espiritualidad');
@@ -41,43 +79,106 @@ const EspirituView = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [selectedFraternidadId]);
 
-  useEffect(() => { fetchData(); }, []);
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
+
+  useEffect(() => {
+    const handleFratChange = () => fetchData();
+    window.addEventListener('fraternidad_changed', handleFratChange);
+    return () => window.removeEventListener('fraternidad_changed', handleFratChange);
+  }, [fetchData]);
 
   const filteredData = useMemo(() => {
-    const filtered = Array.isArray(data) ? data : [];
-    if (!searchTerm) return filtered;
-    const normalize = (str) => typeof str === 'string' ? str.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase() : '';
+    const list = Array.isArray(data) ? data : [];
+    if (!searchTerm.trim()) return list;
+    const normalize = (str) =>
+      typeof str === 'string'
+        ? str.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+        : '';
     const term = normalize(searchTerm).trim();
-    return filtered.filter(item => {
+    return list.filter((item) => {
       if (!item) return false;
-      return normalize(`${item.titulo || ''} ${item.contenido || ''}`).includes(term);
+      return normalize(
+        `${item.titulo || ''} ${item.contenido || ''} ${item.categoria || ''} ${item.fuente || ''}`
+      ).includes(term);
     });
   }, [data, searchTerm]);
 
+  const canModifyItem = useCallback(
+    (item) => {
+      if (!esConsejo) return false;
+      if (esSuperAdmin) return true;
+      return !(item.esNacional || item.es_nacional);
+    },
+    [esConsejo, esSuperAdmin]
+  );
+
   const handleCreate = async (e) => {
     e.preventDefault();
+    setSaving(true);
     try {
-      await api.post('/espiritualidad', { titulo: newItem.titulo, contenido: newItem.contenido, tipo: newItem.tipo || 'oracion', categoria: newItem.categoria || '', esNacional: Boolean(newItem.esNacional) });
+      await api.post('/espiritualidad', {
+        titulo: newItem.titulo,
+        contenido: newItem.contenido,
+        tipo: newItem.tipo || 'oracion',
+        categoria: newItem.categoria || '',
+        fuente: newItem.fuente || '',
+        esNacional: Boolean(newItem.esNacional),
+      });
       setIsModalOpen(false);
-      setNewItem({ titulo: '', contenido: '', tipo: 'oracion', categoria: '' });
-      fetchData();
-      Swal.fire({ icon: 'success', title: '¡Creado!', text: 'Contenido añadido correctamente.', timer: 1800, showConfirmButton: false });
+      setNewItem(EMPTY_ITEM);
+      await fetchData();
+      Swal.fire({
+        icon: 'success',
+        title: '¡Publicado!',
+        text: 'Contenido añadido correctamente.',
+        timer: 1600,
+        showConfirmButton: false,
+      });
     } catch (error) {
-      Swal.fire({ icon: 'error', title: 'Error', text: error.response?.data?.message || error.message });
+      Swal.fire({
+        icon: 'error',
+        title: 'Error',
+        text: error.response?.data?.message || error.message,
+      });
+    } finally {
+      setSaving(false);
     }
   };
 
   const handleUpdate = async (e) => {
     e.preventDefault();
+    if (!selectedItem) return;
+    setSaving(true);
     try {
-      await api.put(`/espiritualidad/${selectedItem._id}`, { titulo: selectedItem.titulo, contenido: selectedItem.contenido, tipo: selectedItem.tipo || 'oracion', categoria: selectedItem.categoria || '', esNacional: Boolean(selectedItem.esNacional) });
+      await api.put(`/espiritualidad/${selectedItem._id || selectedItem.id}`, {
+        titulo: selectedItem.titulo,
+        contenido: selectedItem.contenido,
+        tipo: selectedItem.tipo || 'oracion',
+        categoria: selectedItem.categoria || '',
+        fuente: selectedItem.fuente || '',
+        esNacional: Boolean(selectedItem.esNacional || selectedItem.es_nacional),
+      });
       setIsEditModalOpen(false);
-      fetchData();
-      Swal.fire({ icon: 'success', title: '¡Actualizado!', timer: 1800, showConfirmButton: false });
+      setSelectedItem(null);
+      await fetchData();
+      Swal.fire({
+        icon: 'success',
+        title: '¡Actualizado!',
+        timer: 1500,
+        showConfirmButton: false,
+      });
     } catch (error) {
-      Swal.fire({ icon: 'error', title: 'Error', text: error.response?.data?.message || error.message });
+      Swal.fire({
+        icon: 'error',
+        title: 'Error',
+        text: error.response?.data?.message || error.message,
+      });
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -87,7 +188,7 @@ const EspirituView = () => {
       text: 'Esta acción no se puede deshacer.',
       icon: 'warning',
       showCancelButton: true,
-      confirmButtonColor: '#ef4444',
+      confirmButtonColor: '#dc2626',
       cancelButtonColor: '#6b7280',
       confirmButtonText: 'Sí, eliminar',
       cancelButtonText: 'Cancelar',
@@ -95,90 +196,245 @@ const EspirituView = () => {
     if (result.isConfirmed) {
       try {
         await api.delete(`/espiritualidad/${id}`);
-        fetchData();
-        Swal.fire({ icon: 'success', title: 'Eliminado', timer: 1500, showConfirmButton: false });
+        await fetchData();
+        Swal.fire({
+          icon: 'success',
+          title: 'Eliminado',
+          timer: 1400,
+          showConfirmButton: false,
+        });
       } catch (err) {
-        Swal.fire({ icon: 'error', title: 'Error', text: err.message });
+        Swal.fire({
+          icon: 'error',
+          title: 'Error',
+          text: err.response?.data?.message || err.message,
+        });
       }
     }
   };
 
-  const openEditModal = (item) => { setSelectedItem(item); setIsEditModalOpen(true); };
+  const openEditModal = (item) => {
+    setSelectedItem({ ...item });
+    setIsEditModalOpen(true);
+  };
 
   return (
-    <div className="fade-in">
-      <style>{`
-        @keyframes espScaleIn { from { opacity:0; transform:scale(0.94) translateY(-10px); } to { opacity:1; transform:scale(1) translateY(0); } }
-        .esp-btn-prim:hover { transform: translateY(-1px) !important; box-shadow: 0 6px 20px rgba(106,67,201,0.45) !important; }
-      `}</style>
+    <div className="fade-in" style={{ paddingBottom: '2rem' }}>
+      {/* Cabecera */}
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          marginBottom: '1.5rem',
+          flexWrap: 'wrap',
+          gap: '1rem',
+        }}
+      >
+        <div>
+          <h2
+            style={{
+              margin: 0,
+              fontSize: '1.55rem',
+              fontWeight: 700,
+              color: '#1c140f',
+              letterSpacing: '-0.02em',
+            }}
+          >
+            Espiritualidad Franciscana
+          </h2>
+          <p style={{ margin: '4px 0 0 0', fontSize: '0.88rem', color: '#6b5e54' }}>
+            Oraciones guía, reflexiones del carisma y lecturas compartidas para{' '}
+            {headerFratTitle}.
+          </p>
+        </div>
 
-      {/* ── Header ── */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.75rem', flexWrap: 'wrap', gap: '1rem' }}>
-        <h2 style={{ margin: 0, fontSize: '1.75rem', fontWeight: 700, color: 'var(--primary)', display: 'flex', alignItems: 'center', gap: '10px' }}>
-          🕊️ Espiritualidad Franciscana
-        </h2>
-        <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
-          <div style={S.searchWrap}>
-            <span style={{ fontSize: '1rem', opacity: 0.5 }}>🔍</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+          <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="#8c7d70"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              style={{ position: 'absolute', left: '12px', pointerEvents: 'none' }}
+            >
+              <circle cx="11" cy="11" r="8" />
+              <path d="m21 21-4.3-4.3" />
+            </svg>
             <input
               type="text"
               placeholder="Buscar en Espíritu..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              style={S.searchInput}
+              style={{
+                padding: '9px 14px 9px 35px',
+                borderRadius: '10px',
+                border: '1px solid #e4dbd2',
+                backgroundColor: '#ffffff',
+                color: '#1c140f',
+                fontSize: '0.85rem',
+                width: '220px',
+                outline: 'none',
+              }}
             />
           </div>
-          <button className="esp-btn-prim" style={S.btnPrimary} onClick={() => setIsModalOpen(true)}>
-            ➕ Añadir
-          </button>
+
+          {esConsejo && (
+            <button
+              type="button"
+              onClick={() => {
+                setNewItem({ ...EMPTY_ITEM, tipo: espirituTab });
+                setIsModalOpen(true);
+              }}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '8px',
+                backgroundColor: '#c2410c',
+                color: '#ffffff',
+                border: 'none',
+                borderRadius: '10px',
+                padding: '10px 18px',
+                fontSize: '0.88rem',
+                fontWeight: 600,
+                cursor: 'pointer',
+                boxShadow: '0 1px 2px rgba(194, 65, 12, 0.25)',
+              }}
+              onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#9a3412')}
+              onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#c2410c')}
+            >
+              <span style={{ fontSize: '1.05rem', lineHeight: 1 }}>+</span>
+              <span>Añadir contenido</span>
+            </button>
+          )}
         </div>
       </div>
 
-      {/* ── Lista ── */}
+      {/* Contenido */}
       {loading ? (
-        <div className="spinner" style={{ margin: '3rem auto' }}></div>
+        <div
+          style={{
+            backgroundColor: '#ffffff',
+            border: '1px solid #e8dfd6',
+            borderRadius: '14px',
+            padding: '4rem 2rem',
+            textAlign: 'center',
+          }}
+        >
+          <div className="spinner" style={{ margin: '0 auto' }} />
+        </div>
       ) : (
         <EspirituList
           filteredData={filteredData}
           espirituTab={espirituTab}
           setEspirituTab={setEspirituTab}
+          scopeFilter={scopeFilter}
+          setScopeFilter={setScopeFilter}
           openEditModal={openEditModal}
           handleDelete={handleDelete}
+          canModifyItem={canModifyItem}
+          fratMap={fratMap}
+          headerFratTitle={headerFratTitle}
         />
       )}
 
-      {/* ── MODAL NUEVO ── */}
+      {/* Modal Nuevo */}
       {isModalOpen && (
-        <div style={S.overlay} onClick={() => setIsModalOpen(false)}>
-          <div style={S.modal} onClick={e => e.stopPropagation()}>
-            <div style={S.modalHeader}>
-              <h3 style={S.modalTitle}>🕊️ Añadir a Espíritu</h3>
-              <button style={S.closeBtn} onClick={() => setIsModalOpen(false)}>✕</button>
+        <div onClick={() => !saving && setIsModalOpen(false)} style={overlayStyle}>
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="animate-fade"
+            style={modalCardStyle}
+          >
+            <div style={modalHeaderStyle}>
+              <div>
+                <h2 style={modalTitleStyle}>Añadir a Espíritu</h2>
+                <p style={modalSubtitleStyle}>
+                  Oraciones o textos formativos visibles para tu fraternidad o todo el Perú.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => !saving && setIsModalOpen(false)}
+                style={closeSquareBtnStyle}
+              >
+                ×
+              </button>
             </div>
-            <form onSubmit={handleCreate}>
-              <EspirituNewModal newItem={newItem} setNewItem={setNewItem} />
-              <div style={S.modalFooter}>
-                <button type="button" style={S.btnSecondary} onClick={() => setIsModalOpen(false)}>Cancelar</button>
-                <button type="submit" className="esp-btn-prim" style={S.btnPrimary}>💾 Guardar</button>
+            <form
+              onSubmit={handleCreate}
+              style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden', flex: 1 }}
+            >
+              <div style={{ padding: '22px 26px', overflowY: 'auto', flex: 1 }}>
+                <EspirituNewModal newItem={newItem} setNewItem={setNewItem} />
+              </div>
+              <div style={modalFooterStyle}>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => setIsModalOpen(false)}
+                  style={cancelBtnStyle}
+                >
+                  Cancelar
+                </button>
+                <button type="submit" disabled={saving} style={submitBtnStyle}>
+                  {saving ? 'Publicando...' : 'Publicar contenido'}
+                </button>
               </div>
             </form>
           </div>
         </div>
       )}
 
-      {/* ── MODAL EDITAR ── */}
+      {/* Modal Editar */}
       {isEditModalOpen && selectedItem && (
-        <div style={S.overlay} onClick={() => setIsEditModalOpen(false)}>
-          <div style={S.modal} onClick={e => e.stopPropagation()}>
-            <div style={S.modalHeader}>
-              <h3 style={S.modalTitle}>✏️ Editar Espíritu</h3>
-              <button style={S.closeBtn} onClick={() => setIsEditModalOpen(false)}>✕</button>
+        <div onClick={() => !saving && setIsEditModalOpen(false)} style={overlayStyle}>
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="animate-fade"
+            style={modalCardStyle}
+          >
+            <div style={modalHeaderStyle}>
+              <div>
+                <h2 style={modalTitleStyle}>Editar contenido</h2>
+                <p style={modalSubtitleStyle}>
+                  Oraciones o textos formativos visibles para tu fraternidad o todo el Perú.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => !saving && setIsEditModalOpen(false)}
+                style={closeSquareBtnStyle}
+              >
+                ×
+              </button>
             </div>
-            <form onSubmit={handleUpdate}>
-              <EspirituEditModal selectedItem={selectedItem} setSelectedItem={setSelectedItem} />
-              <div style={S.modalFooter}>
-                <button type="button" style={S.btnSecondary} onClick={() => setIsEditModalOpen(false)}>Cancelar</button>
-                <button type="submit" className="esp-btn-prim" style={S.btnPrimary}>💾 Guardar Cambios</button>
+            <form
+              onSubmit={handleUpdate}
+              style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden', flex: 1 }}
+            >
+              <div style={{ padding: '22px 26px', overflowY: 'auto', flex: 1 }}>
+                <EspirituEditModal
+                  selectedItem={selectedItem}
+                  setSelectedItem={setSelectedItem}
+                />
+              </div>
+              <div style={modalFooterStyle}>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => setIsEditModalOpen(false)}
+                  style={cancelBtnStyle}
+                >
+                  Cancelar
+                </button>
+                <button type="submit" disabled={saving} style={submitBtnStyle}>
+                  {saving ? 'Guardando...' : 'Guardar cambios'}
+                </button>
               </div>
             </form>
           </div>
@@ -188,5 +444,97 @@ const EspirituView = () => {
   );
 };
 
-export default EspirituView;
+const overlayStyle = {
+  position: 'fixed',
+  inset: 0,
+  backgroundColor: 'rgba(24, 16, 11, 0.48)',
+  backdropFilter: 'blur(3px)',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  zIndex: 1000,
+  padding: '16px',
+};
 
+const modalCardStyle = {
+  backgroundColor: '#ffffff',
+  borderRadius: '16px',
+  width: '100%',
+  maxWidth: '580px',
+  maxHeight: '92vh',
+  display: 'flex',
+  flexDirection: 'column',
+  overflow: 'hidden',
+  boxShadow: '0 24px 48px rgba(0, 0, 0, 0.18)',
+  border: '1px solid #ece4dc',
+};
+
+const modalHeaderStyle = {
+  padding: '20px 26px 16px',
+  borderBottom: '1px solid #f0e8e0',
+  display: 'flex',
+  alignItems: 'flex-start',
+  justifyContent: 'space-between',
+  gap: '12px',
+};
+
+const modalTitleStyle = {
+  margin: 0,
+  fontSize: '1.22rem',
+  fontWeight: 700,
+  color: '#1c140f',
+};
+
+const modalSubtitleStyle = {
+  margin: '3px 0 0 0',
+  fontSize: '0.82rem',
+  color: '#78695e',
+};
+
+const closeSquareBtnStyle = {
+  width: '32px',
+  height: '32px',
+  borderRadius: '8px',
+  border: 'none',
+  backgroundColor: '#f7f3ee',
+  color: '#574a40',
+  fontSize: '1.1rem',
+  cursor: 'pointer',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  flexShrink: 0,
+};
+
+const modalFooterStyle = {
+  padding: '15px 26px',
+  backgroundColor: '#fcfaf8',
+  borderTop: '1px solid #f0e8e0',
+  display: 'flex',
+  justifyContent: 'flex-end',
+  gap: '10px',
+};
+
+const cancelBtnStyle = {
+  backgroundColor: '#ffffff',
+  color: '#2c1e16',
+  border: '1px solid #e4dbd2',
+  borderRadius: '9px',
+  padding: '9px 18px',
+  fontSize: '0.86rem',
+  fontWeight: 500,
+  cursor: 'pointer',
+};
+
+const submitBtnStyle = {
+  backgroundColor: '#c2410c',
+  color: '#ffffff',
+  border: 'none',
+  borderRadius: '9px',
+  padding: '9px 20px',
+  fontSize: '0.86rem',
+  fontWeight: 600,
+  cursor: 'pointer',
+};
+
+export default EspirituView;

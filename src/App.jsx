@@ -1488,7 +1488,7 @@ const Dashboard = ({ user, onLogout }) => {
           <Route path="mapa" element={<MapaView ActivityIndicator={ActivityIndicator} setActiveTab={setActiveTab} />} />
           <Route path="chat" element={<MisMensajesView ActivityIndicator={ActivityIndicator} SafeImage={SafeImage} user={user} formatSafeDate={formatSafeDate} />} />
           <Route path="perfil" element={<PerfilView ActivityIndicator={ActivityIndicator} SafeImage={SafeImage} />} />
-          <Route path="espiritu" element={<EspirituView />} />
+          <Route path="espiritu" element={<EspirituView user={user} />} />
 
           {/* Vistas exclusivas de Consejo y Administración */}
           <Route path="actas" element={esConsejo ? <ActasView formatSafeDate={formatSafeDate} ActivityIndicator={ActivityIndicator} /> : <Navigate to="/dashboard" replace />} />
