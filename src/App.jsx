@@ -12,6 +12,7 @@ import FormacionView from './components/views/FormacionView';
 import CantosView from './components/views/CantosView';
 import PeticionesView from './components/views/PeticionesView';
 import HermanosView from './components/views/HermanosView';
+import HistorialHermanosView from './components/views/HistorialHermanosView';
 import GaleriaView from './components/views/GaleriaView';
 import EspirituView from './components/views/EspirituView';
 import DocumentosView from './components/views/DocumentosView';
@@ -148,20 +149,22 @@ const Login = ({ onLogin }) => {
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
-  // Estados para Registro de Nueva Cuenta (Flujo idéntico a la App Móvil)
+  // Estados para Registro de Nueva Cuenta con Autocompletado por DNI
   const [regData, setRegData] = useState({
+    dni: '',
     nombre: '',
-    apellido: '',
+    apellidoPaterno: '',
+    apellidoMaterno: '',
     email: '',
     telefono: '',
     fechaNacimiento: '',
-    nombreContactoEmergencia: '',
-    contactoEmergencia: '',
     fraternidadId: '00000000-6a0f-b53a-d327-e42a6db2faf7',
     username: '',
     password: '',
     confirmarPassword: ''
   });
+  const [dniStatus, setDniStatus] = useState('idle'); // 'idle' | 'searching' | 'found' | 'not_found' | 'already_has_account'
+  const [dniShowContactEdit, setDniShowContactEdit] = useState(false);
   const [fraternidades, setFraternidades] = useState([]);
   const [regLoading, setRegLoading] = useState(false);
   const [regError, setRegError] = useState('');
@@ -203,31 +206,87 @@ const Login = ({ onLogin }) => {
     fetchFraternidades();
   }, []);
 
+  const handleLookupDni = async (dniInput) => {
+    const clean = String(dniInput ?? regData.dni ?? '').replace(/\s+/g, '').trim();
+    setRegError('');
+    if (!clean || clean.length < 6) {
+      setRegError('Ingresa un DNI válido (mínimo 6 caracteres) para buscar.');
+      return;
+    }
+
+    setDniStatus('searching');
+    try {
+      const res = await api.get(`/historial-hermanos/buscar-dni/${encodeURIComponent(clean)}`);
+      if (res.data?.encontrado) {
+        if (res.data.tieneCuenta) {
+          setDniStatus('already_has_account');
+          return;
+        }
+        const d = res.data.datos || {};
+        setRegData(prev => ({
+          ...prev,
+          dni: clean,
+          nombre: d.nombres || '',
+          apellidoPaterno: d.apellidoPaterno || '',
+          apellidoMaterno: d.apellidoMaterno || '',
+          email: d.email || '',
+          telefono: d.telefono || '',
+          fechaNacimiento: d.fechaNacimiento || '',
+          fraternidadId: d.fraternidadId || prev.fraternidadId
+        }));
+        setDniShowContactEdit(false);
+        setDniStatus('found');
+      } else {
+        setDniStatus('not_found');
+      }
+    } catch (err) {
+      console.error('Error consultando DNI:', err);
+      setDniStatus('not_found');
+    }
+  };
+
   // --- Handler de Registro de Nueva Cuenta ---
   const handleRegister = async (e) => {
     e.preventDefault();
     setRegError('');
 
-    if (!regData.nombre.trim()) {
-      setRegError('El nombre es requerido.');
+    const cleanDniVal = regData.dni.replace(/\s+/g, '').trim();
+    if (!cleanDniVal || cleanDniVal.length < 6) {
+      setRegError('El DNI es requerido (mínimo 6 caracteres).');
       return;
     }
-    if (!regData.apellido.trim()) {
-      setRegError('El apellido es requerido.');
+
+    if (dniStatus === 'already_has_account') {
+      setRegError('Este DNI ya tiene una cuenta registrada. Inicia sesión o recupera tu clave.');
       return;
     }
-    if (!regData.email.trim()) {
-      setRegError('El correo es requerido para recuperar la contraseña y notificaciones.');
-      return;
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(regData.email.trim())) {
+
+    if (dniStatus !== 'found') {
+      if (!regData.nombre.trim()) {
+        setRegError('Los nombres son requeridos.');
+        return;
+      }
+      if (!regData.apellidoPaterno.trim()) {
+        setRegError('El apellido paterno es requerido.');
+        return;
+      }
+      if (!regData.email.trim()) {
+        setRegError('El correo es requerido para recuperar la contraseña y notificaciones.');
+        return;
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(regData.email.trim())) {
+        setRegError('Ingresa un correo electrónico válido.');
+        return;
+      }
+      if (!regData.telefono.trim()) {
+        setRegError('El teléfono es requerido.');
+        return;
+      }
+    } else if (regData.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(regData.email.trim())) {
       setRegError('Ingresa un correo electrónico válido.');
       return;
     }
-    if (!regData.telefono.trim()) {
-      setRegError('El teléfono es requerido.');
-      return;
-    }
+
     if (!regData.username.trim()) {
       setRegError('El usuario es requerido.');
       return;
@@ -252,13 +311,13 @@ const Login = ({ onLogin }) => {
     setRegLoading(true);
     try {
       const payload = {
+        dni: cleanDniVal,
         nombre: regData.nombre.trim(),
-        apellido: regData.apellido.trim(),
-        email: regData.email.trim(),
-        telefono: regData.telefono.trim(),
+        apellidoPaterno: regData.apellidoPaterno.trim(),
+        apellidoMaterno: regData.apellidoMaterno.trim(),
+        email: regData.email.trim() || undefined,
+        telefono: regData.telefono.trim() || undefined,
         fechaNacimiento: regData.fechaNacimiento || undefined,
-        contactoEmergencia: regData.contactoEmergencia.trim() || undefined,
-        nombreContactoEmergencia: regData.nombreContactoEmergencia.trim() || undefined,
         fraternidadId: regData.fraternidadId || '00000000-6a0f-b53a-d327-e42a6db2faf7',
         username: regData.username.trim(),
         password: regData.password
@@ -275,6 +334,7 @@ const Login = ({ onLogin }) => {
         });
         setUsername(regData.username.trim());
         setPassword('');
+        setDniStatus('idle');
         setView('login');
         setRegError('');
       }
@@ -606,7 +666,7 @@ const Login = ({ onLogin }) => {
                     </p>
                     <button 
                       type="button" 
-                      onClick={() => { setView('register'); setRegError(''); }}
+                      onClick={() => { setView('register'); setRegError(''); setDniStatus('idle'); }}
                       className="login-btn-secondary"
                       style={{ width: '100%', fontWeight: '600', color: '#c2410c', borderColor: '#fdba74' }}
                     >
@@ -616,7 +676,7 @@ const Login = ({ onLogin }) => {
                 </form>
               </>
             ) : view === 'register' ? (
-              /* Flujo de Registro de Nueva Cuenta (Idéntico a la App Móvil) */
+              /* Flujo de Registro Ligero con Búsqueda por DNI */
               <div className="animate-fade">
                 {regError && (
                   <div className="login-alert-error animate-fade">
@@ -625,248 +685,418 @@ const Login = ({ onLogin }) => {
                 )}
 
                 <form onSubmit={handleRegister}>
-                  {/* Sección 1: Información Personal */}
+                  {/* Paso 1: Búsqueda por DNI */}
                   <div className="login-form-section-title">
-                    <span>👤</span> Información Personal
+                    <span>🪪</span> Identificación por DNI
                   </div>
 
-                  <div className="login-form-grid-2">
-                    <div className="login-field">
-                      <label className="login-field-label">Nombres</label>
-                      <div className="login-input-container">
-                        <span className="login-input-icon">👤</span>
-                        <input 
-                          type="text" 
-                          value={regData.nombre} 
-                          onChange={e => setRegData({ ...regData, nombre: e.target.value })} 
-                          required 
-                          placeholder="Tus nombres"
+                  <div className="login-field">
+                    <label className="login-field-label">Documento de Identidad (DNI)</label>
+                    <div style={{ display: 'flex', gap: '8px', alignItems: 'stretch' }}>
+                      <div className="login-input-container" style={{ flex: 1 }}>
+                        <span className="login-input-icon">🪪</span>
+                        <input
+                          type="text"
+                          value={regData.dni}
+                          onChange={(e) => {
+                            const val = e.target.value.replace(/[^0-9A-Za-z]/g, '');
+                            setRegData({ ...regData, dni: val });
+                            if (dniStatus !== 'idle') setDniStatus('idle');
+                            if (val.length === 8) {
+                              handleLookupDni(val);
+                            }
+                          }}
+                          required
+                          maxLength={15}
+                          placeholder="Ej: 71234567"
                           className="login-modern-input"
                           autoFocus
                         />
                       </div>
-                    </div>
-                    <div className="login-field">
-                      <label className="login-field-label">Apellidos</label>
-                      <div className="login-input-container">
-                        <span className="login-input-icon">👤</span>
-                        <input 
-                          type="text" 
-                          value={regData.apellido} 
-                          onChange={e => setRegData({ ...regData, apellido: e.target.value })} 
-                          required 
-                          placeholder="Tus apellidos"
-                          className="login-modern-input"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="login-field">
-                    <label className="login-field-label">Correo Electrónico</label>
-                    <div className="login-input-container">
-                      <span className="login-input-icon">📧</span>
-                      <input 
-                        type="email" 
-                        value={regData.email} 
-                        onChange={e => setRegData({ ...regData, email: e.target.value })} 
-                        required 
-                        placeholder="ejemplo@gmail.com"
-                        className="login-modern-input"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="login-form-grid-2">
-                    <div className="login-field">
-                      <label className="login-field-label">Fecha de Nacimiento</label>
-                      <div className="login-input-container">
-                        <span className="login-input-icon">📅</span>
-                        <input 
-                          type="date" 
-                          value={regData.fechaNacimiento} 
-                          onChange={e => setRegData({ ...regData, fechaNacimiento: e.target.value })} 
-                          className="login-modern-input"
-                        />
-                      </div>
-                    </div>
-                    <div className="login-field">
-                      <label className="login-field-label">Teléfono / WhatsApp</label>
-                      <div className="login-input-container">
-                        <span className="login-input-icon">📱</span>
-                        <input 
-                          type="tel" 
-                          value={regData.telefono} 
-                          onChange={e => setRegData({ ...regData, telefono: e.target.value })} 
-                          required 
-                          placeholder="+51 999 999 999"
-                          className="login-modern-input"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="login-form-grid-2">
-                    <div className="login-field">
-                      <label className="login-field-label">Contacto de Emergencia <span style={{ fontWeight: 'normal', color: '#78716c' }}>(Opcional)</span></label>
-                      <div className="login-input-container">
-                        <span className="login-input-icon">👥</span>
-                        <input 
-                          type="text" 
-                          value={regData.nombreContactoEmergencia} 
-                          onChange={e => setRegData({ ...regData, nombreContactoEmergencia: e.target.value })} 
-                          placeholder="Ej: Mamá / Papá"
-                          className="login-modern-input"
-                        />
-                      </div>
-                    </div>
-                    <div className="login-field">
-                      <label className="login-field-label">Número de Emergencia <span style={{ fontWeight: 'normal', color: '#78716c' }}>(Opcional)</span></label>
-                      <div className="login-input-container">
-                        <span className="login-input-icon">📞</span>
-                        <input 
-                          type="tel" 
-                          value={regData.contactoEmergencia} 
-                          onChange={e => setRegData({ ...regData, contactoEmergencia: e.target.value })} 
-                          placeholder="+51 999 999 999"
-                          className="login-modern-input"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Sección 2: Fraternidad */}
-                  <div className="login-form-section-title">
-                    <span>📍</span> Tu Fraternidad
-                  </div>
-
-                  <div className="login-field">
-                    <label className="login-field-label">Selecciona tu fraternidad en Perú</label>
-                    <div className="login-input-container">
-                      <span className="login-input-icon">🏛️</span>
-                      <select 
-                        value={regData.fraternidadId} 
-                        onChange={e => setRegData({ ...regData, fraternidadId: e.target.value })}
-                        className="login-modern-input"
-                        style={{ cursor: 'pointer' }}
+                      <button
+                        type="button"
+                        onClick={() => handleLookupDni()}
+                        disabled={dniStatus === 'searching'}
+                        style={{
+                          padding: '0 14px',
+                          borderRadius: '10px',
+                          border: '1px solid #c2410c',
+                          backgroundColor: '#fff7ed',
+                          color: '#c2410c',
+                          fontWeight: 700,
+                          fontSize: '0.84rem',
+                          cursor: dniStatus === 'searching' ? 'wait' : 'pointer',
+                          whiteSpace: 'nowrap',
+                        }}
                       >
-                        {fraternidades.length > 0 ? (
-                          fraternidades.map(f => (
-                            <option key={f.id} value={f.id}>
-                              {f.nombre} ({f.departamento || f.zona || 'Perú'})
-                            </option>
-                          ))
-                        ) : (
-                          <option value="00000000-6a0f-b53a-d327-e42a6db2faf7">JUFRA Pomalca (Lambayeque)</option>
-                        )}
-                      </select>
-                    </div>
-                  </div>
-
-                  {/* Sección 3: Información de la Cuenta */}
-                  <div className="login-form-section-title">
-                    <span>🔒</span> Información de la Cuenta
-                  </div>
-
-                  <div className="login-field">
-                    <label className="login-field-label">Usuario</label>
-                    <div className="login-input-container">
-                      <span className="login-input-icon">👤</span>
-                      <input 
-                        type="text" 
-                        value={regData.username} 
-                        onChange={e => setRegData({ ...regData, username: e.target.value.toLowerCase().replace(/\s+/g, '') })} 
-                        required 
-                        placeholder="Elige tu nombre de usuario"
-                        className="login-modern-input"
-                        autoCapitalize="none"
-                      />
+                        {dniStatus === 'searching' ? 'Buscando...' : 'Buscar DNI'}
+                      </button>
                     </div>
                     <small style={{ fontSize: '0.75rem', color: '#78716c', marginTop: '4px', display: 'block' }}>
-                      Mínimo 4 caracteres. Sin espacios.
+                      Si ya estás en el padrón de tu fraternidad, tus datos se cargarán automáticamente.
                     </small>
                   </div>
 
-                  <div className="login-form-grid-2">
-                    <div className="login-field">
-                      <label className="login-field-label">Contraseña</label>
-                      <div className="login-input-container">
-                        <span className="login-input-icon">🔒</span>
-                        <input 
-                          type={showRegPassword ? "text" : "password"} 
-                          value={regData.password} 
-                          onChange={e => setRegData({ ...regData, password: e.target.value })} 
-                          required 
-                          placeholder="Mínimo 6 caracteres"
-                          className="login-modern-input is-password"
-                        />
-                        <button 
-                          type="button" 
-                          className="login-toggle-eye"
-                          onClick={() => setShowRegPassword(!showRegPassword)}
-                          aria-label={showRegPassword ? "Ocultar" : "Mostrar"}
+                  {dniStatus === 'already_has_account' && (
+                    <div
+                      style={{
+                        padding: '0.9rem 1rem',
+                        borderRadius: '12px',
+                        backgroundColor: '#fef2f2',
+                        border: '1px solid #fecaca',
+                        color: '#991b1b',
+                        fontSize: '0.85rem',
+                        marginBottom: '1rem',
+                      }}
+                    >
+                      <strong>Este DNI ya tiene una cuenta registrada.</strong> Puedes iniciar sesión directamente o recuperar tu contraseña.
+                      <div style={{ display: 'flex', gap: '8px', marginTop: '0.65rem' }}>
+                        <button
+                          type="button"
+                          onClick={() => { setView('login'); setRegError(''); }}
+                          style={{
+                            padding: '6px 12px',
+                            borderRadius: '8px',
+                            border: 'none',
+                            backgroundColor: '#c2410c',
+                            color: '#ffffff',
+                            fontSize: '0.8rem',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                          }}
                         >
-                          {showRegPassword ? (
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                              <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/>
-                              <line x1="1" y1="1" x2="23" y2="23"/>
-                            </svg>
-                          ) : (
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
-                              <circle cx="12" cy="12" r="3"/>
-                            </svg>
-                          )}
+                          Ir a Iniciar Sesión
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => { setView('forgot'); setRegError(''); }}
+                          style={{
+                            padding: '6px 12px',
+                            borderRadius: '8px',
+                            border: '1px solid #fca5a5',
+                            backgroundColor: '#ffffff',
+                            color: '#991b1b',
+                            fontSize: '0.8rem',
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          Recuperar clave
                         </button>
                       </div>
                     </div>
+                  )}
 
-                    <div className="login-field">
-                      <label className="login-field-label">Confirmar Contraseña</label>
-                      <div className="login-input-container">
-                        <span className="login-input-icon">🔒</span>
-                        <input 
-                          type={showRegConfirmPassword ? "text" : "password"} 
-                          value={regData.confirmarPassword} 
-                          onChange={e => setRegData({ ...regData, confirmarPassword: e.target.value })} 
-                          required 
-                          placeholder="Repite la clave"
-                          className="login-modern-input is-password"
-                        />
-                        <button 
-                          type="button" 
-                          className="login-toggle-eye"
-                          onClick={() => setShowRegConfirmPassword(!showRegConfirmPassword)}
-                          aria-label={showRegConfirmPassword ? "Ocultar" : "Mostrar"}
-                        >
-                          {showRegConfirmPassword ? (
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                              <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/>
-                              <line x1="1" y1="1" x2="23" y2="23"/>
-                            </svg>
-                          ) : (
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
-                              <circle cx="12" cy="12" r="3"/>
-                            </svg>
-                          )}
-                        </button>
+                  {dniStatus === 'found' && (
+                    <>
+                      <div
+                        style={{
+                          padding: '0.95rem 1.05rem',
+                          borderRadius: '12px',
+                          backgroundColor: '#f8f4ef',
+                          border: '1px solid #e7ddd3',
+                          marginBottom: '1rem',
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
+                          <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#15803d' }}>
+                            ✅ Ficha encontrada en el padrón fraterno
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setDniShowContactEdit(!dniShowContactEdit)}
+                            style={{
+                              background: 'none',
+                              border: 'none',
+                              color: '#c2410c',
+                              fontSize: '0.76rem',
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                              padding: 0,
+                            }}
+                          >
+                            {dniShowContactEdit ? 'Ocultar edición' : 'Corregir correo/tel.'}
+                          </button>
+                        </div>
+
+                        <div style={{ fontSize: '1rem', fontWeight: 800, color: '#1e1610' }}>
+                          {regData.nombre} {regData.apellidoPaterno} {regData.apellidoMaterno}
+                        </div>
+                        <div style={{ fontSize: '0.82rem', color: '#5c5047', marginTop: '3px' }}>
+                          🏛️ {fraternidades.find(f => String(f.id) === String(regData.fraternidadId))?.nombre || 'JUFRA Perú'}
+                        </div>
+                        <div style={{ fontSize: '0.8rem', color: '#78716c', marginTop: '4px' }}>
+                          📧 {regData.email || 'Sin correo'} · 📱 {regData.telefono || 'Sin teléfono'}
+                        </div>
+
+                        {dniShowContactEdit && (
+                          <div className="login-form-grid-2" style={{ marginTop: '0.75rem' }}>
+                            <div className="login-field" style={{ marginBottom: 0 }}>
+                              <label className="login-field-label">Correo</label>
+                              <input
+                                type="email"
+                                value={regData.email}
+                                onChange={e => setRegData({ ...regData, email: e.target.value })}
+                                placeholder="ejemplo@gmail.com"
+                                className="login-modern-input"
+                                style={{ paddingLeft: '12px' }}
+                              />
+                            </div>
+                            <div className="login-field" style={{ marginBottom: 0 }}>
+                              <label className="login-field-label">Teléfono / WhatsApp</label>
+                              <input
+                                type="tel"
+                                value={regData.telefono}
+                                onChange={e => setRegData({ ...regData, telefono: e.target.value })}
+                                placeholder="+51 999 999 999"
+                                className="login-modern-input"
+                                style={{ paddingLeft: '12px' }}
+                              />
+                            </div>
+                          </div>
+                        )}
                       </div>
-                    </div>
-                  </div>
+                    </>
+                  )}
 
-                  <button 
-                    type="submit" 
-                    className="login-btn-primary" 
-                    disabled={regLoading}
-                    style={{ marginTop: '1.5rem' }}
-                  >
-                    {regLoading ? 'Registrando cuenta...' : 'Crear Cuenta'}
-                  </button>
+                  {dniStatus === 'not_found' && (
+                    <>
+                      <div
+                        style={{
+                          padding: '0.65rem 0.9rem',
+                          borderRadius: '10px',
+                          backgroundColor: '#fff7ed',
+                          border: '1px solid #fed7aa',
+                          color: '#9a3412',
+                          fontSize: '0.8rem',
+                          marginBottom: '0.9rem',
+                        }}
+                      >
+                        No encontramos este DNI en el padrón todavía. Completa tus datos básicos para registrarte y pasar a revisión del Consejo.
+                      </div>
+
+                      <div className="login-field">
+                        <label className="login-field-label">Nombres</label>
+                        <div className="login-input-container">
+                          <span className="login-input-icon">👤</span>
+                          <input
+                            type="text"
+                            value={regData.nombre}
+                            onChange={e => setRegData({ ...regData, nombre: e.target.value })}
+                            required
+                            placeholder="Tus nombres"
+                            className="login-modern-input"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="login-form-grid-2">
+                        <div className="login-field">
+                          <label className="login-field-label">Apellido Paterno</label>
+                          <div className="login-input-container">
+                            <span className="login-input-icon">👤</span>
+                            <input
+                              type="text"
+                              value={regData.apellidoPaterno}
+                              onChange={e => setRegData({ ...regData, apellidoPaterno: e.target.value })}
+                              required
+                              placeholder="Apellido paterno"
+                              className="login-modern-input"
+                            />
+                          </div>
+                        </div>
+                        <div className="login-field">
+                          <label className="login-field-label">Apellido Materno</label>
+                          <div className="login-input-container">
+                            <span className="login-input-icon">👤</span>
+                            <input
+                              type="text"
+                              value={regData.apellidoMaterno}
+                              onChange={e => setRegData({ ...regData, apellidoMaterno: e.target.value })}
+                              placeholder="Apellido materno"
+                              className="login-modern-input"
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="login-field">
+                        <label className="login-field-label">Correo Electrónico</label>
+                        <div className="login-input-container">
+                          <span className="login-input-icon">📧</span>
+                          <input
+                            type="email"
+                            value={regData.email}
+                            onChange={e => setRegData({ ...regData, email: e.target.value })}
+                            required
+                            placeholder="ejemplo@gmail.com"
+                            className="login-modern-input"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="login-form-grid-2">
+                        <div className="login-field">
+                          <label className="login-field-label">Fecha de Nacimiento</label>
+                          <div className="login-input-container">
+                            <span className="login-input-icon">📅</span>
+                            <input
+                              type="date"
+                              value={regData.fechaNacimiento}
+                              onChange={e => setRegData({ ...regData, fechaNacimiento: e.target.value })}
+                              className="login-modern-input"
+                            />
+                          </div>
+                        </div>
+                        <div className="login-field">
+                          <label className="login-field-label">Teléfono / WhatsApp</label>
+                          <div className="login-input-container">
+                            <span className="login-input-icon">📱</span>
+                            <input
+                              type="tel"
+                              value={regData.telefono}
+                              onChange={e => setRegData({ ...regData, telefono: e.target.value })}
+                              required
+                              placeholder="+51 999 999 999"
+                              className="login-modern-input"
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="login-field">
+                        <label className="login-field-label">Selecciona tu fraternidad en Perú</label>
+                        <div className="login-input-container">
+                          <span className="login-input-icon">🏛️</span>
+                          <select
+                            value={regData.fraternidadId}
+                            onChange={e => setRegData({ ...regData, fraternidadId: e.target.value })}
+                            className="login-modern-input"
+                            style={{ cursor: 'pointer' }}
+                          >
+                            {fraternidades.length > 0 ? (
+                              fraternidades.map(f => (
+                                <option key={f.id} value={f.id}>
+                                  {f.nombre} ({f.departamento || f.zona || 'Perú'})
+                                </option>
+                              ))
+                            ) : (
+                              <option value="00000000-6a0f-b53a-d327-e42a6db2faf7">JUFRA Pomalca (Lambayeque)</option>
+                            )}
+                          </select>
+                        </div>
+                      </div>
+                    </>
+                  )}
+
+                  {(dniStatus === 'found' || dniStatus === 'not_found') && (
+                    <>
+                      {/* Sección: Credenciales de Acceso */}
+                      <div className="login-form-section-title">
+                        <span>🔒</span> Credenciales de la Cuenta
+                      </div>
+
+                      <div className="login-field">
+                        <label className="login-field-label">Usuario</label>
+                        <div className="login-input-container">
+                          <span className="login-input-icon">👤</span>
+                          <input
+                            type="text"
+                            value={regData.username}
+                            onChange={e => setRegData({ ...regData, username: e.target.value.toLowerCase().replace(/\s+/g, '') })}
+                            required
+                            placeholder="Elige tu nombre de usuario"
+                            className="login-modern-input"
+                            autoCapitalize="none"
+                          />
+                        </div>
+                        <small style={{ fontSize: '0.75rem', color: '#78716c', marginTop: '4px', display: 'block' }}>
+                          Mínimo 4 caracteres. Sin espacios.
+                        </small>
+                      </div>
+
+                      <div className="login-form-grid-2">
+                        <div className="login-field">
+                          <label className="login-field-label">Contraseña</label>
+                          <div className="login-input-container">
+                            <span className="login-input-icon">🔒</span>
+                            <input
+                              type={showRegPassword ? "text" : "password"}
+                              value={regData.password}
+                              onChange={e => setRegData({ ...regData, password: e.target.value })}
+                              required
+                              placeholder="Mínimo 6 caracteres"
+                              className="login-modern-input is-password"
+                            />
+                            <button
+                              type="button"
+                              className="login-toggle-eye"
+                              onClick={() => setShowRegPassword(!showRegPassword)}
+                              aria-label={showRegPassword ? "Ocultar" : "Mostrar"}
+                            >
+                              {showRegPassword ? (
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                                  <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
+                                  <line x1="1" y1="1" x2="23" y2="23" />
+                                </svg>
+                              ) : (
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                                  <circle cx="12" cy="12" r="3" />
+                                </svg>
+                              )}
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="login-field">
+                          <label className="login-field-label">Confirmar Contraseña</label>
+                          <div className="login-input-container">
+                            <span className="login-input-icon">🔒</span>
+                            <input
+                              type={showRegConfirmPassword ? "text" : "password"}
+                              value={regData.confirmarPassword}
+                              onChange={e => setRegData({ ...regData, confirmarPassword: e.target.value })}
+                              required
+                              placeholder="Repite la clave"
+                              className="login-modern-input is-password"
+                            />
+                            <button
+                              type="button"
+                              className="login-toggle-eye"
+                              onClick={() => setShowRegConfirmPassword(!showRegConfirmPassword)}
+                              aria-label={showRegConfirmPassword ? "Ocultar" : "Mostrar"}
+                            >
+                              {showRegConfirmPassword ? (
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                                  <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
+                                  <line x1="1" y1="1" x2="23" y2="23" />
+                                </svg>
+                              ) : (
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                                  <circle cx="12" cy="12" r="3" />
+                                </svg>
+                              )}
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+
+                      <button
+                        type="submit"
+                        className="login-btn-primary"
+                        disabled={regLoading}
+                        style={{ marginTop: '1.5rem' }}
+                      >
+                        {regLoading ? 'Registrando cuenta...' : 'Crear Cuenta'}
+                      </button>
+                    </>
+                  )}
 
                   <button 
                     type="button" 
-                    onClick={() => { setView('login'); setRegError(''); }}
+                    onClick={() => { setView('login'); setRegError(''); setDniStatus('idle'); }}
                     className="login-btn-secondary"
                     style={{ marginTop: '0.75rem' }}
                   >
@@ -1153,6 +1383,7 @@ const Login = ({ onLogin }) => {
 const modules = [
   { id: 'Dashboard', label: 'Inicio (Panel)', icon: '🏠' },
   { id: 'Hermanos', label: 'Hermanos', icon: '👤' },
+  { id: 'HistorialHermanos', label: 'Padrón (Historial)', icon: '🗂️' },
   { id: 'Consejo', label: 'El Consejo', icon: '🛡️' },
   { id: 'Espiritu', label: 'Espíritu', icon: '🔥' },
   { id: 'Asistencia', label: 'Asistencia (QR)', icon: '✅' },
@@ -1211,7 +1442,7 @@ const Dashboard = ({ user, onLogout }) => {
 
   // Módulos reservados exclusivamente para el Consejo Local y Administradores
   const modulosConsejo = useMemo(() => [
-    'Consejo', 'Actas', 'Finanzas', 'Inventario', 'Solicitudes', 'Redes', 
+    'HistorialHermanos', 'Consejo', 'Actas', 'Finanzas', 'Inventario', 'Solicitudes', 'Redes', 
     'GaleriaWeb', 'QuienesSomos', 'WebConfig', 'Campanas', 'RegistrosMascotas', 
     'MiPortalWeb', 'OfsConfig', 'OfsFraternidades', 'Fraternidades', 'Comunicacion', 'Mensajes', 'Asistente'
   ], []);
@@ -1294,8 +1525,8 @@ const Dashboard = ({ user, onLogout }) => {
             {esConsejo ? 'GESTIÓN' : 'VIDA FRATERNA'}
           </div>
           {modules.filter(m => {
-            if (m.id === 'Consejo' && !esConsejo) return false;
-            return ['Dashboard', 'Hermanos', 'Consejo', 'Asistencia'].includes(m.id);
+            if ((m.id === 'Consejo' || m.id === 'HistorialHermanos') && !esConsejo) return false;
+            return ['Dashboard', 'Hermanos', 'HistorialHermanos', 'Consejo', 'Asistencia'].includes(m.id);
           }).map((mod) => (
              <a key={mod.id} href="#" onClick={(e) => { e.preventDefault(); setActiveTab(mod.id); setIsSidebarOpen(false); }}
               className={`nav-link ${activeTab === mod.id ? 'active' : ''}`}
@@ -1476,6 +1707,7 @@ const Dashboard = ({ user, onLogout }) => {
           {/* Vistas comunes: Hermanos y Consejo */}
           <Route path="/" element={<DashboardView user={user} formatSafeDate={formatSafeDate} setActiveTab={setActiveTab} ActivityIndicator={ActivityIndicator} />} />
           <Route path="hermanos" element={<HermanosView user={user} formatSafeDate={formatSafeDate} ActivityIndicator={ActivityIndicator} />} />
+          <Route path="historialhermanos" element={esConsejo ? <HistorialHermanosView user={user} /> : <Navigate to="/dashboard" replace />} />
           <Route path="anuncios" element={<AnunciosView user={user} formatSafeDate={formatSafeDate} SafeImage={SafeImage} ActivityIndicator={ActivityIndicator} />} />
           <Route path="eventos" element={<EventosView user={user} formatSafeDate={formatSafeDate} SafeImage={SafeImage} ActivityIndicator={ActivityIndicator} />} />
           <Route path="servicios" element={<ServiciosView formatSafeDate={formatSafeDate} SafeImage={SafeImage} ActivityIndicator={ActivityIndicator} />} />
