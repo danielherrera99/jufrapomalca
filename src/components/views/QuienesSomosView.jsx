@@ -73,30 +73,80 @@ const QuienesSomosView = () => {
     setIsModalOpen(true);
   };
 
+  const compressImageIfNeeded = (file) => {
+    return new Promise((resolve) => {
+      if (!file || !file.type?.startsWith('image/') || file.size <= 1.5 * 1024 * 1024) {
+        resolve(file);
+        return;
+      }
+      const img = new Image();
+      const objectUrl = URL.createObjectURL(file);
+      img.onload = () => {
+        URL.revokeObjectURL(objectUrl);
+        const maxDim = 1200;
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          if (width > height) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          } else {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
+          }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, width, height);
+        canvas.toBlob(
+          (blob) => {
+            if (!blob) return resolve(file);
+            resolve(new File([blob], file.name || 'foto.jpg', { type: 'image/jpeg' }));
+          },
+          'image/jpeg',
+          0.85
+        );
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(objectUrl);
+        resolve(file);
+      };
+      img.src = objectUrl;
+    });
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
       const data = new FormData();
-      Object.keys(formData).forEach(key => {
-        if (formData[key] !== null && formData[key] !== undefined) {
-          data.append(key, formData[key]);
-        }
-      });
+      data.append('nombre', formData.nombre || '');
+      data.append('rol', formData.rol || '');
+      data.append('descripcion', formData.descripcion || '');
+      data.append('categoria', formData.categoria || 'Consejo Local');
+      data.append('orden', String(formData.orden ?? 0));
+
+      if (formData.foto instanceof File) {
+        const optimizedFile = await compressImageIfNeeded(formData.foto);
+        data.append('foto', optimizedFile);
+      }
 
       if (isEditing) {
-        await api.put(`/quienes-somos/${currentId}`, data, {
-          headers: { 'Content-Type': 'multipart/form-data' }
-        });
+        await api.put(`/quienes-somos/${currentId}`, data);
       } else {
-        await api.post('/quienes-somos', data, {
-          headers: { 'Content-Type': 'multipart/form-data' }
-        });
+        await api.post('/quienes-somos', data);
       }
       setIsModalOpen(false);
       fetchItems();
     } catch (error) {
       console.error('Error saving item:', error);
-      alert('Error al guardar. Por favor, revisa los datos.');
+      const detalle =
+        error.response?.status === 413
+          ? 'La imagen es demasiado pesada (máx. 4 MB).'
+          : error.response?.data?.error ||
+            error.response?.data?.message ||
+            'Error al guardar. Por favor, revisa los datos.';
+      alert(detalle);
     }
   };
 
