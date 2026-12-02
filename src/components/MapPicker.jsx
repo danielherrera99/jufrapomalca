@@ -32,7 +32,7 @@ const LocationListener = ({ onChange }) => {
 };
 
 const MapPicker = ({ lat, lng, onChange, height = '230px', showCoordsBadge = false }) => {
-  const defaultPosition = [-6.7714, -79.7728];
+  const defaultPosition = [-6.769728, -79.773052];
   const position = useMemo(() => [lat || defaultPosition[0], lng || defaultPosition[1]], [lat, lng]);
   const markerRef = useRef(null);
   const onChangeRef = useRef(onChange);

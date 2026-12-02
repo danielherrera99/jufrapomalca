@@ -7,14 +7,14 @@ import api from '../../config/api';
 import { useFraternidad, POMALCA_ID } from '../../context/FraternidadContext';
 import MapaPointModal from '../MapaPointModal';
 
-const DEFAULT_CENTER = [-6.7714, -79.7728];
+const DEFAULT_CENTER = [-6.769728, -79.773052];
 
 const EMPTY_POINT_FORM = {
   titulo: '',
   lugar: '',
   descripcion: '',
-  lat: -6.7714,
-  lng: -79.7728,
+  lat: -6.769728,
+  lng: -79.773052,
   esNacional: false,
 };
 

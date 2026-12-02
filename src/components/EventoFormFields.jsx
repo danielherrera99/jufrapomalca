@@ -5,8 +5,8 @@ const LOCATION_PRESETS = [
   {
     label: 'Parroquia Pomalca',
     lugar: 'Parroquia María del Perpetuo Socorro · Pomalca',
-    lat: -6.7714,
-    lng: -79.7728,
+    lat: -6.769728,
+    lng: -79.773052,
   },
   {
     label: 'Plaza Pomalca',

@@ -3,7 +3,7 @@ import MapPicker from './MapPicker';
 import { useFraternidad } from '../context/FraternidadContext';
 
 const PRESETS = [
-  { label: 'Parroquia Pomalca', lat: -6.7714, lng: -79.7728, lugar: 'Parroquia María del Perpetuo Socorro · Pomalca' },
+  { label: 'Parroquia Pomalca', lat: -6.769728, lng: -79.773052, lugar: 'Parroquia María del Perpetuo Socorro · Pomalca' },
   { label: 'Sector San Juan', lat: -6.7685, lng: -79.7795, lugar: 'Sector San Juan · Pomalca' },
   { label: 'Basílica Chiclayo', lat: -6.7714, lng: -79.839, lugar: 'Basílica San Antonio · Chiclayo' },
 ];
