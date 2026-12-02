@@ -1,5 +1,5 @@
 import { getImageUrl } from '../config/api';
-import React from 'react';
+import React, { useState } from 'react';
 import api from '../config/api';
 import DefaultSafeImage from './SafeImage';
 import EventoArtwork from './EventoArtwork';
@@ -33,7 +33,27 @@ const ItemReadModal = ({
   ActivityIndicator,
   onEditItem
 }) => {
+  const [ticketLoading, setTicketLoading] = useState(false);
+
   if (!readItem) return null;
+
+  const handleOpenEventTicket = async () => {
+    const eventoId = readItem._id || readItem.id;
+    if (!eventoId || ticketLoading) return;
+    setTicketLoading(true);
+    try {
+      const resp = await api.get(`/eventos/${eventoId}/wallet-ticket`);
+      if (resp.data?.isConfigured && resp.data?.saveUrl) {
+        window.open(resp.data.saveUrl, '_blank', 'noopener,noreferrer');
+      } else {
+        alert(resp.data?.message || 'No se pudo generar la entrada de Google Wallet.');
+      }
+    } catch (err) {
+      alert('Error al generar entrada: ' + (err.response?.data?.message || err.message));
+    } finally {
+      setTicketLoading(false);
+    }
+  };
 
   const safeGetTipoIcon = typeof getTipoIcon === 'function' ? getTipoIcon : defaultGetTipoIcon;
   const safeFormatDate = typeof formatSafeDate === 'function' ? formatSafeDate : defaultFormatSafeDate;
@@ -398,39 +418,65 @@ const ItemReadModal = ({
                 borderTop: '1px solid #f0e8e0',
                 display: 'flex',
                 alignItems: 'center',
-                justifyContent: onEditItem ? 'space-between' : 'flex-end',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
                 gap: '10px',
                 flexShrink: 0,
               }}
             >
-              {onEditItem && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                {onEditItem && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = readItem;
+                      setReadItem(null);
+                      onEditItem(target);
+                    }}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      padding: '8px 15px',
+                      borderRadius: '9px',
+                      border: '1px solid #e4dbd2',
+                      backgroundColor: '#ffffff',
+                      color: '#2c1e16',
+                      fontSize: '0.84rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#6b5e54" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+                    </svg>
+                    <span>Editar evento</span>
+                  </button>
+                )}
+
                 <button
                   type="button"
-                  onClick={() => {
-                    const target = readItem;
-                    setReadItem(null);
-                    onEditItem(target);
-                  }}
+                  onClick={handleOpenEventTicket}
+                  disabled={ticketLoading}
                   style={{
                     display: 'inline-flex',
                     alignItems: 'center',
-                    gap: '6px',
-                    padding: '8px 15px',
+                    gap: '7px',
+                    padding: '8px 14px',
                     borderRadius: '9px',
-                    border: '1px solid #e4dbd2',
-                    backgroundColor: '#ffffff',
-                    color: '#2c1e16',
-                    fontSize: '0.84rem',
+                    border: '1px solid #1e1610',
+                    backgroundColor: '#111827',
+                    color: '#ffffff',
+                    fontSize: '0.82rem',
                     fontWeight: 600,
-                    cursor: 'pointer',
+                    cursor: ticketLoading ? 'wait' : 'pointer',
+                    opacity: ticketLoading ? 0.7 : 1,
                   }}
                 >
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#6b5e54" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
-                  </svg>
-                  <span>Editar evento</span>
+                  <span>🎟️</span>
+                  <span>{ticketLoading ? 'Generando...' : 'Entrada Google Wallet'}</span>
                 </button>
-              )}
+              </div>
 
               <button
                 type="button"

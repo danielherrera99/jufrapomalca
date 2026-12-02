@@ -63,7 +63,32 @@ const ComunicacionView = ({ ActivityIndicator }) => {
     }
   };
 
-  // Filtrar solo hermanos que tengan correo para la lista individual
+  const [walletSending, setWalletSending] = useState(false);
+
+  const handleWalletPush = async () => {
+    if (!formData.asunto.trim() || !formData.mensaje.trim()) {
+      alert('Por favor completa el asunto (título del aviso) y el mensaje.');
+      return;
+    }
+    if (!window.confirm('¿Enviar este aviso como notificación push directa al carnet de Google Wallet de los hermanos? (Máx. 3 por día)')) {
+      return;
+    }
+    setWalletSending(true);
+    try {
+      const response = await api.post('/auth/wallet-notify', {
+        titulo: formData.asunto.trim(),
+        mensaje: formData.mensaje.trim(),
+      });
+      if (response.data?.success) {
+        alert(response.data.message);
+      }
+    } catch (err) {
+      alert('Error al enviar a Google Wallet: ' + (err.response?.data?.message || err.message));
+    } finally {
+      setWalletSending(false);
+    }
+  };
+
   // Filtrar solo hermanos que tengan correo para la lista individual
   const hermanosConCorreo = hermanos.filter(h => h.email);
 
@@ -168,12 +193,30 @@ const ComunicacionView = ({ ActivityIndicator }) => {
             />
           </div>
 
-          <div style={{ marginTop: '2.5rem', display: 'flex', justifyContent: 'flex-end' }}>
+          <div style={{ marginTop: '2.5rem', display: 'flex', justifyContent: 'flex-end', gap: '12px', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              onClick={handleWalletPush}
+              disabled={loading || walletSending}
+              style={{
+                padding: '0.95rem 1.75rem',
+                fontSize: '0.98rem',
+                fontWeight: 700,
+                borderRadius: '12px',
+                border: '1px solid #1e1610',
+                backgroundColor: '#111827',
+                color: '#ffffff',
+                cursor: walletSending ? 'wait' : 'pointer',
+                opacity: walletSending ? 0.7 : 1,
+              }}
+            >
+              {walletSending ? 'Enviando a Wallet...' : '📱 Enviar aviso a Google Wallet'}
+            </button>
             <button 
               type="submit" 
               className="btn btn-primary" 
               style={{ padding: '1rem 3rem', fontSize: '1.1rem' }}
-              disabled={loading}
+              disabled={loading || walletSending}
             >
               {loading ? 'Enviando...' : '🚀 Enviar Correo'}
             </button>

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import api from '../../config/api';
+import MapPicker from '../MapPicker';
 
 // Lista oficial de departamentos del Perú
 const DEPARTAMENTOS_PERU = [
@@ -29,7 +30,9 @@ const FraternidadesAdminView = ({ ActivityIndicator }) => {
     zona: 'centro',
     contacto: '',
     telefono: '',
-    enlaceSocial: ''
+    enlaceSocial: '',
+    latitud: null,
+    longitud: null
   });
 
   const fetchData = async () => {
@@ -84,7 +87,9 @@ const FraternidadesAdminView = ({ ActivityIndicator }) => {
       zona: 'centro',
       contacto: '',
       telefono: '',
-      enlaceSocial: ''
+      enlaceSocial: '',
+      latitud: -6.769728,
+      longitud: -79.773052
     });
     setIsModalOpen(true);
   };
@@ -99,7 +104,9 @@ const FraternidadesAdminView = ({ ActivityIndicator }) => {
       zona: fraternidad.zona || 'centro',
       contacto: fraternidad.contacto || '',
       telefono: fraternidad.telefono || '',
-      enlaceSocial: fraternidad.enlaceSocial || ''
+      enlaceSocial: fraternidad.enlaceSocial || '',
+      latitud: fraternidad.latitud ? parseFloat(fraternidad.latitud) : null,
+      longitud: fraternidad.longitud ? parseFloat(fraternidad.longitud) : null
     });
     setIsModalOpen(true);
   };
@@ -624,6 +631,26 @@ const FraternidadesAdminView = ({ ActivityIndicator }) => {
                   onChange={e => setForm({...form, enlaceSocial: e.target.value})} 
                   placeholder="Ej: https://facebook.com/jufra.santarosa"
                   style={{ borderRadius: '8px', border: '1px solid var(--border)', padding: '0.6rem' }}
+                />
+              </div>
+
+              <div className="input-group" style={{ marginTop: '0.5rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                  <label style={{ fontWeight: 'bold', fontSize: '0.85rem', margin: 0 }}>
+                    📍 Ubicación de la Parroquia (para alerta en Google Wallet)
+                  </label>
+                  {form.latitud && form.longitud && (
+                    <span style={{ fontSize: '0.76rem', color: '#7a6f67', fontFamily: 'monospace' }}>
+                      {Number(form.latitud).toFixed(5)}, {Number(form.longitud).toFixed(5)}
+                    </span>
+                  )}
+                </div>
+                <MapPicker
+                  lat={form.latitud}
+                  lng={form.longitud}
+                  height="185px"
+                  showCoordsBadge={true}
+                  onChange={(newLat, newLng) => setForm({ ...form, latitud: newLat, longitud: newLng })}
                 />
               </div>
 
