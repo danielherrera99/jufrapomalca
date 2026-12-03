@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import api from '../config/api';
 import DefaultSafeImage from './SafeImage';
 import EventoArtwork from './EventoArtwork';
+import ServicioArtwork from './ServicioArtwork';
 
 const defaultGetTipoIcon = (tipo) => {
   switch (tipo) {
@@ -761,6 +762,256 @@ const ItemReadModal = ({
               </div>
             </div>
           </>
+        ) : activeTab === 'Servicios' ? (
+          <div style={{ display: 'flex', flexDirection: 'column', maxHeight: '92vh', overflow: 'hidden' }}>
+            {/* Portada o Ilustración */}
+            {readItem.imagen ? (
+              <div style={{ maxHeight: '210px', overflow: 'hidden', borderBottom: '1px solid #f0e8e0', flexShrink: 0 }}>
+                <img
+                  src={String(readItem.imagen).replace('http://', 'https://')}
+                  alt={readItem.titulo}
+                  style={{ width: '100%', height: '210px', objectFit: 'cover', display: 'block' }}
+                />
+              </div>
+            ) : (
+              <div style={{ borderBottom: '1px solid #f0e8e0', flexShrink: 0 }}>
+                <ServicioArtwork index={readItem._artworkIndex ?? 0} height={165} />
+              </div>
+            )}
+
+            {/* Contenido */}
+            <div style={{ padding: '22px 26px', overflowY: 'auto', flex: 1 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px', marginBottom: '14px' }}>
+                <div style={{ flex: 1 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '6px' }}>
+                    <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#c2410c' }}>
+                      Servicio y Voluntariado
+                    </span>
+                    <span style={{ color: '#c4b8ad' }}>·</span>
+                    <span style={{ fontSize: '0.8rem', color: '#78695e' }}>
+                      📅 {safeFormatDate(readItem.fecha, 'dd MMMM yyyy')}
+                    </span>
+                    {(readItem.esNacional || readItem.es_nacional) && (
+                      <span
+                        style={{
+                          backgroundColor: '#e0f2fe',
+                          color: '#0369a1',
+                          fontSize: '0.72rem',
+                          fontWeight: 600,
+                          padding: '2px 8px',
+                          borderRadius: '999px',
+                        }}
+                      >
+                        🌐 Todo el Perú
+                      </span>
+                    )}
+                  </div>
+                  <h2 style={{ margin: 0, fontSize: '1.35rem', fontWeight: 700, color: '#1c140f', lineHeight: 1.25 }}>
+                    {readItem.titulo}
+                  </h2>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setReadItem(null)}
+                  aria-label="Cerrar"
+                  style={{
+                    width: '32px',
+                    height: '32px',
+                    borderRadius: '8px',
+                    border: 'none',
+                    backgroundColor: '#f7f3ee',
+                    color: '#574a40',
+                    fontSize: '1.1rem',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  ×
+                </button>
+              </div>
+
+              {/* Descripción */}
+              <div
+                style={{
+                  padding: '15px 18px',
+                  borderRadius: '12px',
+                  border: '1px solid #ece4dc',
+                  backgroundColor: '#ffffff',
+                  marginBottom: '14px',
+                }}
+              >
+                <h4 style={{ margin: '0 0 6px 0', color: '#c2410c', fontSize: '0.84rem', fontWeight: 700 }}>
+                  Detalles de la jornada
+                </h4>
+                <p style={{ margin: 0, fontSize: '0.88rem', color: '#3d3128', lineHeight: 1.6, whiteSpace: 'pre-line' }}>
+                  {readItem.descripcion || readItem.contenido || 'Sin descripción detallada.'}
+                </p>
+              </div>
+
+              {/* Ubicación */}
+              {(readItem.lugar || (readItem.ubicacion?.lat && readItem.ubicacion?.lng)) && (
+                <div
+                  style={{
+                    padding: '14px 16px',
+                    borderRadius: '12px',
+                    border: '1px solid #e8dfd6',
+                    backgroundColor: '#faf7f4',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: '12px',
+                    marginBottom: '14px',
+                  }}
+                >
+                  <div>
+                    <div style={{ fontSize: '0.86rem', fontWeight: 700, color: '#1c140f' }}>
+                      📍 {readItem.lugar || 'Punto de encuentro'}
+                    </div>
+                    {readItem.ubicacion?.lat && readItem.ubicacion?.lng && (
+                      <div style={{ fontSize: '0.76rem', color: '#8a7a6e', marginTop: '3px', fontFamily: 'monospace' }}>
+                        {Number(readItem.ubicacion.lat).toFixed(4)}, {Number(readItem.ubicacion.lng).toFixed(4)}
+                      </div>
+                    )}
+                  </div>
+
+                  {readItem.ubicacion?.lat && readItem.ubicacion?.lng && (
+                    <a
+                      href={`https://www.google.com/maps/search/?api=1&query=${readItem.ubicacion.lat},${readItem.ubicacion.lng}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        backgroundColor: '#c2410c',
+                        color: '#ffffff',
+                        padding: '8px 14px',
+                        borderRadius: '9px',
+                        fontSize: '0.8rem',
+                        fontWeight: 600,
+                        textDecoration: 'none',
+                      }}
+                    >
+                      Abrir en Google Maps ↗
+                    </a>
+                  )}
+                </div>
+              )}
+
+              {/* Hermanos inscritos */}
+              <div
+                style={{
+                  padding: '14px 16px',
+                  borderRadius: '12px',
+                  border: '1px solid #ece4dc',
+                  backgroundColor: '#ffffff',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                  <h4 style={{ margin: 0, fontSize: '0.84rem', fontWeight: 700, color: '#1c140f' }}>
+                    👥 Voluntarios inscritos
+                  </h4>
+                  <span style={{ fontSize: '0.78rem', fontWeight: 600, color: '#78695e' }}>
+                    {Array.isArray(readItem.participantes) ? readItem.participantes.length : 0}
+                    {Number(readItem.cupoMaximo) > 0 ? ` / ${readItem.cupoMaximo} cupos` : ' inscritos'}
+                  </span>
+                </div>
+
+                {Array.isArray(readItem.participantes) && readItem.participantes.length > 0 ? (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                    {readItem.participantes.map((p, i) => {
+                      const nombreCompleto =
+                        typeof p === 'object'
+                          ? `${p.nombre || ''} ${p.apellido || ''}`.trim() || 'Hermano(a)'
+                          : 'Hermano(a) inscrito';
+                      return (
+                        <span
+                          key={typeof p === 'object' ? p._id || p.id || i : i}
+                          style={{
+                            fontSize: '0.78rem',
+                            fontWeight: 600,
+                            color: '#2c1e16',
+                            backgroundColor: '#faf7f4',
+                            border: '1px solid #e8dfd6',
+                            borderRadius: '8px',
+                            padding: '5px 10px',
+                          }}
+                        >
+                          {nombreCompleto}
+                        </span>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p style={{ margin: 0, fontSize: '0.8rem', color: '#8a7a6e' }}>
+                    Aún no hay hermanos inscritos en esta jornada.
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* Footer */}
+            <div
+              style={{
+                padding: '14px 26px',
+                backgroundColor: '#fcfaf8',
+                borderTop: '1px solid #f0e8e0',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: onEditItem ? 'space-between' : 'flex-end',
+                gap: '10px',
+                flexShrink: 0,
+              }}
+            >
+              {onEditItem && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = readItem;
+                    setReadItem(null);
+                    onEditItem(target);
+                  }}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    padding: '8px 15px',
+                    borderRadius: '9px',
+                    border: '1px solid #e4dbd2',
+                    backgroundColor: '#ffffff',
+                    color: '#2c1e16',
+                    fontSize: '0.84rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  ✏️ Editar servicio
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setReadItem(null)}
+                style={{
+                  backgroundColor: '#c2410c',
+                  color: '#ffffff',
+                  border: 'none',
+                  borderRadius: '9px',
+                  padding: '9px 20px',
+                  fontSize: '0.85rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                Entendido
+              </button>
+            </div>
+          </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', maxHeight: '92vh', overflow: 'hidden' }}>
             {/* Barra superior fina o imagen de portada */}

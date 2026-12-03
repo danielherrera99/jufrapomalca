@@ -74,26 +74,47 @@ const MapPicker = ({ lat, lng, onChange, height = '230px', showCoordsBadge = fal
         )}
       </MapContainer>
       {showCoordsBadge && hasCoords ? (
-        <div
-          style={{
-            position: 'absolute',
-            bottom: '10px',
-            left: '10px',
-            backgroundColor: 'rgba(255, 255, 255, 0.94)',
-            color: '#4a3f37',
-            border: '1px solid #e5dcd3',
-            padding: '4px 10px',
-            fontSize: '0.75rem',
-            fontFamily: 'monospace',
-            borderRadius: '6px',
-            zIndex: 1000,
-            pointerEvents: 'none',
-            fontWeight: 600,
-            boxShadow: '0 1px 4px rgba(0,0,0,0.1)',
-          }}
-        >
-          {Number(lat).toFixed(4)}, {Number(lng).toFixed(4)}
-        </div>
+        <>
+          <div
+            style={{
+              position: 'absolute',
+              bottom: '10px',
+              left: '10px',
+              backgroundColor: 'rgba(255, 255, 255, 0.94)',
+              color: '#4a3f37',
+              border: '1px solid #e5dcd3',
+              padding: '4px 10px',
+              fontSize: '0.75rem',
+              fontFamily: 'monospace',
+              borderRadius: '6px',
+              zIndex: 1000,
+              pointerEvents: 'none',
+              fontWeight: 600,
+              boxShadow: '0 1px 4px rgba(0,0,0,0.1)',
+            }}
+          >
+            {Number(lat).toFixed(4)}, {Number(lng).toFixed(4)}
+          </div>
+          <div
+            style={{
+              position: 'absolute',
+              bottom: '10px',
+              right: '10px',
+              backgroundColor: 'rgba(255, 255, 255, 0.94)',
+              color: '#6b5e54',
+              border: '1px solid #e5dcd3',
+              padding: '4px 10px',
+              fontSize: '0.72rem',
+              borderRadius: '6px',
+              zIndex: 1000,
+              pointerEvents: 'none',
+              fontWeight: 500,
+              boxShadow: '0 1px 4px rgba(0,0,0,0.08)',
+            }}
+          >
+            Haz clic para ubicar el pin
+          </div>
+        </>
       ) : (
         <div style={{ position: 'absolute', background: 'rgba(0,0,0,0.7)', color: 'white', padding: '6px 12px', bottom: '10px', left: '10px', fontSize: '11px', borderRadius: '6px', zIndex: 1000, pointerEvents: 'none', fontWeight: 'bold' }}>
           📍 Arrastra el pin o haz clic en cualquier lugar

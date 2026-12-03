@@ -1,27 +1,15 @@
 import React from 'react';
+import ServicioArtwork from '../ServicioArtwork';
 
-const ServiciosList = ({ filteredData, setReadItem, openEditModal, handleDelete, handleParticipar }) => {
-  if (filteredData.length === 0) {
-    return (
-      <div style={{
-        textAlign: 'center',
-        padding: '60px 20px',
-        background: 'white',
-        borderRadius: '16px',
-        border: '1px dashed #cbd5e1',
-        color: '#64748b'
-      }}>
-        <div style={{ fontSize: '3rem', marginBottom: '12px' }}>🤝</div>
-        <p style={{ fontWeight: 700, color: '#334155', fontSize: '1.05rem', margin: 0 }}>
-          No hay actividades de servicio programadas
-        </p>
-        <p style={{ fontSize: '0.85rem', color: '#94a3b8', marginTop: '6px' }}>
-          Haz clic en "+ Nuevo Servicio" para registrar un nuevo voluntariado o apostolado.
-        </p>
-      </div>
-    );
-  }
-
+const ServiciosList = ({
+  filteredData,
+  setReadItem,
+  openEditModal,
+  handleDelete,
+  handleParticipar,
+  esConsejo: esConsejoProp,
+  currentUserId: currentUserIdProp,
+}) => {
   let loggedUser = null;
   try {
     loggedUser = JSON.parse(localStorage.getItem('user'));
@@ -29,277 +17,428 @@ const ServiciosList = ({ filteredData, setReadItem, openEditModal, handleDelete,
     loggedUser = null;
   }
 
-  return (
-    <div style={{
-      display: 'grid',
-      gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))',
-      gap: '20px'
-    }}>
-      <style>{`
-        .servicio-card {
-          background: white;
-          border-radius: 16px;
-          border: 1px solid #e2e8f0;
-          overflow: hidden;
-          display: flex;
-          flex-direction: column;
-          transition: all 0.22s ease;
-          box-shadow: 0 2px 8px rgba(0,0,0,0.03);
-          position: relative;
-        }
-        .servicio-card:hover {
-          transform: translateY(-3px);
-          box-shadow: 0 12px 24px -4px rgba(0,0,0,0.08);
-          border-color: #cbd5e1;
-        }
-        .servicio-action-btn {
-          padding: 7px 12px;
-          border-radius: 8px;
-          font-size: 0.82rem;
-          font-weight: 600;
-          cursor: pointer;
-          transition: all 0.15s ease;
-          display: inline-flex;
-          align-items: center;
-          gap: 5px;
-          border: 1px solid transparent;
-        }
-        .servicio-btn-edit {
-          background: #f5f3ff;
-          color: #7c3aed;
-          border-color: #ddd6fe;
-        }
-        .servicio-btn-edit:hover {
-          background: #ede9fe;
-          color: #6d28d9;
-        }
-        .servicio-btn-del {
-          background: #fef2f2;
-          color: #dc2626;
-          border-color: #fecaca;
-        }
-        .servicio-btn-del:hover {
-          background: #fee2e2;
-          color: #b91c1c;
-        }
-      `}</style>
+  const currentUserId = currentUserIdProp || loggedUser?._id || loggedUser?.id;
+  const esConsejo =
+    typeof esConsejoProp === 'boolean'
+      ? esConsejoProp
+      : ['superadmin', 'admin_nacional', 'admin', 'consejo'].includes(loggedUser?.rol) ||
+        ['coordinador', 'vice-coordinador', 'secretario', 'tesorero', 'formador', 'animador'].includes(
+          loggedUser?.cargo
+        );
 
-      {filteredData.map((item) => {
-        const estaInscrito = item.participantes?.some(p => p === loggedUser?._id || p._id === loggedUser?._id);
-        const cupoLleno = item.cupoMaximo > 0 && (item.participantes?.length || 0) >= item.cupoMaximo;
+  if (filteredData.length === 0) {
+    return (
+      <div
+        style={{
+          textAlign: 'center',
+          padding: '60px 20px',
+          backgroundColor: '#ffffff',
+          borderRadius: '14px',
+          border: '1px solid #e8dfd6',
+          color: '#78695e',
+        }}
+      >
+        <div style={{ fontSize: '2.5rem', marginBottom: '10px' }}>🤝</div>
+        <p style={{ fontWeight: 700, color: '#2c1e16', fontSize: '1.05rem', margin: 0 }}>
+          No hay actividades de servicio para mostrar
+        </p>
+        <p style={{ fontSize: '0.85rem', color: '#8a7a6e', marginTop: '6px' }}>
+          Ajusta los filtros o registra una nueva jornada de voluntariado.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      style={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fill, minmax(315px, 1fr))',
+        gap: '20px',
+      }}
+    >
+      {filteredData.map((item, idx) => {
+        const itemId = item._id || item.id || idx;
+        const participantes = Array.isArray(item.participantes) ? item.participantes : [];
+        const estaInscrito = participantes.some((p) => {
+          const pid = typeof p === 'object' ? p._id || p.id : p;
+          return pid && currentUserId && String(pid) === String(currentUserId);
+        });
+        const cupoMax = Number(item.cupoMaximo) || 0;
+        const cupoLleno = cupoMax > 0 && participantes.length >= cupoMax;
+
         const fecha = new Date(item.fecha);
-        const dia = isNaN(fecha.getTime()) ? '--' : fecha.getDate();
-        const mes = isNaN(fecha.getTime()) ? '' : fecha.toLocaleDateString('es-ES', { month: 'short' }).toUpperCase();
+        const dia = isNaN(fecha.getTime())
+          ? '--'
+          : String(fecha.getDate()).padStart(2, '0');
+        const mes = isNaN(fecha.getTime())
+          ? ''
+          : fecha.toLocaleDateString('es-ES', { month: 'short' }).replace('.', '').toUpperCase();
+
+        const isNational = Boolean(item.esNacional || item.es_nacional);
 
         return (
-          <div key={item._id} className="servicio-card">
-            {/* Header info */}
-            <div style={{
+          <article
+            key={itemId}
+            style={{
+              backgroundColor: '#ffffff',
+              borderRadius: '14px',
+              border: '1px solid #e8dfd6',
+              overflow: 'hidden',
               display: 'flex',
-              padding: '16px 20px',
-              gap: '14px',
-              borderBottom: '1px solid #f1f5f9',
-              alignItems: 'center'
-            }}>
-              {/* Date Box */}
-              <div style={{
-                background: 'linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%)',
-                padding: '8px 12px',
-                borderRadius: '12px',
-                textAlign: 'center',
-                minWidth: '54px',
-                border: '1px solid #ddd6fe',
-                boxShadow: '0 2px 4px rgba(124,58,237,0.06)'
-              }}>
-                <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#7c3aed', lineHeight: 1 }}>
-                  {dia}
-                </div>
-                <div style={{ fontSize: '0.68rem', fontWeight: 700, color: '#6d28d9', marginTop: '2px' }}>
-                  {mes}
-                </div>
-              </div>
-
-              {/* Title and Location */}
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <h3 style={{
-                  margin: 0,
-                  fontSize: '1.1rem',
-                  fontWeight: 700,
-                  color: '#1e293b',
-                  lineHeight: 1.3,
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis'
-                }}>
-                  {item.titulo}
-                </h3>
-                <p style={{
-                  margin: '4px 0 0',
-                  fontSize: '0.82rem',
-                  color: '#64748b',
-                  fontWeight: 600,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '4px'
-                }}>
-                  📍 {item.lugar || 'Sede Jufra'}
-                </p>
-              </div>
-
-              {/* Delete quick button for admin */}
-              {(loggedUser?.rol === 'admin' || loggedUser?.rol === 'consejo') && (
-                <button
-                  onClick={() => handleDelete(item._id)}
-                  style={{
-                    background: '#fef2f2',
-                    border: '1px solid #fee2e2',
-                    color: '#dc2626',
-                    cursor: 'pointer',
-                    borderRadius: '8px',
-                    width: '32px',
-                    height: '32px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: '0.9rem'
-                  }}
-                  title="Eliminar servicio"
-                >
-                  🗑️
-                </button>
-              )}
-            </div>
-
-            {/* Image Banner if exists */}
-            {item.imagen && (
-              <div style={{
-                width: '100%',
-                height: '160px',
-                overflow: 'hidden',
-                background: '#f8fafc'
-              }}>
+              flexDirection: 'column',
+              boxShadow: '0 1px 3px rgba(44, 30, 22, 0.04)',
+              transition: 'transform 0.18s ease, box-shadow 0.18s ease',
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.transform = 'translateY(-2px)';
+              e.currentTarget.style.boxShadow = '0 10px 22px rgba(44, 30, 22, 0.08)';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.transform = 'none';
+              e.currentTarget.style.boxShadow = '0 1px 3px rgba(44, 30, 22, 0.04)';
+            }}
+          >
+            {/* Banner / Ilustración superior */}
+            {item.imagen ? (
+              <div style={{ width: '100%', height: '156px', overflow: 'hidden', backgroundColor: '#faf7f4' }}>
                 <img
-                  src={item.imagen}
+                  src={String(item.imagen).replace('http://', 'https://')}
                   alt={item.titulo}
                   style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
                 />
               </div>
+            ) : (
+              <ServicioArtwork index={idx} height={156} />
             )}
 
-            {/* Description and Participants */}
-            <div style={{ padding: '18px 20px', flex: 1, display: 'flex', flexDirection: 'column' }}>
-              <p style={{
-                fontSize: '0.88rem',
-                color: '#475569',
-                lineHeight: 1.55,
-                margin: '0 0 16px 0',
-                flex: 1,
-                display: '-webkit-box',
-                WebkitLineClamp: 3,
-                WebkitBoxOrient: 'vertical',
-                overflow: 'hidden'
-              }}>
-                {item.descripcion}
-              </p>
-
-              {/* Progress & Join section */}
-              <div style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                paddingTop: '12px',
-                borderTop: '1px solid #f1f5f9',
-                marginTop: 'auto'
-              }}>
-                <div>
-                  <span style={{
-                    fontSize: '0.82rem',
-                    fontWeight: 700,
-                    color: cupoLleno ? '#dc2626' : '#1e293b',
-                    background: cupoLleno ? '#fef2f2' : '#f8fafc',
-                    padding: '4px 10px',
-                    borderRadius: '20px',
-                    border: `1px solid ${cupoLleno ? '#fecaca' : '#e2e8f0'}`,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '4px'
-                  }}>
-                    👥 {item.participantes?.length || 0} {item.cupoMaximo > 0 ? `/ ${item.cupoMaximo}` : ''} inscritos
-                  </span>
-
-                  {(loggedUser?.rol === 'admin' || loggedUser?.rol === 'consejo') && (
-                    <button
-                      onClick={() => setReadItem({ ...item, viewParticipants: true })}
-                      style={{
-                        display: 'block',
-                        background: 'none',
-                        border: 'none',
-                        color: '#7c3aed',
-                        fontWeight: 600,
-                        fontSize: '0.76rem',
-                        padding: 0,
-                        cursor: 'pointer',
-                        marginTop: '4px',
-                        textDecoration: 'underline'
-                      }}
-                    >
-                      Ver lista de inscritos
-                    </button>
-                  )}
-                </div>
-
-                {/* Participar CTA */}
-                <button
-                  onClick={() => handleParticipar(item._id)}
-                  disabled={!estaInscrito && cupoLleno}
+            {/* Cuerpo */}
+            <div style={{ padding: '16px 18px', flex: 1, display: 'flex', flexDirection: 'column' }}>
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', marginBottom: '10px' }}>
+                {/* Fecha cuadrada */}
+                <div
                   style={{
-                    padding: '8px 18px',
-                    borderRadius: '20px',
-                    fontSize: '0.85rem',
-                    fontWeight: 700,
-                    cursor: (!estaInscrito && cupoLleno) ? 'not-allowed' : 'pointer',
-                    transition: 'all 0.15s ease',
-                    background: estaInscrito
-                      ? '#fff1f2'
-                      : cupoLleno
-                        ? '#e2e8f0'
-                        : 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
-                    border: estaInscrito
-                      ? '1px solid #fecdd3'
-                      : 'none',
-                    color: estaInscrito
-                      ? '#e11d48'
-                      : cupoLleno
-                        ? '#94a3b8'
-                        : 'white',
-                    boxShadow: (!estaInscrito && !cupoLleno)
-                      ? '0 3px 10px rgba(16,185,129,0.3)'
-                      : 'none'
+                    width: '46px',
+                    minWidth: '46px',
+                    height: '48px',
+                    borderRadius: '10px',
+                    border: '1px solid #e8dfd6',
+                    backgroundColor: '#faf7f4',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
                   }}
                 >
-                  {estaInscrito ? 'Salir ✕' : (cupoLleno ? 'Cupo Lleno' : '🤝 Participar')}
+                  <span style={{ fontSize: '1.05rem', fontWeight: 800, color: '#c2410c', lineHeight: 1.05 }}>
+                    {dia}
+                  </span>
+                  <span style={{ fontSize: '0.64rem', fontWeight: 700, color: '#8a7a6e', letterSpacing: '0.4px' }}>
+                    {mes}
+                  </span>
+                </div>
+
+                {/* Título y lugar */}
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <h3
+                    style={{
+                      margin: 0,
+                      fontSize: '0.96rem',
+                      fontWeight: 700,
+                      color: '#1e1610',
+                      lineHeight: 1.3,
+                    }}
+                  >
+                    {item.titulo}
+                  </h3>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      marginTop: '4px',
+                      fontSize: '0.77rem',
+                      color: '#78695e',
+                    }}
+                  >
+                    <svg
+                      width="12"
+                      height="12"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="#9a8d82"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      style={{ flexShrink: 0 }}
+                    >
+                      <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+                      <circle cx="12" cy="10" r="3" />
+                    </svg>
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {item.lugar || 'Sede JUFRA'}
+                    </span>
+                  </div>
+
+                  {isNational && (
+                    <span
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        marginTop: '5px',
+                        backgroundColor: '#e0f2fe',
+                        color: '#0369a1',
+                        fontSize: '0.7rem',
+                        fontWeight: 600,
+                        padding: '2px 8px',
+                        borderRadius: '999px',
+                      }}
+                    >
+                      🌐 Todo el Perú
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* Descripción */}
+              <p
+                style={{
+                  margin: '0 0 14px 0',
+                  fontSize: '0.83rem',
+                  color: '#574a40',
+                  lineHeight: 1.55,
+                  display: '-webkit-box',
+                  WebkitLineClamp: 3,
+                  WebkitBoxOrient: 'vertical',
+                  overflow: 'hidden',
+                }}
+              >
+                {item.descripcion || 'Sin descripción registrada.'}
+              </p>
+
+              {/* Cupos y Participar */}
+              <div
+                style={{
+                  marginTop: 'auto',
+                  paddingTop: '12px',
+                  borderTop: '1px solid #f2ebe3',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '10px',
+                }}
+              >
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    fontSize: '0.8rem',
+                    fontWeight: 600,
+                    color: cupoLleno ? '#b91c1c' : '#574a40',
+                  }}
+                >
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                    <circle cx="9" cy="7" r="4" />
+                    <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                  </svg>
+                  <span>
+                    {cupoMax > 0
+                      ? `${participantes.length} / ${cupoMax} cupos`
+                      : `${participantes.length} inscritos`}
+                  </span>
+                </span>
+
+                <button
+                  type="button"
+                  onClick={(e) => handleParticipar(itemId, e)}
+                  disabled={!estaInscrito && cupoLleno}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    padding: '6px 14px',
+                    borderRadius: '9px',
+                    fontSize: '0.8rem',
+                    fontWeight: 600,
+                    cursor: !estaInscrito && cupoLleno ? 'not-allowed' : 'pointer',
+                    backgroundColor: estaInscrito
+                      ? '#ecfdf5'
+                      : cupoLleno
+                        ? '#e5e7eb'
+                        : '#15803d',
+                    color: estaInscrito ? '#15803d' : cupoLleno ? '#9ca3af' : '#ffffff',
+                    border: estaInscrito ? '1px solid #bbf7d0' : 'none',
+                    transition: 'all 0.15s ease',
+                  }}
+                >
+                  {estaInscrito ? (
+                    <>
+                      <svg
+                        width="13"
+                        height="13"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.4"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <circle cx="12" cy="12" r="9" />
+                        <path d="m9 12 2 2 4-4" />
+                      </svg>
+                      <span>Participando</span>
+                    </>
+                  ) : cupoLleno ? (
+                    <span>Cupo lleno</span>
+                  ) : (
+                    <>
+                      <svg
+                        width="13"
+                        height="13"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+                      </svg>
+                      <span>Participar</span>
+                    </>
+                  )}
                 </button>
               </div>
             </div>
 
-            {/* Footer with Edit for admin */}
-            {(loggedUser?.rol === 'admin' || loggedUser?.rol === 'consejo') && (
-              <div style={{
-                display: 'flex',
-                justifyContent: 'flex-end',
+            {/* Footer de acciones */}
+            <div
+              style={{
+                backgroundColor: '#fcfaf8',
+                borderTop: '1px solid #f2ebe3',
                 padding: '10px 18px',
-                borderTop: '1px solid #f1f5f9',
-                background: '#fcfcfd'
-              }}>
-                <button
-                  onClick={() => openEditModal(item)}
-                  className="servicio-action-btn servicio-btn-edit"
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '8px',
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => setReadItem({ ...item, _artworkIndex: idx })}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  background: 'none',
+                  border: 'none',
+                  padding: '4px 2px',
+                  color: '#4a3d33',
+                  fontSize: '0.8rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
                 >
-                  ✏️ Editar Servicio
-                </button>
-              </div>
-            )}
-          </div>
+                  <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+                <span>Ver detalle</span>
+              </button>
+
+              {esConsejo && (
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                  <button
+                    type="button"
+                    onClick={() => openEditModal(item)}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      backgroundColor: '#faf7f4',
+                      color: '#2c1e16',
+                      border: '1px solid #e5dcd3',
+                      borderRadius: '8px',
+                      padding: '5px 10px',
+                      fontSize: '0.78rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <svg
+                      width="12"
+                      height="12"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+                    </svg>
+                    <span>Editar</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(itemId)}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      backgroundColor: '#fff5f5',
+                      color: '#dc2626',
+                      border: '1px solid #fecaca',
+                      borderRadius: '8px',
+                      padding: '5px 10px',
+                      fontSize: '0.78rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <svg
+                      width="12"
+                      height="12"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <polyline points="3 6 5 6 21 6" />
+                      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                    </svg>
+                    <span>Eliminar</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          </article>
         );
       })}
     </div>
