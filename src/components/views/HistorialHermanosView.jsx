@@ -42,10 +42,10 @@ const EMPTY_FICHA = {
 };
 
 const ETAPA_BADGES = {
-  aspirante: { label: 'Aspirante', bg: '#f1f5f9', color: '#475569' },
-  iniciado: { label: 'Iniciado', bg: '#dcfce7', color: '#15803d' },
-  en_formacion: { label: 'En Formación', bg: '#fef3c7', color: '#b45309' },
-  promesado: { label: 'Promesado', bg: '#ffedd5', color: '#c2410c' },
+  aspirante: { label: 'Aspirante', dot: '#2563eb', bg: '#f1f5f9', color: '#475569' },
+  iniciado: { label: 'Iniciado', dot: '#ea580c', bg: '#dcfce7', color: '#15803d' },
+  en_formacion: { label: 'En Formación', dot: '#d97706', bg: '#fef3c7', color: '#b45309' },
+  promesado: { label: 'Promesado', dot: '#c2410c', bg: '#ffedd5', color: '#c2410c' },
 };
 
 const ESTADO_BADGES = {
@@ -500,9 +500,19 @@ const HistorialHermanosView = ({ user }) => {
         </div>
       </div>
 
-      {/* Grilla de fichas */}
+      {/* Tabla principal (formato lista idéntico a Directorio de Hermanos) */}
       {loading ? (
-        <div className="spinner" style={{ margin: '3rem auto' }}></div>
+        <div
+          style={{
+            backgroundColor: '#ffffff',
+            border: '1px solid #e8dfd6',
+            borderRadius: '14px',
+            padding: '4rem 2rem',
+            textAlign: 'center',
+          }}
+        >
+          <div className="spinner" style={{ margin: '0 auto' }} />
+        </div>
       ) : filteredItems.length === 0 ? (
         <div
           style={{
@@ -519,211 +529,335 @@ const HistorialHermanosView = ({ user }) => {
       ) : (
         <div
           style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(330px, 1fr))',
-            gap: '1.1rem',
+            backgroundColor: '#ffffff',
+            border: '1px solid #e8dfd6',
+            borderRadius: '14px',
+            overflow: 'hidden',
+            boxShadow: '0 1px 3px rgba(44, 30, 22, 0.04)',
           }}
         >
-          {filteredItems.map((item) => {
-            const etapaB = ETAPA_BADGES[item.etapaActual] || ETAPA_BADGES.aspirante;
-            const estadoB = ESTADO_BADGES[item.estadoActual] || ESTADO_BADGES.activo;
-            const cuentaBadge = !item.tieneCuenta
-              ? { label: 'Sin cuenta', bg: '#f4efe9', color: '#7a6f67' }
-              : item.usuarioActivo
-                ? { label: 'Cuenta activa', bg: '#ecfdf5', color: '#15803d' }
-                : { label: 'Pendiente aprob.', bg: '#fffbeb', color: '#b45309' };
-
-            return (
-              <article
-                key={item.id || item._id}
-                style={{
-                  backgroundColor: '#ffffff',
-                  border: '1px solid #e8dfd6',
-                  borderRadius: '14px',
-                  padding: '1.15rem 1.25rem',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'space-between',
-                  boxShadow: '0 1px 2px rgba(44, 30, 22, 0.03)',
-                }}
-              >
-                <div>
-                  {/* Header */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                    <div
-                      style={{
-                        width: '40px',
-                        height: '40px',
-                        borderRadius: '10px',
-                        backgroundColor: '#523522',
-                        color: '#ffffff',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontWeight: 700,
-                        fontSize: '0.88rem',
-                        flexShrink: 0,
-                      }}
-                    >
-                      {getInitials(item)}
-                    </div>
-                    <div style={{ minWidth: 0, flex: 1 }}>
-                      <h4
-                        style={{
-                          margin: 0,
-                          fontSize: '0.96rem',
-                          fontWeight: 800,
-                          color: '#1e1610',
-                          whiteSpace: 'nowrap',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                        }}
-                      >
-                        {item.nombres} {item.apellidoPaterno} {item.apellidoMaterno || ''}
-                      </h4>
-                      <div style={{ fontSize: '0.78rem', color: '#8a7e75', marginTop: '2px' }}>
-                        DNI: <strong style={{ color: '#3b3029' }}>{item.dni}</strong>
-                        {item.edad !== null && item.edad !== undefined ? ` · ${item.edad} años` : ''}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Badges */}
-                  <div
-                    style={{
-                      display: 'flex',
-                      flexWrap: 'wrap',
-                      gap: '6px',
-                      marginTop: '0.8rem',
-                      marginBottom: '0.75rem',
-                    }}
-                  >
-                    <span
-                      style={{
-                        fontSize: '0.73rem',
-                        fontWeight: 700,
-                        padding: '3px 9px',
-                        borderRadius: '7px',
-                        backgroundColor: etapaB.bg,
-                        color: etapaB.color,
-                      }}
-                    >
-                      {etapaB.label}
-                    </span>
-                    <span
-                      style={{
-                        fontSize: '0.73rem',
-                        fontWeight: 700,
-                        padding: '3px 9px',
-                        borderRadius: '7px',
-                        backgroundColor: estadoB.bg,
-                        color: estadoB.color,
-                        border: `1px solid ${estadoB.border}`,
-                      }}
-                    >
-                      {estadoB.label}
-                    </span>
-                    <span
-                      style={{
-                        fontSize: '0.73rem',
-                        fontWeight: 600,
-                        padding: '3px 9px',
-                        borderRadius: '7px',
-                        backgroundColor: cuentaBadge.bg,
-                        color: cuentaBadge.color,
-                      }}
-                    >
-                      {cuentaBadge.label}
-                    </span>
-                  </div>
-
-                  {/* Details */}
-                  <div
-                    style={{
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '4px',
-                      fontSize: '0.8rem',
-                      color: '#5c5047',
-                      marginBottom: '0.95rem',
-                    }}
-                  >
-                    {item.fraternidadNombre && (
-                      <div>🏛️ {item.fraternidadNombre}</div>
-                    )}
-                    {(item.telefono || item.email) && (
-                      <div style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        {[item.telefono ? `📱 ${item.telefono}` : '', item.email ? `📧 ${item.email}` : '']
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </div>
-                    )}
-                    {(item.anioNifra || item.anioAdofra) && (
-                      <div style={{ color: '#8a7e75' }}>
-                        {[item.anioNifra ? `NIFRA ${item.anioNifra}` : '', item.anioAdofra ? `ADOFRA ${item.anioAdofra}` : '']
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </div>
-                    )}
-                    {(item.tipoSangre || item.alergias) && (
-                      <div style={{ color: '#991b1b', fontSize: '0.77rem' }}>
-                        🩺 {[item.tipoSangre ? `Sangre: ${item.tipoSangre}` : '', item.alergias ? `Alergias: ${item.alergias}` : '']
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Footer */}
-                <div
+          <div style={{ overflowX: 'auto' }}>
+            <table
+              style={{
+                width: '100%',
+                borderCollapse: 'collapse',
+                minWidth: '860px',
+              }}
+            >
+              <thead>
+                <tr
                   style={{
-                    borderTop: '1px solid #f1eae2',
-                    paddingTop: '0.75rem',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    gap: '8px',
+                    backgroundColor: '#faf7f4',
+                    borderBottom: '1px solid #ece4dc',
+                    textAlign: 'left',
                   }}
                 >
-                  <button
-                    type="button"
-                    onClick={() => openEditModal(item)}
-                    style={{
-                      flex: 1,
-                      padding: '6px 12px',
-                      borderRadius: '8px',
-                      border: '1px solid #ebe1d6',
-                      backgroundColor: '#f7f2ec',
-                      color: '#3b3029',
-                      fontSize: '0.8rem',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    ✏️ Editar ficha completa
-                  </button>
+                  <th style={thStyle}>Hermano</th>
+                  <th style={thStyle}>Etapa</th>
+                  <th style={thStyle}>Estado y Fraternidad</th>
+                  <th style={thStyle}>Contacto y Salud</th>
+                  <th style={thStyle}>Cuenta en Sistema</th>
+                  <th style={{ ...thStyle, textAlign: 'right' }}>Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredItems.map((item, idx) => {
+                  const id = item.id || item._id || idx;
+                  const etapaB = ETAPA_BADGES[item.etapaActual] || ETAPA_BADGES.aspirante;
+                  const estadoB = ESTADO_BADGES[item.estadoActual] || ESTADO_BADGES.activo;
+                  const cuentaInfo = !item.tieneCuenta
+                    ? { label: 'Sin cuenta', sub: 'Solo padrón', color: '#8a7a6e' }
+                    : item.usuarioActivo
+                      ? { label: 'Cuenta activa', sub: item.username ? `@${item.username}` : 'Vinculada', color: '#15803d' }
+                      : { label: 'Pendiente aprob.', sub: item.username ? `@${item.username}` : 'En revisión', color: '#c2410c' };
 
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(item)}
-                    style={{
-                      padding: '6px 12px',
-                      borderRadius: '8px',
-                      border: '1px solid #fecaca',
-                      backgroundColor: '#fff5f5',
-                      color: '#dc2626',
-                      fontSize: '0.8rem',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    🗑️
-                  </button>
-                </div>
-              </article>
-            );
-          })}
+                  const vidaSub = [
+                    item.anioNifra ? `NIFRA ${item.anioNifra}` : '',
+                    item.anioAdofra ? `ADOFRA ${item.anioAdofra}` : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ');
+
+                  const saludSub = [
+                    item.tipoSangre ? `Sangre: ${item.tipoSangre}` : '',
+                    item.alergias ? `Alergias: ${item.alergias}` : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ');
+
+                  return (
+                    <tr
+                      key={id}
+                      style={{
+                        borderBottom:
+                          idx === filteredItems.length - 1
+                            ? 'none'
+                            : '1px solid #f2ebe3',
+                        transition: 'background-color 0.12s ease',
+                      }}
+                      onMouseEnter={(e) =>
+                        (e.currentTarget.style.backgroundColor = '#fcfaf8')
+                      }
+                      onMouseLeave={(e) =>
+                        (e.currentTarget.style.backgroundColor = 'transparent')
+                      }
+                    >
+                      {/* Hermano */}
+                      <td style={tdStyle}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                          <div
+                            style={{
+                              width: '38px',
+                              height: '38px',
+                              borderRadius: '9px',
+                              backgroundColor: '#f5efe8',
+                              color: '#6b4c35',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              fontWeight: 700,
+                              fontSize: '0.82rem',
+                              flexShrink: 0,
+                              border: '1px solid #ebe1d6',
+                            }}
+                          >
+                            {getInitials(item)}
+                          </div>
+                          <div>
+                            <div
+                              style={{
+                                fontWeight: 600,
+                                color: '#1f1610',
+                                fontSize: '0.9rem',
+                                lineHeight: 1.3,
+                              }}
+                            >
+                              {item.nombres} {item.apellidoPaterno} {item.apellidoMaterno || ''}
+                            </div>
+                            <div
+                              style={{
+                                fontSize: '0.77rem',
+                                color: '#8a7a6e',
+                                marginTop: '2px',
+                              }}
+                            >
+                              DNI: <strong style={{ color: '#4a3a30' }}>{item.dni}</strong>
+                              {item.edad !== null && item.edad !== undefined ? ` · ${item.edad} años` : ''}
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+
+                      {/* Etapa */}
+                      <td style={tdStyle}>
+                        <div
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '8px',
+                            fontSize: '0.85rem',
+                            fontWeight: 500,
+                            color: '#2c1e16',
+                          }}
+                        >
+                          <span
+                            style={{
+                              width: '7px',
+                              height: '7px',
+                              borderRadius: '2px',
+                              backgroundColor: etapaB.dot,
+                              display: 'inline-block',
+                              flexShrink: 0,
+                            }}
+                          />
+                          <span>{etapaB.label}</span>
+                        </div>
+                        {vidaSub && (
+                          <div
+                            style={{
+                              fontSize: '0.74rem',
+                              color: '#8a7a6e',
+                              marginTop: '2px',
+                            }}
+                          >
+                            {vidaSub}
+                          </div>
+                        )}
+                      </td>
+
+                      {/* Estado y Fraternidad */}
+                      <td style={tdStyle}>
+                        <div
+                          style={{
+                            fontSize: '0.85rem',
+                            fontWeight: 600,
+                            color: estadoB.color,
+                            lineHeight: 1.3,
+                          }}
+                        >
+                          {estadoB.label}
+                        </div>
+                        <div
+                          style={{
+                            fontSize: '0.76rem',
+                            color: '#8a7a6e',
+                            marginTop: '2px',
+                          }}
+                        >
+                          {item.fraternidadNombre || headerFratTitle}
+                        </div>
+                      </td>
+
+                      {/* Contacto y Salud */}
+                      <td style={tdStyle}>
+                        <div
+                          style={{
+                            fontSize: '0.85rem',
+                            color: item.telefono || item.email ? '#1f1610' : '#a39589',
+                            fontVariantNumeric: 'tabular-nums',
+                          }}
+                        >
+                          {item.telefono || item.email || 'Sin contacto'}
+                        </div>
+                        {item.telefono && item.email && (
+                          <div
+                            style={{
+                              fontSize: '0.75rem',
+                              color: '#8a7a6e',
+                              marginTop: '2px',
+                              maxWidth: '210px',
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                            }}
+                          >
+                            {item.email}
+                          </div>
+                        )}
+                        {saludSub && (
+                          <div
+                            style={{
+                              fontSize: '0.73rem',
+                              color: '#991b1b',
+                              marginTop: '2px',
+                            }}
+                          >
+                            {saludSub}
+                          </div>
+                        )}
+                      </td>
+
+                      {/* Cuenta en Sistema */}
+                      <td style={tdStyle}>
+                        <div
+                          style={{
+                            fontSize: '0.83rem',
+                            fontWeight: 600,
+                            color: cuentaInfo.color,
+                          }}
+                        >
+                          {cuentaInfo.label}
+                        </div>
+                        <div
+                          style={{
+                            fontSize: '0.75rem',
+                            color: '#8a7a6e',
+                            marginTop: '2px',
+                          }}
+                        >
+                          {cuentaInfo.sub}
+                        </div>
+                      </td>
+
+                      {/* Acciones */}
+                      <td style={{ ...tdStyle, textAlign: 'right' }}>
+                        <div
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'flex-end',
+                            gap: '8px',
+                          }}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(item)}
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '6px',
+                              backgroundColor: '#faf7f4',
+                              color: '#2c1e16',
+                              border: '1px solid #e5dcd3',
+                              borderRadius: '8px',
+                              padding: '7px 13px',
+                              fontSize: '0.81rem',
+                              fontWeight: 600,
+                              cursor: 'pointer',
+                              transition: 'background-color 0.15s ease',
+                            }}
+                            onMouseEnter={(e) =>
+                              (e.currentTarget.style.backgroundColor = '#f2ebe3')
+                            }
+                            onMouseLeave={(e) =>
+                              (e.currentTarget.style.backgroundColor = '#faf7f4')
+                            }
+                          >
+                            <svg
+                              width="13"
+                              height="13"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            >
+                              <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+                            </svg>
+                            <span>Editar</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(item)}
+                            title="Eliminar ficha"
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              backgroundColor: '#fff5f5',
+                              color: '#dc2626',
+                              border: '1px solid #fecaca',
+                              borderRadius: '8px',
+                              padding: '7px 10px',
+                              fontSize: '0.81rem',
+                              fontWeight: 600,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <svg
+                              width="14"
+                              height="14"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            >
+                              <polyline points="3 6 5 6 21 6" />
+                              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                            </svg>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
@@ -740,6 +874,19 @@ const HistorialHermanosView = ({ user }) => {
       />
     </div>
   );
+};
+
+const thStyle = {
+  padding: '13px 18px',
+  fontSize: '0.78rem',
+  fontWeight: 600,
+  color: '#78695e',
+  whiteSpace: 'nowrap',
+};
+
+const tdStyle = {
+  padding: '14px 18px',
+  verticalAlign: 'middle',
 };
 
 export default HistorialHermanosView;
