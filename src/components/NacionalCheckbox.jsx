@@ -1,7 +1,12 @@
 import React from 'react';
 import { useFraternidad } from '../context/FraternidadContext';
 
-const NacionalCheckbox = ({ checked, onChange }) => {
+const NacionalCheckbox = ({
+  checked,
+  onChange,
+  title = '🌎 Publicar a nivel Nacional (Todo el Perú)',
+  description = 'Si marcas esta opción, todas las fraternidades del país podrán ver esta publicación en su panel.'
+}) => {
   const { isSuperAdmin } = useFraternidad();
 
   if (!isSuperAdmin) return null;
@@ -40,10 +45,10 @@ const NacionalCheckbox = ({ checked, onChange }) => {
         />
         <div>
           <span style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text-main, #1C1917)', display: 'block' }}>
-            🌎 Publicar a nivel Nacional (Todo el Perú)
+            {title}
           </span>
           <span style={{ fontSize: '0.78rem', color: 'var(--text-muted, #78716C)', display: 'block', marginTop: '2px' }}>
-            Si marcas esta opción, todas las fraternidades del país podrán ver esta publicación en su panel.
+            {description}
           </span>
         </div>
       </label>

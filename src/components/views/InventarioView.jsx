@@ -1,125 +1,313 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import Swal from 'sweetalert2';
 import api from '../../config/api';
+import { useFraternidad, POMALCA_ID } from '../../context/FraternidadContext';
+import InventarioFormFields, { INVENTARIO_CATEGORIAS } from '../InventarioFormFields';
+import './InventarioView.css';
 
-const CATEGORIAS = [
-  { id: 'todos', label: 'Todas las Categorías', icon: '📦' },
-  { id: 'musica', label: 'Música y Sonido', icon: '🎸' },
-  { id: 'campamento', label: 'Campamento y Retiros', icon: '🏕️' },
-  { id: 'biblioteca', label: 'Biblioteca Franciscana', icon: '📚' },
-  { id: 'liturgia', label: 'Liturgia y Símbolos', icon: '✝️' },
-  { id: 'otros', label: 'Otros Enseres', icon: '📦' }
-];
+const EMPTY_ARTICULO = {
+  nombre: '',
+  categoria: 'musica',
+  codigo: '',
+  descripcion: '',
+  ubicacion: '',
+  estado: 'disponible',
+  esNacional: false,
+};
 
-const ESTADOS = [
-  { id: 'todos', label: 'Todos' },
-  { id: 'disponible', label: 'Disponibles' },
-  { id: 'prestado', label: 'Prestados' },
-  { id: 'mantenimiento', label: 'En Mantenimiento' }
-];
+function toDateInput(raw) {
+  if (!raw) return '';
+  const match = String(raw).match(/^(\d{4}-\d{2}-\d{2})/);
+  if (match) return match[1];
+  try {
+    const d = new Date(raw);
+    return isNaN(d.getTime()) ? '' : d.toISOString().split('T')[0];
+  } catch {
+    return '';
+  }
+}
 
-const InventarioView = ({ ActivityIndicator, formatSafeDate }) => {
+function toDatePayload(raw) {
+  if (!raw) return null;
+  const str = String(raw);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+    return new Date(`${str}T12:00:00`).toISOString();
+  }
+  const d = new Date(str);
+  return isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+function formatShortDate(raw) {
+  if (!raw) return '—';
+  const ymd = toDateInput(raw);
+  const d = ymd ? new Date(`${ymd}T12:00:00`) : new Date(raw);
+  if (isNaN(d.getTime())) return '—';
+  return d
+    .toLocaleDateString('es-PE', { day: '2-digit', month: 'short', year: 'numeric' })
+    .replace(/\./g, '');
+}
+
+function isLoanOverdue(prestamo) {
+  if (!prestamo?.fecha_devolucion_esperada) return false;
+  const ymd = toDateInput(prestamo.fecha_devolucion_esperada);
+  if (!ymd) return false;
+  const todayYmd = new Date().toISOString().split('T')[0];
+  return ymd < todayYmd;
+}
+
+const InventarioModalShell = ({ icon, title, submitLabel, saving, onClose, onSubmit, children }) => (
+  <div className="inventario-modal-backdrop" onClick={onClose}>
+    <div className="inventario-modal-card" onClick={(e) => e.stopPropagation()}>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          padding: '18px 24px',
+          borderBottom: '1px solid #f0e8e0',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <span style={{ color: '#c2410c', display: 'inline-flex', alignItems: 'center' }}>
+            {icon}
+          </span>
+          <h3 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 700, color: '#1c140f' }}>
+            {title}
+          </h3>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          style={{
+            background: 'none',
+            border: 'none',
+            fontSize: '1.35rem',
+            lineHeight: 1,
+            color: '#6b5e54',
+            cursor: 'pointer',
+            padding: '4px 8px',
+          }}
+        >
+          ×
+        </button>
+      </div>
+
+      <form
+        onSubmit={onSubmit}
+        style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden', flex: 1 }}
+      >
+        <div style={{ padding: '20px 24px', overflowY: 'auto', flex: 1 }}>{children}</div>
+
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'flex-end',
+            gap: '10px',
+            padding: '14px 24px',
+            borderTop: '1px solid #f0e8e0',
+            backgroundColor: '#fcfaf8',
+          }}
+        >
+          <button
+            type="button"
+            onClick={onClose}
+            style={{
+              padding: '9px 18px',
+              borderRadius: '9px',
+              border: '1px solid #e4dbd2',
+              backgroundColor: '#ffffff',
+              color: '#4a3d33',
+              fontSize: '0.84rem',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            disabled={saving}
+            style={{
+              padding: '9px 20px',
+              borderRadius: '9px',
+              border: 'none',
+              backgroundColor: '#c2410c',
+              color: '#ffffff',
+              fontSize: '0.84rem',
+              fontWeight: 600,
+              cursor: saving ? 'not-allowed' : 'pointer',
+              opacity: saving ? 0.7 : 1,
+            }}
+          >
+            {saving ? 'Guardando...' : submitLabel}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+);
+
+const BoxIcon = () => (
+  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+    <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
+    <line x1="12" x2="12" y1="22.08" y2="12" />
+  </svg>
+);
+
+const SwapIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <polyline points="17 1 21 5 17 9" />
+    <path d="M3 11V9a4 4 0 0 1 4-4h14" />
+    <polyline points="7 23 3 19 7 15" />
+    <path d="M21 13v2a4 4 0 0 1-4 4H3" />
+  </svg>
+);
+
+const InventarioView = ({ ActivityIndicator }) => {
+  const storedUser = useMemo(() => {
+    try {
+      return JSON.parse(localStorage.getItem('user') || 'null');
+    } catch {
+      return null;
+    }
+  }, []);
+
+  const esSuperAdmin = ['superadmin', 'admin_nacional'].includes(storedUser?.rol);
+  const { selectedFraternidadId, activeFraternidad, fraternidades } = useFraternidad();
+
   const [articulos, setArticulos] = useState([]);
-  const [stats, setStats] = useState({ total: 0, disponibles: 0, prestados: 0, mantenimiento: 0, atrasados: 0 });
+  const [stats, setStats] = useState({
+    total: 0,
+    disponibles: 0,
+    prestados: 0,
+    mantenimiento: 0,
+    atrasados: 0,
+    totalPrestamos: 0,
+  });
+  const [hermanos, setHermanos] = useState([]);
+  const [historial, setHistorial] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState('articulos'); // 'articulos' | 'historial'
+  const [loadingHistorial, setLoadingHistorial] = useState(false);
+  const [saving, setSaving] = useState(false);
 
-  // Filtros
+  const [activeTab, setActiveTab] = useState('articulos');
   const [categoriaFilter, setCategoriaFilter] = useState('todos');
   const [estadoFilter, setEstadoFilter] = useState('todos');
   const [searchTerm, setSearchTerm] = useState('');
 
-  // Hermanos para selector de préstamos
-  const [hermanos, setHermanos] = useState([]);
-
-  // Modales
+  // Modal Artículo
   const [isArticuloModalOpen, setIsArticuloModalOpen] = useState(false);
   const [editingArticulo, setEditingArticulo] = useState(null);
-  const [articuloForm, setArticuloForm] = useState({
-    nombre: '',
-    categoria: 'musica',
-    codigo: '',
-    descripcion: '',
-    ubicacion: '',
-    foto: '',
-    estado: 'disponible'
-  });
+  const [articuloForm, setArticuloForm] = useState(EMPTY_ARTICULO);
 
+  // Modal Préstamo
   const [isPrestarModalOpen, setIsPrestarModalOpen] = useState(false);
   const [articuloAPrestar, setArticuloAPrestar] = useState(null);
   const [prestarForm, setPrestarForm] = useState({
-    tipoDestinatario: 'hermano', // 'hermano' | 'externo'
     usuarioId: '',
     nombrePersona: '',
     telefonoContacto: '',
     fechaDevolucionEsperada: '',
-    observacionesPrestamo: ''
+    observacionesPrestamo: '',
   });
 
+  // Modal Devolución
   const [isDevolverModalOpen, setIsDevolverModalOpen] = useState(false);
   const [articuloADevolver, setArticuloADevolver] = useState(null);
   const [observacionesDevolucion, setObservacionesDevolucion] = useState('');
 
-  // Historial
-  const [historial, setHistorial] = useState([]);
-  const [loadingHistorial, setLoadingHistorial] = useState(false);
+  const headerFratTitle = useMemo(() => {
+    if (selectedFraternidadId === 'all-peru' || selectedFraternidadId === 'all') {
+      return 'Todo el Perú';
+    }
+    if (activeFraternidad?.nombre) return activeFraternidad.nombre;
+    const found = (fraternidades || []).find(
+      (f) => f.id === (selectedFraternidadId || storedUser?.fraternidadId)
+    );
+    return found?.nombre || (selectedFraternidadId === POMALCA_ID ? 'JUFRA Pomalca' : 'JUFRA');
+  }, [selectedFraternidadId, activeFraternidad, fraternidades, storedUser]);
 
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     setLoading(true);
     try {
       const [invRes, herRes] = await Promise.all([
         api.get('/inventario'),
-        api.get('/hermanos?todos=true')
+        api.get('/hermanos?todos=true'),
       ]);
-      setArticulos(invRes.data.articulos || []);
-      setStats(invRes.data.stats || { total: 0, disponibles: 0, prestados: 0, mantenimiento: 0, atrasados: 0 });
-      setHermanos(herRes.data.hermanos || []);
+      setArticulos(invRes.data?.articulos || []);
+      setStats(
+        invRes.data?.stats || {
+          total: 0,
+          disponibles: 0,
+          prestados: 0,
+          mantenimiento: 0,
+          atrasados: 0,
+          totalPrestamos: 0,
+        }
+      );
+      setHermanos(herRes.data?.hermanos || []);
     } catch (err) {
       console.error('Error al cargar inventario:', err);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  const fetchHistorial = async () => {
+  const fetchHistorial = useCallback(async () => {
     setLoadingHistorial(true);
     try {
       const res = await api.get('/inventario/prestamos/historial');
-      setHistorial(res.data.prestamos || []);
+      setHistorial(res.data?.prestamos || []);
     } catch (err) {
       console.error('Error al cargar historial:', err);
     } finally {
       setLoadingHistorial(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchData();
-  }, []);
+  }, [fetchData, selectedFraternidadId]);
+
+  useEffect(() => {
+    const onFratChange = () => {
+      fetchData();
+      if (activeTab === 'historial') fetchHistorial();
+    };
+    window.addEventListener('fraternidad_changed', onFratChange);
+    return () => window.removeEventListener('fraternidad_changed', onFratChange);
+  }, [fetchData, fetchHistorial, activeTab]);
 
   useEffect(() => {
     if (activeTab === 'historial') {
       fetchHistorial();
     }
-  }, [activeTab]);
+  }, [activeTab, fetchHistorial]);
 
-  // Filtrado en memoria
   const articulosFiltrados = useMemo(() => {
-    return articulos.filter(art => {
+    const term = searchTerm.trim().toLowerCase();
+    return articulos.filter((art) => {
+      if (!art) return false;
       if (categoriaFilter !== 'todos' && art.categoria !== categoriaFilter) return false;
-      if (estadoFilter !== 'todos' && art.estado !== estadoFilter) return false;
-      if (searchTerm.trim()) {
-        const term = searchTerm.toLowerCase();
-        const matchNombre = art.nombre?.toLowerCase().includes(term);
-        const matchCodigo = art.codigo?.toLowerCase().includes(term);
-        const matchUbicacion = art.ubicacion?.toLowerCase().includes(term);
-        const matchPersona = art.prestamoActivo?.nombre_persona?.toLowerCase().includes(term);
-        return matchNombre || matchCodigo || matchUbicacion || matchPersona;
+
+      const vencido = art.estado === 'prestado' && isLoanOverdue(art.prestamoActivo);
+      if (estadoFilter === 'vencido') {
+        if (!vencido) return false;
+      } else if (estadoFilter !== 'todos' && art.estado !== estadoFilter) {
+        return false;
       }
-      return true;
+
+      if (!term) return true;
+      const borrower =
+        art.prestamoActivo?.usuario
+          ? `${art.prestamoActivo.usuario.nombre || ''} ${art.prestamoActivo.usuario.apellido || ''}`
+          : art.prestamoActivo?.nombre_persona || '';
+      const haystack = `${art.nombre || ''} ${art.codigo || ''} ${art.ubicacion || ''} ${art.descripcion || ''} ${borrower}`.toLowerCase();
+      return haystack.includes(term);
     });
   }, [articulos, categoriaFilter, estadoFilter, searchTerm]);
 
-  // Handlers Artículo
   const handleOpenArticuloModal = (art = null) => {
     if (art) {
       setEditingArticulo(art);
@@ -129,102 +317,152 @@ const InventarioView = ({ ActivityIndicator, formatSafeDate }) => {
         codigo: art.codigo || '',
         descripcion: art.descripcion || '',
         ubicacion: art.ubicacion || '',
-        foto: art.foto || art.foto_url || '',
-        estado: art.estado || 'disponible'
+        estado: art.estado || 'disponible',
+        esNacional: Boolean(art.esNacional ?? art.es_nacional),
       });
     } else {
       setEditingArticulo(null);
-      setArticuloForm({
-        nombre: '',
-        categoria: 'musica',
-        codigo: '',
-        descripcion: '',
-        ubicacion: '',
-        foto: '',
-        estado: 'disponible'
-      });
+      setArticuloForm(EMPTY_ARTICULO);
     }
     setIsArticuloModalOpen(true);
   };
 
   const handleSaveArticulo = async (e) => {
     e.preventDefault();
+    setSaving(true);
     try {
+      const payload = {
+        ...articuloForm,
+        esNacional: Boolean(articuloForm.esNacional),
+      };
       if (editingArticulo) {
-        await api.put(`/inventario/${editingArticulo.id || editingArticulo._id}`, articuloForm);
+        await api.put(`/inventario/${editingArticulo.id || editingArticulo._id}`, payload);
       } else {
-        await api.post('/inventario', articuloForm);
+        await api.post('/inventario', payload);
       }
       setIsArticuloModalOpen(false);
-      fetchData();
+      await fetchData();
+      Swal.fire({
+        icon: 'success',
+        title: editingArticulo ? 'Artículo actualizado' : 'Artículo registrado',
+        timer: 1500,
+        showConfirmButton: false,
+      });
     } catch (err) {
-      alert(`Error al guardar artículo: ${err.response?.data?.message || err.message}`);
+      Swal.fire({
+        icon: 'error',
+        title: 'Error al guardar artículo',
+        text: err.response?.data?.message || err.message,
+        confirmButtonColor: '#c2410c',
+      });
+    } finally {
+      setSaving(false);
     }
   };
 
   const handleDeleteArticulo = async (art) => {
-    if (!window.confirm(`¿Estás seguro de eliminar "${art.nombre}" del inventario?`)) return;
+    const result = await Swal.fire({
+      title: '¿Eliminar artículo?',
+      text: `Se eliminará "${art.nombre}" del inventario fraterno.`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#b91c1c',
+      cancelButtonColor: '#6b5e54',
+      confirmButtonText: 'Sí, eliminar',
+      cancelButtonText: 'Cancelar',
+    });
+
+    if (!result.isConfirmed) return;
     try {
       await api.delete(`/inventario/${art.id || art._id}`);
-      fetchData();
+      await fetchData();
+      Swal.fire({
+        icon: 'success',
+        title: 'Artículo eliminado',
+        timer: 1400,
+        showConfirmButton: false,
+      });
     } catch (err) {
-      alert(`Error al eliminar: ${err.response?.data?.message || err.message}`);
+      Swal.fire({
+        icon: 'error',
+        title: 'Error al eliminar',
+        text: err.response?.data?.message || err.message,
+        confirmButtonColor: '#c2410c',
+      });
     }
   };
 
-  // Handlers Préstamo
   const handleOpenPrestarModal = (art) => {
     setArticuloAPrestar(art);
-    // Calcular fecha esperada a 7 días por defecto
     const d = new Date();
     d.setDate(d.getDate() + 7);
-    const defaultDate = d.toISOString().split('T')[0];
-
     setPrestarForm({
-      tipoDestinatario: 'hermano',
       usuarioId: '',
       nombrePersona: '',
       telefonoContacto: '',
-      fechaDevolucionEsperada: defaultDate,
-      observacionesPrestamo: ''
+      fechaDevolucionEsperada: d.toISOString().split('T')[0],
+      observacionesPrestamo: '',
     });
     setIsPrestarModalOpen(true);
   };
 
-  const handleSelectHermano = (e) => {
-    const uId = e.target.value;
-    const h = hermanos.find(item => (item.id === uId || item._id === uId));
-    setPrestarForm(prev => ({
+  const handleResponsableInput = (value) => {
+    const normalized = value.trim().toLowerCase();
+    const matched = hermanos.find((h) => {
+      const full = `${h.nombre || ''} ${h.apellido || ''}`.trim().toLowerCase();
+      return full === normalized;
+    });
+    setPrestarForm((prev) => ({
       ...prev,
-      usuarioId: uId,
-      nombrePersona: h ? `${h.nombre} ${h.apellido}` : '',
-      telefonoContacto: h ? (h.telefono || h.contactoEmergencia || '') : ''
+      nombrePersona: value,
+      usuarioId: matched ? matched.id || matched._id : '',
+      telefonoContacto: matched ? matched.telefono || matched.contactoEmergencia || '' : prev.telefonoContacto,
     }));
   };
 
   const handleSavePrestar = async (e) => {
     e.preventDefault();
     if (!articuloAPrestar) return;
-
-    if (prestarForm.tipoDestinatario === 'hermano' && !prestarForm.usuarioId) {
-      alert('Por favor selecciona un hermano de la lista.');
+    if (!prestarForm.nombrePersona.trim() && !prestarForm.usuarioId) {
+      Swal.fire({
+        icon: 'warning',
+        title: 'Falta responsable',
+        text: 'Indica el nombre del hermano o comité responsable.',
+        confirmButtonColor: '#c2410c',
+      });
       return;
     }
-    if (prestarForm.tipoDestinatario === 'externo' && !prestarForm.nombrePersona.trim()) {
-      alert('Por favor indica el nombre de la persona que recibe el préstamo.');
-      return;
-    }
 
+    setSaving(true);
     try {
-      await api.post(`/inventario/${articuloAPrestar.id || articuloAPrestar._id}/prestar`, prestarForm);
+      await api.post(`/inventario/${articuloAPrestar.id || articuloAPrestar._id}/prestar`, {
+        usuarioId: prestarForm.usuarioId || null,
+        nombrePersona: prestarForm.nombrePersona.trim(),
+        telefonoContacto: prestarForm.telefonoContacto || '',
+        fechaDevolucionEsperada: toDatePayload(prestarForm.fechaDevolucionEsperada),
+        observacionesPrestamo: prestarForm.observacionesPrestamo || '',
+      });
       setIsPrestarModalOpen(false);
-      fetchData();
+      await fetchData();
+      if (activeTab === 'historial') fetchHistorial();
+      Swal.fire({
+        icon: 'success',
+        title: 'Préstamo registrado',
+        timer: 1500,
+        showConfirmButton: false,
+      });
     } catch (err) {
-      alert(`Error al registrar préstamo: ${err.response?.data?.message || err.message}`);
+      Swal.fire({
+        icon: 'error',
+        title: 'Error al registrar préstamo',
+        text: err.response?.data?.message || err.message,
+        confirmButtonColor: '#c2410c',
+      });
+    } finally {
+      setSaving(false);
     }
   };
 
-  // Handlers Devolución
   const handleOpenDevolverModal = (art) => {
     setArticuloADevolver(art);
     setObservacionesDevolucion('');
@@ -234,370 +472,676 @@ const InventarioView = ({ ActivityIndicator, formatSafeDate }) => {
   const handleSaveDevolver = async (e) => {
     e.preventDefault();
     if (!articuloADevolver) return;
+    setSaving(true);
     try {
       await api.post(`/inventario/${articuloADevolver.id || articuloADevolver._id}/devolver`, {
-        observacionesDevolucion
+        observacionesDevolucion,
       });
       setIsDevolverModalOpen(false);
-      fetchData();
+      await fetchData();
+      if (activeTab === 'historial') fetchHistorial();
+      Swal.fire({
+        icon: 'success',
+        title: 'Devolución registrada',
+        timer: 1500,
+        showConfirmButton: false,
+      });
     } catch (err) {
-      alert(`Error al registrar devolución: ${err.response?.data?.message || err.message}`);
+      Swal.fire({
+        icon: 'error',
+        title: 'Error al registrar devolución',
+        text: err.response?.data?.message || err.message,
+        confirmButtonColor: '#c2410c',
+      });
+    } finally {
+      setSaving(false);
     }
   };
 
-  // Helper WhatsApp Recordatorio
   const handleSendWhatsAppReminder = (art) => {
     const prestamo = art.prestamoActivo;
     if (!prestamo) return;
-
     const nombre = prestamo.usuario?.nombre || prestamo.nombre_persona || 'hermano';
     const tel = (prestamo.usuario?.telefono || prestamo.telefono_contacto || '').replace(/\D/g, '');
-    const fecha = prestamo.fecha_devolucion_esperada 
-      ? new Date(prestamo.fecha_devolucion_esperada).toLocaleDateString('es-ES')
-      : 'pronto';
-
-    const mensaje = `¡Paz y Bien, querido hermano ${nombre}! 🕊️📦\n\nTe saludamos con afecto desde la Fraternidad JUFRA Pomalca. Te escribimos para recordarte amablemente sobre la devolución de: *"${art.nombre}"* que tienes en préstamo (fecha estimada: ${fecha}).\n\n¡Muchas gracias por cuidarlo con espíritu franciscano! Que el Señor te bendiga.`;
-
-    const url = tel 
+    const fecha = formatShortDate(prestamo.fecha_devolucion_esperada);
+    const mensaje = `¡Paz y Bien, querido hermano ${nombre}! 🕊️📦\n\nTe saludamos con afecto desde la Fraternidad ${headerFratTitle}. Te recordamos amablemente sobre la devolución de: *"${art.nombre}"* (fecha estimada: ${fecha}).\n\n¡Muchas gracias por cuidarlo con espíritu franciscano!`;
+    const url = tel
       ? `https://wa.me/51${tel}?text=${encodeURIComponent(mensaje)}`
       : `https://wa.me/?text=${encodeURIComponent(mensaje)}`;
-
     window.open(url, '_blank');
   };
 
-  if (loading && articulos.length === 0) {
-    return (
-      <div style={{ textAlign: 'center', padding: '4rem' }}>
-        {ActivityIndicator ? <ActivityIndicator /> : <div className="spinner"></div>}
-        <p style={{ marginTop: '1rem', color: 'var(--text-muted)' }}>Cargando inventario fraterno...</p>
-      </div>
-    );
-  }
+  const historialBadgeCount = stats.totalPrestamos ?? historial.length;
 
   return (
-    <div className="animate-fade" style={{ width: '100%', maxWidth: '1200px', margin: '0 auto' }}>
-      {/* Encabezado */}
-      <div className="flex-responsive" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', gap: '1rem' }}>
+    <div className="inventario-page">
+      {/* ── CABECERA ── */}
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          justifyContent: 'space-between',
+          alignItems: 'flex-start',
+          gap: '14px',
+        }}
+      >
         <div>
-          <h2 style={{ color: 'var(--primary)', margin: 0, display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <span>📦</span> Inventario Fraterno y Préstamos
-          </h2>
-          <p style={{ color: 'var(--text-muted)', margin: '4px 0 0', fontSize: '0.9rem' }}>
+          <h1
+            style={{
+              margin: 0,
+              fontSize: '1.55rem',
+              fontWeight: 800,
+              color: '#1c140f',
+              letterSpacing: '-0.02em',
+            }}
+          >
+            Inventario Fraterno y Préstamos · {headerFratTitle}
+          </h1>
+          <p style={{ margin: '4px 0 0', fontSize: '0.86rem', color: '#6b5e54' }}>
             Control exclusivo de equipos, instrumentos, libros y bienes de la fraternidad.
           </p>
         </div>
-        <div style={{ display: 'flex', gap: '10px' }}>
-          <button
-            onClick={() => handleOpenArticuloModal()}
-            className="btn btn-primary zoom-hover"
-            style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 'bold' }}
-          >
-            <span>➕</span> Registrar Artículo
-          </button>
-        </div>
-      </div>
 
-      {/* Tarjetas de Métricas Rápidas */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', marginBottom: '1.75rem' }}>
-        <div className="glass-card" style={{ padding: '1.25rem', borderLeft: '4px solid #6366f1' }}>
-          <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 600 }}>Total de Artículos</div>
-          <div style={{ fontSize: '1.85rem', fontWeight: 800, color: 'var(--text-main)', marginTop: '4px' }}>
-            {stats.total}
-          </div>
-        </div>
-        <div className="glass-card" style={{ padding: '1.25rem', borderLeft: '4px solid #10b981' }}>
-          <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 600 }}>Disponibles</div>
-          <div style={{ fontSize: '1.85rem', fontWeight: 800, color: '#10b981', marginTop: '4px' }}>
-            {stats.disponibles}
-          </div>
-        </div>
-        <div className="glass-card" style={{ padding: '1.25rem', borderLeft: '4px solid #f59e0b' }}>
-          <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 600 }}>En Préstamo</div>
-          <div style={{ fontSize: '1.85rem', fontWeight: 800, color: '#f59e0b', marginTop: '4px' }}>
-            {stats.prestados}
-          </div>
-        </div>
-        <div className="glass-card" style={{ padding: '1.25rem', borderLeft: '4px solid #ef4444' }}>
-          <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 600 }}>Préstamos Vencidos</div>
-          <div style={{ fontSize: '1.85rem', fontWeight: 800, color: stats.atrasados > 0 ? '#ef4444' : 'var(--text-muted)', marginTop: '4px' }}>
-            {stats.atrasados}
-          </div>
-        </div>
-      </div>
-
-      {/* Selector de Pestaña Principal */}
-      <div style={{ display: 'flex', gap: '8px', borderBottom: '2px solid var(--border)', marginBottom: '1.5rem' }}>
         <button
+          type="button"
+          onClick={() => handleOpenArticuloModal(null)}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '6px',
+            padding: '10px 18px',
+            borderRadius: '10px',
+            border: 'none',
+            backgroundColor: '#c2410c',
+            color: '#ffffff',
+            fontSize: '0.84rem',
+            fontWeight: 600,
+            cursor: 'pointer',
+          }}
+        >
+          <span>+</span>
+          <span>Registrar artículo</span>
+        </button>
+      </div>
+
+      {/* ── 4 TARJETAS KPI ── */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+          gap: '14px',
+        }}
+      >
+        {[
+          {
+            label: 'TOTAL DE ARTÍCULOS',
+            value: stats.total,
+            sub: 'Registrados en padrón',
+            borderLeft: '#3b2b22',
+            numColor: '#1c140f',
+          },
+          {
+            label: 'DISPONIBLES',
+            value: stats.disponibles,
+            sub: 'Listos para uso',
+            borderLeft: '#16a34a',
+            numColor: '#15803d',
+          },
+          {
+            label: 'EN PRÉSTAMO',
+            value: stats.prestados,
+            sub: 'Con hermano responsable',
+            borderLeft: '#d97706',
+            numColor: '#b45309',
+          },
+          {
+            label: 'PRÉSTAMOS VENCIDOS',
+            value: stats.atrasados,
+            sub: 'Pendientes de devolución',
+            borderLeft: '#c2410c',
+            numColor: '#c2410c',
+          },
+        ].map((kpi) => (
+          <div
+            key={kpi.label}
+            className="inventario-kpi-card"
+            style={{ borderLeft: `3.5px solid ${kpi.borderLeft}` }}
+          >
+            <span
+              style={{
+                fontSize: '0.7rem',
+                fontWeight: 700,
+                letterSpacing: '0.06em',
+                color: '#6b5e54',
+                textTransform: 'uppercase',
+              }}
+            >
+              {kpi.label}
+            </span>
+            <span
+              style={{
+                fontSize: '1.65rem',
+                fontWeight: 800,
+                color: kpi.numColor,
+                lineHeight: 1.15,
+              }}
+            >
+              {kpi.value}
+            </span>
+            <span style={{ fontSize: '0.77rem', color: '#78716c' }}>{kpi.sub}</span>
+          </div>
+        ))}
+      </div>
+
+      {/* ── TABS CATÁLOGO / HISTORIAL ── */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '22px',
+          borderBottom: '1px solid #e8dfd6',
+        }}
+      >
+        <button
+          type="button"
           onClick={() => setActiveTab('articulos')}
           style={{
-            background: 'none',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '8px',
+            padding: '10px 4px',
             border: 'none',
-            padding: '10px 18px',
-            fontSize: '0.95rem',
-            fontWeight: 700,
+            background: 'none',
+            borderBottom: activeTab === 'articulos' ? '2px solid #c2410c' : '2px solid transparent',
+            marginBottom: '-1px',
+            color: activeTab === 'articulos' ? '#1c140f' : '#6b5e54',
+            fontWeight: activeTab === 'articulos' ? 700 : 500,
+            fontSize: '0.86rem',
             cursor: 'pointer',
-            borderBottom: activeTab === 'articulos' ? '3px solid var(--primary)' : '3px solid transparent',
-            color: activeTab === 'articulos' ? 'var(--primary)' : 'var(--text-muted)',
-            marginBottom: '-2px'
           }}
         >
-          📦 Catálogo de Artículos ({articulosFiltrados.length})
+          <BoxIcon />
+          <span>Catálogo de artículos ({articulos.length})</span>
         </button>
+
         <button
+          type="button"
           onClick={() => setActiveTab('historial')}
           style={{
-            background: 'none',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '8px',
+            padding: '10px 4px',
             border: 'none',
-            padding: '10px 18px',
-            fontSize: '0.95rem',
-            fontWeight: 700,
+            background: 'none',
+            borderBottom: activeTab === 'historial' ? '2px solid #c2410c' : '2px solid transparent',
+            marginBottom: '-1px',
+            color: activeTab === 'historial' ? '#1c140f' : '#6b5e54',
+            fontWeight: activeTab === 'historial' ? 700 : 500,
+            fontSize: '0.86rem',
             cursor: 'pointer',
-            borderBottom: activeTab === 'historial' ? '3px solid var(--primary)' : '3px solid transparent',
-            color: activeTab === 'historial' ? 'var(--primary)' : 'var(--text-muted)',
-            marginBottom: '-2px'
           }}
         >
-          📋 Historial de Préstamos
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="12" cy="12" r="10" />
+            <polyline points="12 6 12 12 16 14" />
+          </svg>
+          <span>Historial de préstamos ({historialBadgeCount})</span>
         </button>
       </div>
 
+      {/* ── PESTAÑA CATÁLOGO ── */}
       {activeTab === 'articulos' && (
         <>
-          {/* Barra de Filtros y Búsqueda */}
-          <div className="glass-card" style={{ padding: '1rem', marginBottom: '1.5rem', display: 'flex', flexWrap: 'wrap', gap: '1rem', alignItems: 'center', justifyContent: 'space-between' }}>
-            <div style={{ display: 'flex', flex: '1 1 280px', gap: '8px', alignItems: 'center' }}>
+          {/* Barra de búsqueda y selects */}
+          <div
+            style={{
+              backgroundColor: '#ffffff',
+              border: '1px solid #e8dfd6',
+              borderRadius: '12px',
+              padding: '10px 12px',
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              gap: '10px',
+            }}
+          >
+            <div
+              style={{
+                flex: '1 1 260px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                padding: '7px 12px',
+                borderRadius: '9px',
+                border: '1px solid #ece3da',
+                backgroundColor: '#fcfaf8',
+              }}
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#8a7c70" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                <circle cx="11" cy="11" r="8" />
+                <line x1="21" x2="16.65" y1="21" y2="16.65" />
+              </svg>
               <input
                 type="text"
-                placeholder="🔍 Buscar por nombre, código o ubicación..."
                 value={searchTerm}
-                onChange={e => setSearchTerm(e.target.value)}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Buscar por nombre, código, ubicación o responsable..."
                 style={{
+                  border: 'none',
+                  outline: 'none',
+                  background: 'transparent',
                   width: '100%',
-                  padding: '8px 12px',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border)',
-                  background: 'var(--surface)',
-                  color: 'var(--text-main)',
-                  fontSize: '0.9rem'
+                  fontSize: '0.83rem',
+                  color: '#1c140f',
                 }}
               />
-              {searchTerm && (
-                <button onClick={() => setSearchTerm('')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}>✕</button>
-              )}
             </div>
 
-            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-              <select
-                value={categoriaFilter}
-                onChange={e => setCategoriaFilter(e.target.value)}
-                style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text-main)', fontSize: '0.85rem' }}
-              >
-                {CATEGORIAS.map(cat => (
-                  <option key={cat.id} value={cat.id}>{cat.icon} {cat.label}</option>
-                ))}
-              </select>
+            <select
+              value={categoriaFilter}
+              onChange={(e) => setCategoriaFilter(e.target.value)}
+              style={selectStyle}
+            >
+              <option value="todos">Todas las categorías</option>
+              {Object.entries(INVENTARIO_CATEGORIAS).map(([key, cfg]) => (
+                <option key={key} value={key}>
+                  {cfg.label}
+                </option>
+              ))}
+            </select>
 
-              <select
-                value={estadoFilter}
-                onChange={e => setEstadoFilter(e.target.value)}
-                style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text-main)', fontSize: '0.85rem' }}
-              >
-                {ESTADOS.map(st => (
-                  <option key={st.id} value={st.id}>{st.label}</option>
-                ))}
-              </select>
-            </div>
+            <select
+              value={estadoFilter}
+              onChange={(e) => setEstadoFilter(e.target.value)}
+              style={selectStyle}
+            >
+              <option value="todos">Todos los estados</option>
+              <option value="disponible">Disponible</option>
+              <option value="prestado">En Préstamo</option>
+              <option value="vencido">Préstamo vencido</option>
+              <option value="mantenimiento">En Mantenimiento</option>
+            </select>
           </div>
 
-          {/* Grilla de Artículos */}
-          {articulosFiltrados.length === 0 ? (
-            <div className="glass-card" style={{ textAlign: 'center', padding: '3.5rem 1rem' }}>
-              <span style={{ fontSize: '3rem', opacity: 0.4 }}>📦</span>
-              <h3 style={{ color: 'var(--text-muted)', margin: '1rem 0 0.5rem' }}>No se encontraron artículos</h3>
-              <p style={{ color: 'var(--text-muted)', margin: 0, fontSize: '0.9rem' }}>
-                Prueba ajustando los filtros o registra un nuevo artículo en el inventario.
+          {loading ? (
+            ActivityIndicator ? (
+              <ActivityIndicator />
+            ) : (
+              <div style={{ padding: '48px', textAlign: 'center', color: '#6b5e54' }}>
+                Cargando inventario...
+              </div>
+            )
+          ) : articulosFiltrados.length === 0 ? (
+            <div
+              style={{
+                backgroundColor: '#ffffff',
+                border: '1px solid #e8dfd6',
+                borderRadius: '14px',
+                padding: '52px 24px',
+                textAlign: 'center',
+              }}
+            >
+              <p style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#1c140f' }}>
+                No se encontraron artículos
+              </p>
+              <p style={{ margin: '6px 0 0', fontSize: '0.84rem', color: '#6b5e54' }}>
+                {searchTerm || categoriaFilter !== 'todos' || estadoFilter !== 'todos'
+                  ? 'Prueba ajustando los filtros de búsqueda.'
+                  : 'Registra el primer equipo o bien de la fraternidad con "+ Registrar artículo".'}
               </p>
             </div>
           ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '1.25rem' }}>
-              {articulosFiltrados.map(art => {
-                const esPrestado = art.estado === 'prestado';
-                const esMantenimiento = art.estado === 'mantenimiento';
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fill, minmax(310px, 1fr))',
+                gap: '16px',
+              }}
+            >
+              {articulosFiltrados.map((art) => {
+                const isPrestado = art.estado === 'prestado';
+                const isMant = art.estado === 'mantenimiento';
                 const prestamo = art.prestamoActivo;
+                const vencido = isPrestado && isLoanOverdue(prestamo);
+                const isNacional = Boolean(art.esNacional ?? art.es_nacional);
+                const canModify = esSuperAdmin || !isNacional;
 
-                // Verificar si está vencido
-                const hoyStr = new Date().toISOString().split('T')[0];
-                const estaAtrasado = esPrestado && prestamo?.fecha_devolucion_esperada && prestamo.fecha_devolucion_esperada < hoyStr;
+                const catLabel = INVENTARIO_CATEGORIAS[art.categoria]?.label || 'Otros Enseres';
+                const borrowerName =
+                  prestamo?.usuario
+                    ? `${prestamo.usuario.nombre || ''} ${prestamo.usuario.apellido || ''}`.trim()
+                    : prestamo?.nombre_persona || 'Hermano responsable';
+
+                let statusBadge = { label: 'Disponible', dot: '#16a34a', text: '#15803d' };
+                if (vencido) {
+                  statusBadge = { label: 'Préstamo vencido', dot: '#c2410c', text: '#c2410c' };
+                } else if (isPrestado) {
+                  statusBadge = { label: 'En Préstamo', dot: '#d97706', text: '#b45309' };
+                } else if (isMant) {
+                  statusBadge = { label: 'En Mantenimiento', dot: '#0284c7', text: '#0369a1' };
+                }
 
                 return (
-                  <div
-                    key={art.id || art._id}
-                    className="glass-card zoom-hover animate-fade"
-                    style={{
-                      padding: '1.25rem',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      justifyContent: 'space-between',
-                      borderLeft: `5px solid ${estaAtrasado ? '#ef4444' : esPrestado ? '#f59e0b' : esMantenimiento ? '#9ca3af' : '#10b981'}`
-                    }}
-                  >
-                    <div>
-                      {/* Cabecera del artículo */}
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.5rem' }}>
-                        <span style={{
-                          fontSize: '0.75rem',
-                          fontWeight: 700,
-                          padding: '3px 8px',
-                          borderRadius: '12px',
-                          background: 'rgba(0,0,0,0.05)',
-                          color: 'var(--text-muted)',
-                          textTransform: 'uppercase'
-                        }}>
-                          {art.codigo || 'SIN CÓDIGO'}
-                        </span>
+                  <div key={art.id || art._id} className="inventario-item-card">
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                      {/* Meta row */}
+                      <div
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          gap: '8px',
+                          flexWrap: 'wrap',
+                        }}
+                      >
+                        <div
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            fontSize: '0.75rem',
+                            color: '#6b5e54',
+                          }}
+                        >
+                          {art.codigo && (
+                            <>
+                              <span
+                                style={{
+                                  fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                                  fontWeight: 700,
+                                  color: '#4a3d33',
+                                }}
+                              >
+                                {art.codigo}
+                              </span>
+                              <span>·</span>
+                            </>
+                          )}
+                          <span>{catLabel}</span>
+                          {isNacional && (
+                            <span
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '3px',
+                                padding: '1px 7px',
+                                borderRadius: '999px',
+                                backgroundColor: '#e0f2fe',
+                                color: '#0369a1',
+                                fontSize: '0.68rem',
+                                fontWeight: 600,
+                              }}
+                            >
+                              🌐 Nacional
+                            </span>
+                          )}
+                        </div>
 
-                        <span style={{
-                          fontSize: '0.75rem',
-                          fontWeight: 700,
-                          padding: '3px 9px',
-                          borderRadius: '12px',
-                          background: estaAtrasado ? '#fee2e2' : esPrestado ? '#fef3c7' : esMantenimiento ? '#f3f4f6' : '#dcfce7',
-                          color: estaAtrasado ? '#b91c1c' : esPrestado ? '#b45309' : esMantenimiento ? '#4b5563' : '#15803d'
-                        }}>
-                          {estaAtrasado ? '⚠️ VENCIDO' : esPrestado ? '🤝 PRESTADO' : esMantenimiento ? '🛠️ MANTENIMIENTO' : '✅ DISPONIBLE'}
+                        <span
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '5px',
+                            fontSize: '0.75rem',
+                            fontWeight: 600,
+                            color: statusBadge.text,
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          <span
+                            style={{
+                              width: '6px',
+                              height: '6px',
+                              borderRadius: '999px',
+                              backgroundColor: statusBadge.dot,
+                            }}
+                          />
+                          {statusBadge.label}
                         </span>
                       </div>
 
-                      {/* Título y detalles */}
-                      <h3 style={{ margin: '0 0 6px 0', fontSize: '1.15rem', color: 'var(--text-main)' }}>
+                      {/* Título */}
+                      <h3
+                        style={{
+                          margin: '2px 0 0',
+                          fontSize: '1.02rem',
+                          fontWeight: 700,
+                          color: '#1c140f',
+                          lineHeight: 1.3,
+                        }}
+                      >
                         {art.nombre}
                       </h3>
 
-                      <div style={{ fontSize: '0.825rem', color: 'var(--text-muted)', marginBottom: '8px', display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                        <span>
-                          <strong>Categoría:</strong> {CATEGORIAS.find(c => c.id === art.categoria)?.label || art.categoria}
-                        </span>
-                        {art.ubicacion && (
-                          <span>
-                            <strong>📍 Ubicación:</strong> {art.ubicacion}
-                          </span>
-                        )}
-                        {art.descripcion && (
-                          <p style={{ margin: '6px 0 0', fontStyle: 'italic', color: 'var(--text-muted)', fontSize: '0.8rem', lineHeight: '1.4' }}>
-                            "{art.descripcion}"
-                          </p>
-                        )}
-                      </div>
+                      {/* Descripción */}
+                      {art.descripcion && (
+                        <p
+                          style={{
+                            margin: 0,
+                            fontSize: '0.8rem',
+                            color: '#6b5e54',
+                            lineHeight: 1.45,
+                            display: '-webkit-box',
+                            WebkitLineClamp: 2,
+                            WebkitBoxOrient: 'vertical',
+                            overflow: 'hidden',
+                          }}
+                        >
+                          {art.descripcion}
+                        </p>
+                      )}
 
-                      {/* Información de Préstamo Activo */}
-                      {esPrestado && prestamo && (
-                        <div style={{
-                          background: estaAtrasado ? '#fff1f2' : '#fffbeb',
-                          border: `1px solid ${estaAtrasado ? '#fecdd3' : '#fde68a'}`,
-                          borderRadius: '8px',
-                          padding: '10px 12px',
-                          marginTop: '10px',
-                          fontSize: '0.825rem'
-                        }}>
-                          <div style={{ fontWeight: 700, color: estaAtrasado ? '#9f1239' : '#92400e', marginBottom: '4px' }}>
-                            En manos de: {prestamo.usuario ? `${prestamo.usuario.nombre} ${prestamo.usuario.apellido}` : prestamo.nombre_persona}
+                      {/* Ubicación */}
+                      {art.ubicacion && (
+                        <div
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '5px',
+                            fontSize: '0.76rem',
+                            color: '#78716c',
+                            marginTop: '2px',
+                          }}
+                        >
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#c2410c" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                            <circle cx="12" cy="10" r="3" />
+                          </svg>
+                          <span>{art.ubicacion}</span>
+                        </div>
+                      )}
+
+                      {/* Caja de préstamo activo */}
+                      {isPrestado && prestamo && (
+                        <div
+                          style={{
+                            marginTop: '6px',
+                            padding: '10px 12px',
+                            borderRadius: '10px',
+                            backgroundColor: vencido ? '#fff5f2' : '#faf7f4',
+                            border: vencido ? '1px solid #f4c7b8' : '1px solid #e8dfd6',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '4px',
+                          }}
+                        >
+                          <div
+                            style={{
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                              gap: '8px',
+                              fontSize: '0.78rem',
+                            }}
+                          >
+                            <span style={{ fontWeight: 700, color: '#1c140f' }}>
+                              {borrowerName}
+                            </span>
+                            {prestamo.fecha_devolucion_esperada && (
+                              <span
+                                style={{
+                                  fontWeight: vencido ? 700 : 500,
+                                  color: vencido ? '#c2410c' : '#6b5e54',
+                                  whiteSpace: 'nowrap',
+                                  fontSize: '0.74rem',
+                                }}
+                              >
+                                Vence {formatShortDate(prestamo.fecha_devolucion_esperada)}
+                              </span>
+                            )}
                           </div>
-                          <div style={{ color: '#78716c', fontSize: '0.78rem' }}>
-                            Fecha entrega: {new Date(prestamo.fecha_prestamo).toLocaleDateString('es-ES')}
-                          </div>
-                          {prestamo.fecha_devolucion_esperada && (
-                            <div style={{ color: estaAtrasado ? '#e11d48' : '#b45309', fontWeight: 600, fontSize: '0.78rem' }}>
-                              Devolver antes de: {new Date(prestamo.fecha_devolucion_esperada).toLocaleDateString('es-ES')}
-                            </div>
-                          )}
                           {prestamo.observaciones_prestamo && (
-                            <div style={{ fontStyle: 'italic', marginTop: '4px', fontSize: '0.75rem', color: '#78716c' }}>
-                              Nota: {prestamo.observaciones_prestamo}
-                            </div>
+                            <span
+                              style={{
+                                fontSize: '0.74rem',
+                                color: '#6b5e54',
+                                whiteSpace: 'nowrap',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                              }}
+                            >
+                              {prestamo.observaciones_prestamo}
+                            </span>
                           )}
                         </div>
                       )}
                     </div>
 
-                    {/* Botones de acción */}
-                    <div style={{ marginTop: '1.25rem', paddingTop: '0.75rem', borderTop: '1px solid var(--border)', display: 'flex', flexWrap: 'wrap', gap: '6px', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <div style={{ display: 'flex', gap: '6px' }}>
-                        {!esPrestado && (
+                    {/* Pie de acciones */}
+                    <div
+                      style={{
+                        borderTop: '1px solid #f0e8e0',
+                        paddingTop: '12px',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: '8px',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                        {!isPrestado && !isMant && (
                           <button
+                            type="button"
                             onClick={() => handleOpenPrestarModal(art)}
-                            className="btn"
                             style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '6px',
                               padding: '6px 12px',
-                              fontSize: '0.825rem',
-                              fontWeight: 700,
-                              background: '#f59e0b',
-                              color: '#fff',
-                              border: 'none',
-                              borderRadius: '6px',
-                              cursor: 'pointer'
+                              borderRadius: '8px',
+                              border: '1px solid #e4dbd2',
+                              backgroundColor: '#fcfaf8',
+                              color: '#2c1e16',
+                              fontSize: '0.79rem',
+                              fontWeight: 600,
+                              cursor: 'pointer',
                             }}
                           >
-                            🤝 Prestar
+                            <SwapIcon />
+                            <span>Prestar</span>
                           </button>
                         )}
 
-                        {esPrestado && (
+                        {isPrestado && (
                           <>
                             <button
+                              type="button"
                               onClick={() => handleOpenDevolverModal(art)}
-                              className="btn"
                               style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '6px',
                                 padding: '6px 12px',
-                                fontSize: '0.825rem',
-                                fontWeight: 700,
-                                background: '#10b981',
-                                color: '#fff',
-                                border: 'none',
-                                borderRadius: '6px',
-                                cursor: 'pointer'
+                                borderRadius: '8px',
+                                border: '1px solid #bbf7d0',
+                                backgroundColor: '#ecfdf5',
+                                color: '#15803d',
+                                fontSize: '0.79rem',
+                                fontWeight: 600,
+                                cursor: 'pointer',
                               }}
                             >
-                              📥 Devolver
+                              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                                <polyline points="1 4 1 10 7 10" />
+                                <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
+                              </svg>
+                              <span>Registrar devolución</span>
                             </button>
 
-                            <button
-                              onClick={() => handleSendWhatsAppReminder(art)}
-                              className="btn"
-                              title="Enviar recordatorio por WhatsApp"
-                              style={{
-                                padding: '6px 10px',
-                                fontSize: '0.825rem',
-                                background: '#25D366',
-                                color: '#fff',
-                                border: 'none',
-                                borderRadius: '6px',
-                                cursor: 'pointer'
-                              }}
-                            >
-                              💬 WhatsApp
-                            </button>
+                            {prestamo && (
+                              <button
+                                type="button"
+                                onClick={() => handleSendWhatsAppReminder(art)}
+                                title="Enviar recordatorio por WhatsApp"
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  width: '30px',
+                                  height: '30px',
+                                  borderRadius: '8px',
+                                  border: '1px solid #d1fae5',
+                                  backgroundColor: '#f0fdf4',
+                                  color: '#16a34a',
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                  <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+                                </svg>
+                              </button>
+                            )}
                           </>
+                        )}
+
+                        {isMant && (
+                          <span
+                            style={{
+                              fontSize: '0.76rem',
+                              fontWeight: 600,
+                              color: '#0369a1',
+                              backgroundColor: '#eff6ff',
+                              padding: '5px 10px',
+                              borderRadius: '8px',
+                            }}
+                          >
+                            En revisión técnica
+                          </span>
                         )}
                       </div>
 
-                      <div style={{ display: 'flex', gap: '4px' }}>
-                        <button
-                          onClick={() => handleOpenArticuloModal(art)}
-                          className="btn"
-                          title="Editar"
-                          style={{ padding: '6px 8px', fontSize: '0.8rem', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '6px', cursor: 'pointer' }}
-                        >
-                          ✏️
-                        </button>
-                        <button
-                          onClick={() => handleDeleteArticulo(art)}
-                          className="btn"
-                          title="Eliminar"
-                          style={{ padding: '6px 8px', fontSize: '0.8rem', background: '#fee2e2', border: '1px solid #fecdd3', color: '#b91c1c', borderRadius: '6px', cursor: 'pointer' }}
-                        >
-                          🗑️
-                        </button>
-                      </div>
+                      {canModify && (
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '2px' }}>
+                          <button
+                            type="button"
+                            className="inventario-action-btn"
+                            onClick={() => handleOpenArticuloModal(art)}
+                            title="Editar artículo"
+                            aria-label="Editar artículo"
+                          >
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                              <path d="M12 20h9" />
+                              <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+                            </svg>
+                          </button>
+                          <button
+                            type="button"
+                            className="inventario-action-btn inventario-action-btn--danger"
+                            onClick={() => handleDeleteArticulo(art)}
+                            title="Eliminar artículo"
+                            aria-label="Eliminar artículo"
+                          >
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                              <polyline points="3 6 5 6 21 6" />
+                              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                              <path d="M10 11v6" />
+                              <path d="M14 11v6" />
+                              <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+                            </svg>
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
                 );
@@ -607,342 +1151,290 @@ const InventarioView = ({ ActivityIndicator, formatSafeDate }) => {
         </>
       )}
 
-      {/* Pestaña: Historial de Préstamos */}
+      {/* ── PESTAÑA HISTORIAL DE PRÉSTAMOS ── */}
       {activeTab === 'historial' && (
-        <div className="glass-card" style={{ padding: '1.5rem', overflowX: 'auto' }}>
-          <h3 style={{ margin: '0 0 1rem', color: 'var(--primary)', fontSize: '1.15rem' }}>
-            Registro Histórico de Préstamos y Devoluciones
-          </h3>
-
+        <div
+          style={{
+            backgroundColor: '#ffffff',
+            border: '1px solid #e8dfd6',
+            borderRadius: '14px',
+            overflow: 'hidden',
+          }}
+        >
           {loadingHistorial ? (
-            <p style={{ textAlign: 'center', color: 'var(--text-muted)' }}>Cargando historial...</p>
+            <div style={{ padding: '48px', textAlign: 'center', color: '#6b5e54' }}>
+              Cargando historial de préstamos...
+            </div>
           ) : historial.length === 0 ? (
-            <p style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '2rem 0' }}>
-              No hay préstamos registrados aún.
-            </p>
+            <div style={{ padding: '48px 24px', textAlign: 'center' }}>
+              <p style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#1c140f' }}>
+                No hay préstamos registrados aún
+              </p>
+              <p style={{ margin: '6px 0 0', fontSize: '0.84rem', color: '#6b5e54' }}>
+                Aquí aparecerá el registro histórico cada vez que prestes o recibas un artículo.
+              </p>
+            </div>
           ) : (
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
-              <thead>
-                <tr style={{ borderBottom: '2px solid var(--border)', textAlign: 'left', color: 'var(--text-muted)' }}>
-                  <th style={{ padding: '10px 8px' }}>Artículo</th>
-                  <th style={{ padding: '10px 8px' }}>Hermano / Solicitante</th>
-                  <th style={{ padding: '10px 8px' }}>Fecha Salida</th>
-                  <th style={{ padding: '10px 8px' }}>Fecha Prevista</th>
-                  <th style={{ padding: '10px 8px' }}>Fecha Retorno</th>
-                  <th style={{ padding: '10px 8px' }}>Estado</th>
-                  <th style={{ padding: '10px 8px' }}>Registrado Por</th>
-                </tr>
-              </thead>
-              <tbody>
-                {historial.map(item => (
-                  <tr key={item.id} style={{ borderBottom: '1px solid var(--border)' }}>
-                    <td style={{ padding: '10px 8px', fontWeight: 600 }}>
-                      {item.articulo_nombre}
-                      {item.articulo_codigo && <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block' }}>[{item.articulo_codigo}]</span>}
-                    </td>
-                    <td style={{ padding: '10px 8px' }}>
-                      {item.usuario_nombre ? `${item.usuario_nombre} ${item.usuario_apellido || ''}` : item.nombre_persona}
-                      {item.telefono_contacto && <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block' }}>📞 {item.telefono_contacto}</span>}
-                    </td>
-                    <td style={{ padding: '10px 8px' }}>
-                      {new Date(item.fecha_prestamo).toLocaleDateString('es-ES')}
-                    </td>
-                    <td style={{ padding: '10px 8px' }}>
-                      {item.fecha_devolucion_esperada ? new Date(item.fecha_devolucion_esperada).toLocaleDateString('es-ES') : '-'}
-                    </td>
-                    <td style={{ padding: '10px 8px' }}>
-                      {item.fecha_devolucion_real ? new Date(item.fecha_devolucion_real).toLocaleDateString('es-ES') : '-'}
-                    </td>
-                    <td style={{ padding: '10px 8px' }}>
-                      <span style={{
-                        padding: '2px 8px',
-                        borderRadius: '10px',
-                        fontSize: '0.75rem',
-                        fontWeight: 700,
-                        background: item.estado === 'activo' ? '#fef3c7' : '#dcfce7',
-                        color: item.estado === 'activo' ? '#b45309' : '#15803d'
-                      }}>
-                        {item.estado === 'activo' ? 'EN PRÉSTAMO' : 'DEVUELTO'}
-                      </span>
-                    </td>
-                    <td style={{ padding: '10px 8px', color: 'var(--text-muted)' }}>
-                      {item.registrador_nombre ? `${item.registrador_nombre} ${item.registrador_apellido || ''}` : '-'}
-                    </td>
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '780px' }}>
+                <thead>
+                  <tr style={{ backgroundColor: '#faf7f4', borderBottom: '1px solid #ece3da' }}>
+                    <th style={thStyle}>ARTÍCULO</th>
+                    <th style={thStyle}>HERMANO / RESPONSABLE</th>
+                    <th style={thStyle}>SALIDA</th>
+                    <th style={thStyle}>VENCIMIENTO</th>
+                    <th style={thStyle}>DEVOLUCIÓN</th>
+                    <th style={thStyle}>ESTADO</th>
+                    <th style={thStyle}>REGISTRADO POR</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {historial.map((item) => {
+                    const isActivo = item.estado === 'activo';
+                    const vencido = isActivo && isLoanOverdue(item);
+                    const solicitante = item.usuario_nombre
+                      ? `${item.usuario_nombre} ${item.usuario_apellido || ''}`.trim()
+                      : item.nombre_persona;
+                    const registrador = item.registrador_nombre
+                      ? `${item.registrador_nombre} ${item.registrador_apellido || ''}`.trim()
+                      : '—';
+
+                    return (
+                      <tr key={item.id} style={{ borderBottom: '1px solid #f2ebe4' }}>
+                        <td style={tdStyle}>
+                          <div style={{ fontWeight: 600, color: '#1c140f', fontSize: '0.84rem' }}>
+                            {item.articulo_nombre}
+                          </div>
+                          {item.articulo_codigo && (
+                            <span style={{ fontSize: '0.73rem', color: '#78716c', fontFamily: 'monospace' }}>
+                              {item.articulo_codigo}
+                            </span>
+                          )}
+                        </td>
+                        <td style={{ ...tdStyle, color: '#2c1e16', fontSize: '0.83rem' }}>
+                          <div>{solicitante}</div>
+                          {item.observaciones_prestamo && (
+                            <div style={{ fontSize: '0.73rem', color: '#78716c' }}>
+                              {item.observaciones_prestamo}
+                            </div>
+                          )}
+                        </td>
+                        <td style={{ ...tdStyle, color: '#6b5e54', fontSize: '0.81rem', whiteSpace: 'nowrap' }}>
+                          {formatShortDate(item.fecha_prestamo)}
+                        </td>
+                        <td style={{ ...tdStyle, color: vencido ? '#c2410c' : '#6b5e54', fontWeight: vencido ? 700 : 400, fontSize: '0.81rem', whiteSpace: 'nowrap' }}>
+                          {item.fecha_devolucion_esperada ? formatShortDate(item.fecha_devolucion_esperada) : '—'}
+                        </td>
+                        <td style={{ ...tdStyle, color: '#6b5e54', fontSize: '0.81rem', whiteSpace: 'nowrap' }}>
+                          {item.fecha_devolucion_real ? formatShortDate(item.fecha_devolucion_real) : '—'}
+                        </td>
+                        <td style={{ ...tdStyle, whiteSpace: 'nowrap' }}>
+                          <span
+                            style={{
+                              padding: '3px 9px',
+                              borderRadius: '999px',
+                              fontSize: '0.72rem',
+                              fontWeight: 700,
+                              backgroundColor: vencido ? '#fff5f2' : isActivo ? '#fef3c7' : '#ecfdf5',
+                              color: vencido ? '#c2410c' : isActivo ? '#b45309' : '#15803d',
+                            }}
+                          >
+                            {vencido ? 'Vencido' : isActivo ? 'En Préstamo' : 'Devuelto'}
+                          </span>
+                        </td>
+                        <td style={{ ...tdStyle, color: '#5a4d43', fontSize: '0.81rem' }}>
+                          {registrador}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           )}
         </div>
       )}
 
-      {/* MODAL 1: Registrar o Editar Artículo */}
+      {/* ── MODAL REGISTRAR / EDITAR ARTÍCULO ── */}
       {isArticuloModalOpen && (
-        <div className="modal-overlay" onClick={() => setIsArticuloModalOpen(false)}>
-          <div className="modal-content animate-fade" style={{ maxWidth: '520px', width: '90%' }} onClick={e => e.stopPropagation()}>
-            <h3 style={{ margin: '0 0 1.25rem', color: 'var(--primary)' }}>
-              {editingArticulo ? '✏️ Editar Artículo' : '➕ Registrar Artículo en Inventario'}
-            </h3>
-
-            <form onSubmit={handleSaveArticulo} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '4px' }}>Nombre del Artículo *</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="Ej: Guitarra Yamaha acústica, Carpa 4 personas..."
-                  value={articuloForm.nombre}
-                  onChange={e => setArticuloForm({ ...articuloForm, nombre: e.target.value })}
-                  style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border)' }}
-                />
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '4px' }}>Categoría</label>
-                  <select
-                    value={articuloForm.categoria}
-                    onChange={e => setArticuloForm({ ...articuloForm, categoria: e.target.value })}
-                    style={{ width: '100%', padding: '8px 10px', borderRadius: '8px', border: '1px solid var(--border)' }}
-                  >
-                    {CATEGORIAS.filter(c => c.id !== 'todos').map(c => (
-                      <option key={c.id} value={c.id}>{c.icon} {c.label}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '4px' }}>Código Interno</label>
-                  <input
-                    type="text"
-                    placeholder="Ej: EQ-001, LIB-05"
-                    value={articuloForm.codigo}
-                    onChange={e => setArticuloForm({ ...articuloForm, codigo: e.target.value })}
-                    style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border)' }}
-                  />
-                </div>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '4px' }}>Ubicación</label>
-                  <input
-                    type="text"
-                    placeholder="Ej: Armario 1, Sacristía..."
-                    value={articuloForm.ubicacion}
-                    onChange={e => setArticuloForm({ ...articuloForm, ubicacion: e.target.value })}
-                    style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border)' }}
-                  />
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '4px' }}>Estado</label>
-                  <select
-                    value={articuloForm.estado}
-                    onChange={e => setArticuloForm({ ...articuloForm, estado: e.target.value })}
-                    style={{ width: '100%', padding: '8px 10px', borderRadius: '8px', border: '1px solid var(--border)' }}
-                  >
-                    <option value="disponible">✅ Disponible</option>
-                    <option value="prestado">🤝 Prestado</option>
-                    <option value="mantenimiento">🛠️ En Mantenimiento</option>
-                    <option value="baja">❌ Dado de baja</option>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '4px' }}>Descripción / Observaciones</label>
-                <textarea
-                  rows="2"
-                  placeholder="Detalles sobre el estado físico, accesorios o características..."
-                  value={articuloForm.descripcion}
-                  onChange={e => setArticuloForm({ ...articuloForm, descripcion: e.target.value })}
-                  style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border)' }}
-                ></textarea>
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '0.75rem' }}>
-                <button
-                  type="button"
-                  onClick={() => setIsArticuloModalOpen(false)}
-                  className="btn"
-                  style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
-                >
-                  Cancelar
-                </button>
-                <button type="submit" className="btn btn-primary" style={{ fontWeight: 'bold' }}>
-                  {editingArticulo ? 'Guardar Cambios' : 'Registrar Artículo'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <InventarioModalShell
+          icon={<BoxIcon />}
+          title={editingArticulo ? 'Editar artículo de inventario' : 'Registrar artículo en inventario'}
+          submitLabel={editingArticulo ? 'Guardar cambios' : 'Registrar artículo'}
+          saving={saving}
+          onClose={() => setIsArticuloModalOpen(false)}
+          onSubmit={handleSaveArticulo}
+        >
+          <InventarioFormFields item={articuloForm} setItem={setArticuloForm} />
+        </InventarioModalShell>
       )}
 
-      {/* MODAL 2: Registrar Préstamo */}
+      {/* ── MODAL REGISTRAR PRÉSTAMO ── */}
       {isPrestarModalOpen && articuloAPrestar && (
-        <div className="modal-overlay" onClick={() => setIsPrestarModalOpen(false)}>
-          <div className="modal-content animate-fade" style={{ maxWidth: '500px', width: '90%' }} onClick={e => e.stopPropagation()}>
-            <h3 style={{ margin: '0 0 4px', color: 'var(--primary)' }}>
-              🤝 Registrar Préstamo
-            </h3>
-            <p style={{ color: 'var(--text-muted)', margin: '0 0 1.25rem', fontSize: '0.875rem' }}>
-              Artículo: <strong>{articuloAPrestar.nombre}</strong>
-            </p>
-
-            <form onSubmit={handleSavePrestar} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '4px' }}>
-                  ¿A quién se le presta?
-                </label>
-                <div style={{ display: 'flex', gap: '15px', marginBottom: '8px' }}>
-                  <label style={{ fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '4px', cursor: 'pointer' }}>
-                    <input
-                      type="radio"
-                      name="tipoDest"
-                      checked={prestarForm.tipoDestinatario === 'hermano'}
-                      onChange={() => setPrestarForm({ ...prestarForm, tipoDestinatario: 'hermano' })}
-                    />
-                    Hermano de la JUFRA
-                  </label>
-                  <label style={{ fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '4px', cursor: 'pointer' }}>
-                    <input
-                      type="radio"
-                      name="tipoDest"
-                      checked={prestarForm.tipoDestinatario === 'externo'}
-                      onChange={() => setPrestarForm({ ...prestarForm, tipoDestinatario: 'externo', usuarioId: '' })}
-                    />
-                    Persona o Grupo Externo
-                  </label>
-                </div>
-
-                {prestarForm.tipoDestinatario === 'hermano' ? (
-                  <select
-                    required
-                    value={prestarForm.usuarioId}
-                    onChange={handleSelectHermano}
-                    style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border)' }}
-                  >
-                    <option value="">-- Seleccionar hermano del directorio --</option>
-                    {hermanos.filter(h => h.activo).map(h => (
-                      <option key={h.id || h._id} value={h.id || h._id}>
-                        {h.nombre} {h.apellido} {h.cargo && h.cargo !== 'ninguno' ? `(${h.cargo})` : ''}
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <input
-                    type="text"
-                    required
-                    placeholder="Nombre completo de la persona o grupo responsable..."
-                    value={prestarForm.nombrePersona}
-                    onChange={e => setPrestarForm({ ...prestarForm, nombrePersona: e.target.value })}
-                    style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border)' }}
-                  />
-                )}
+        <InventarioModalShell
+          icon={<SwapIcon />}
+          title="Registrar préstamo"
+          submitLabel="Confirmar préstamo"
+          saving={saving}
+          onClose={() => setIsPrestarModalOpen(false)}
+          onSubmit={handleSavePrestar}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
+            <div
+              style={{
+                padding: '12px 14px',
+                borderRadius: '10px',
+                border: '1px solid #e8dfd6',
+                backgroundColor: '#fcfaf8',
+              }}
+            >
+              <div style={{ fontSize: '0.74rem', fontWeight: 700, color: '#c2410c', marginBottom: '2px' }}>
+                {articuloAPrestar.codigo ? `${articuloAPrestar.codigo} · ` : ''}
+                {INVENTARIO_CATEGORIAS[articuloAPrestar.categoria]?.label || 'Inventario'}
               </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '4px' }}>Teléfono de Contacto</label>
-                  <input
-                    type="text"
-                    placeholder="Ej: 987654321"
-                    value={prestarForm.telefonoContacto}
-                    onChange={e => setPrestarForm({ ...prestarForm, telefonoContacto: e.target.value })}
-                    style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border)' }}
-                  />
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '4px' }}>Devolver antes de *</label>
-                  <input
-                    type="date"
-                    required
-                    value={prestarForm.fechaDevolucionEsperada}
-                    onChange={e => setPrestarForm({ ...prestarForm, fechaDevolucionEsperada: e.target.value })}
-                    style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border)' }}
-                  />
-                </div>
+              <div style={{ fontSize: '0.96rem', fontWeight: 700, color: '#1c140f' }}>
+                {articuloAPrestar.nombre}
               </div>
+            </div>
 
-              <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '4px' }}>Motivo / Observaciones del Préstamo</label>
-                <textarea
-                  rows="2"
-                  placeholder="Ej: Para el retiro de pascua, para la misa dominical..."
-                  value={prestarForm.observacionesPrestamo}
-                  onChange={e => setPrestarForm({ ...prestarForm, observacionesPrestamo: e.target.value })}
-                  style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border)' }}
-                ></textarea>
-              </div>
+            <div>
+              <label style={labelStyle}>Hermano responsable *</label>
+              <input
+                type="text"
+                required
+                list="inventario-hermanos-datalist"
+                placeholder="Nombre del hermano o comité..."
+                value={prestarForm.nombrePersona}
+                onChange={(e) => handleResponsableInput(e.target.value)}
+                style={inputStyle}
+              />
+              <datalist id="inventario-hermanos-datalist">
+                {hermanos.map((h) => (
+                  <option key={h.id || h._id} value={`${h.nombre || ''} ${h.apellido || ''}`.trim()} />
+                ))}
+              </datalist>
+            </div>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '0.75rem' }}>
-                <button
-                  type="button"
-                  onClick={() => setIsPrestarModalOpen(false)}
-                  className="btn"
-                  style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
-                >
-                  Cancelar
-                </button>
-                <button type="submit" className="btn btn-primary" style={{ fontWeight: 'bold' }}>
-                  Confirmar Préstamo
-                </button>
-              </div>
-            </form>
+            <div>
+              <label style={labelStyle}>Fecha límite de devolución *</label>
+              <input
+                type="date"
+                required
+                value={prestarForm.fechaDevolucionEsperada}
+                onChange={(e) =>
+                  setPrestarForm((prev) => ({ ...prev, fechaDevolucionEsperada: e.target.value }))
+                }
+                style={inputStyle}
+              />
+            </div>
+
+            <div>
+              <label style={labelStyle}>Motivo u observaciones</label>
+              <textarea
+                rows={3}
+                placeholder="Ej: Retiro espiritual, ensayo del coro dominical..."
+                value={prestarForm.observacionesPrestamo}
+                onChange={(e) =>
+                  setPrestarForm((prev) => ({ ...prev, observacionesPrestamo: e.target.value }))
+                }
+                style={{ ...inputStyle, resize: 'vertical', minHeight: '78px' }}
+              />
+            </div>
           </div>
-        </div>
+        </InventarioModalShell>
       )}
 
-      {/* MODAL 3: Devolución */}
+      {/* ── MODAL REGISTRAR DEVOLUCIÓN ── */}
       {isDevolverModalOpen && articuloADevolver && (
-        <div className="modal-overlay" onClick={() => setIsDevolverModalOpen(false)}>
-          <div className="modal-content animate-fade" style={{ maxWidth: '460px', width: '90%' }} onClick={e => e.stopPropagation()}>
-            <h3 style={{ margin: '0 0 4px', color: 'var(--primary)' }}>
-              📥 Registrar Devolución
-            </h3>
-            <p style={{ color: 'var(--text-muted)', margin: '0 0 1.25rem', fontSize: '0.875rem' }}>
-              Artículo: <strong>{articuloADevolver.nombre}</strong>
-            </p>
-
-            <form onSubmit={handleSaveDevolver} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '4px' }}>
-                  Estado de recepción / Observaciones
-                </label>
-                <textarea
-                  rows="3"
-                  placeholder="Ej: Devuelto en perfectas condiciones, con cable y funda completa..."
-                  value={observacionesDevolucion}
-                  onChange={e => setObservacionesDevolucion(e.target.value)}
-                  style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border)' }}
-                ></textarea>
+        <InventarioModalShell
+          icon={<SwapIcon />}
+          title="Registrar devolución"
+          submitLabel="Confirmar devolución"
+          saving={saving}
+          onClose={() => setIsDevolverModalOpen(false)}
+          onSubmit={handleSaveDevolver}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            <div
+              style={{
+                padding: '12px 14px',
+                borderRadius: '10px',
+                border: '1px solid #e8dfd6',
+                backgroundColor: '#fcfaf8',
+              }}
+            >
+              <div style={{ fontSize: '0.74rem', fontWeight: 700, color: '#15803d', marginBottom: '2px' }}>
+                Devolución de artículo
               </div>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
-                <button
-                  type="button"
-                  onClick={() => setIsDevolverModalOpen(false)}
-                  className="btn"
-                  style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  className="btn"
-                  style={{ background: '#10b981', color: '#fff', fontWeight: 'bold', border: 'none' }}
-                >
-                  Marcar como Devuelto
-                </button>
+              <div style={{ fontSize: '0.96rem', fontWeight: 700, color: '#1c140f' }}>
+                {articuloADevolver.nombre}
               </div>
-            </form>
+            </div>
+
+            <div>
+              <label style={labelStyle}>Observaciones al recibir (opcional)</label>
+              <textarea
+                rows={3}
+                placeholder="Ej: Entregado en buen estado con cables y funda completos..."
+                value={observacionesDevolucion}
+                onChange={(e) => setObservacionesDevolucion(e.target.value)}
+                style={{ ...inputStyle, resize: 'vertical', minHeight: '80px' }}
+              />
+            </div>
           </div>
-        </div>
+        </InventarioModalShell>
       )}
     </div>
   );
+};
+
+const selectStyle = {
+  padding: '8px 12px',
+  borderRadius: '9px',
+  border: '1px solid #ece3da',
+  backgroundColor: '#ffffff',
+  color: '#2c1e16',
+  fontSize: '0.82rem',
+  fontWeight: 500,
+  outline: 'none',
+  cursor: 'pointer',
+};
+
+const labelStyle = {
+  display: 'block',
+  fontSize: '0.8rem',
+  fontWeight: 600,
+  color: '#4a3d33',
+  marginBottom: '6px',
+};
+
+const inputStyle = {
+  width: '100%',
+  padding: '10px 13px',
+  borderRadius: '10px',
+  border: '1px solid #e4dbd2',
+  backgroundColor: '#ffffff',
+  color: '#1c140f',
+  fontSize: '0.86rem',
+  outline: 'none',
+  boxSizing: 'border-box',
+  fontFamily: 'inherit',
+};
+
+const thStyle = {
+  padding: '12px 16px',
+  textAlign: 'left',
+  fontSize: '0.7rem',
+  fontWeight: 700,
+  color: '#6b5e54',
+  letterSpacing: '0.05em',
+  textTransform: 'uppercase',
+  whiteSpace: 'nowrap',
+};
+
+const tdStyle = {
+  padding: '13px 16px',
+  verticalAlign: 'middle',
 };
 
 export default InventarioView;
