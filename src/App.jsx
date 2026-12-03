@@ -1650,7 +1650,64 @@ const Dashboard = ({ user, onLogout }) => {
               </span>
             </div>
           </div>
-          <button className="btn btn-logout" onClick={onLogout}>Cerrar Sesión</button>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: '1fr 1fr',
+              gap: '8px',
+              marginTop: '10px'
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => {
+                setIsSidebarOpen(false);
+                navigate('/');
+              }}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: '8px 10px',
+                borderRadius: '10px',
+                border: '1px solid #e3d9ce',
+                backgroundColor: '#efe8df',
+                color: '#2c1e16',
+                fontSize: '0.81rem',
+                fontWeight: 600,
+                cursor: 'pointer',
+                transition: 'background-color 0.15s ease'
+              }}
+            >
+              Sitio web
+            </button>
+            <button
+              type="button"
+              onClick={onLogout}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '6px',
+                padding: '8px 10px',
+                borderRadius: '10px',
+                border: '1px solid #f2dcd4',
+                backgroundColor: '#fbf1ed',
+                color: '#a83617',
+                fontSize: '0.81rem',
+                fontWeight: 600,
+                cursor: 'pointer',
+                transition: 'background-color 0.15s ease'
+              }}
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                <polyline points="16 17 21 12 16 7" />
+                <line x1="21" x2="9" y1="12" y2="12" />
+              </svg>
+              <span>Salir</span>
+            </button>
+          </div>
         </div>
       </aside>
       <main className="dashboard-content">
