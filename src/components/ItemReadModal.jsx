@@ -5,6 +5,7 @@ import DefaultSafeImage from './SafeImage';
 import EventoArtwork from './EventoArtwork';
 import ServicioArtwork from './ServicioArtwork';
 import { FORMACION_ETAPAS, resolveFormacionCategoria, getFormacionAutor, getFormacionTags } from './lists/FormacionList';
+import { ACTA_TIPOS } from './lists/ActasList';
 
 const defaultGetTipoIcon = (tipo) => {
   switch (tipo) {
@@ -41,10 +42,15 @@ const ItemReadModal = ({
   if (!readItem) return null;
 
   const handleCopyFormacion = async () => {
+    const isActa = activeTab === 'Actas';
+    const acuerdosList = isActa && Array.isArray(readItem.acuerdos) && readItem.acuerdos.length > 0
+      ? `\n\nAcuerdos tomados:\n${readItem.acuerdos.map((a) => `• ${a.descripcion}`).join('\n')}`
+      : '';
     const parts = [
       readItem.titulo || '',
-      readItem.descripcion ? `\n${readItem.descripcion}` : '',
+      !isActa && readItem.descripcion ? `\n${readItem.descripcion}` : '',
       readItem.contenido ? `\n\n${readItem.contenido}` : '',
+      acuerdosList,
     ];
     try {
       await navigator.clipboard.writeText(parts.join('').trim());
@@ -82,9 +88,9 @@ const ItemReadModal = ({
       <div 
         className="modal-content animate-fade" 
         style={{ 
-          maxWidth: activeTab === 'Actas' ? '800px' : (activeTab === 'Eventos' ? '680px' : '600px'), 
+          maxWidth: activeTab === 'Actas' ? '660px' : (activeTab === 'Eventos' ? '680px' : '640px'), 
           cursor: 'default', 
-          padding: activeTab === 'Actas' ? '2.5rem' : '0', 
+          padding: '0', 
           overflow: 'hidden', 
           maxHeight: '92vh', 
           display: 'flex', 
@@ -97,44 +103,290 @@ const ItemReadModal = ({
         onClick={e => e.stopPropagation()}
       >
         {activeTab === 'Actas' ? (
-          <>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '2px solid var(--border)', paddingBottom: '1rem', marginBottom: '1.5rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                <span style={{ fontSize: '2.5rem' }}>📝</span>
-                <div>
-                  <h2 style={{ margin: 0, color: 'var(--primary)', fontSize: '1.8rem' }}>{readItem.titulo || 'Acta sin título'}</h2>
-                  <span style={{ color: 'var(--text-muted)' }}>
-                    Acta de Reunión de {(readItem.tipoReunion || 'General').toUpperCase()} | {safeFormatDate(readItem.fecha, 'dd MMMM yyyy')}
-                  </span>
+          (() => {
+            const tipoKey = String(readItem.tipoReunion || 'consejo').toLowerCase();
+            const tipoInfo = ACTA_TIPOS[tipoKey] || { label: readItem.tipoReunion || 'General', color: '#c2410c' };
+            const dateStr = readItem.fecha ? String(readItem.fecha).slice(0, 10) : safeFormatDate(readItem.fecha);
+            const isNational = Boolean(readItem.esNacional || readItem.es_nacional);
+            const scopeLabel = isNational ? 'Todo el Perú' : (readItem._fraternidadTitle || 'JUFRA Pomalca');
+            const autorObj = readItem.creadoPor;
+            const autorStr = typeof autorObj === 'object' && autorObj !== null
+              ? `${autorObj.nombre || ''} ${autorObj.apellido || ''}`.trim()
+              : 'Secretaría';
+            const cargoStr = typeof autorObj === 'object' && autorObj?.cargo && autorObj.cargo !== 'ninguno'
+              ? autorObj.cargo.charAt(0).toUpperCase() + autorObj.cargo.slice(1)
+              : 'Consejo Local';
+            const lecturasCount = Number(readItem.lecturas || 0);
+            const acuerdos = Array.isArray(readItem.acuerdos) ? readItem.acuerdos : [];
+
+            return (
+              <div style={{ display: 'flex', flexDirection: 'column', maxHeight: '92vh', overflow: 'hidden' }}>
+                <div style={{ height: '5px', width: '100%', backgroundColor: '#c2410c', flexShrink: 0 }} />
+
+                <div style={{ padding: '22px 26px', overflowY: 'auto', flex: 1 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
+                    <div style={{ flex: 1 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '6px', fontSize: '0.8rem', fontWeight: 600, marginBottom: '6px' }}>
+                        <span style={{ color: '#c2410c' }}>{tipoInfo.label}</span>
+                        <span style={{ color: '#c4b8ad' }}>·</span>
+                        <span style={{ color: '#78695e' }}>{dateStr}</span>
+                        <span style={{ color: '#c4b8ad' }}>·</span>
+                        <span style={{ color: '#78695e' }}>{scopeLabel}</span>
+                      </div>
+
+                      <h2 style={{ margin: '0 0 8px 0', fontSize: '1.32rem', fontWeight: 700, color: '#1c140f', lineHeight: 1.25 }}>
+                        {readItem.titulo || 'Acta sin título'}
+                      </h2>
+
+                      <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px', fontSize: '0.8rem', color: '#78695e', paddingBottom: '14px', borderBottom: '1px solid #f0e8e0' }}>
+                        <span>
+                          De: <strong style={{ color: '#1c140f' }}>{autorStr}</strong>
+                        </span>
+                        <span style={{ color: '#c4b8ad' }}>·</span>
+                        <span>{cargoStr}</span>
+                        <span style={{ color: '#c4b8ad' }}>·</span>
+                        <span>{lecturasCount} {lecturasCount === 1 ? 'lectura' : 'lecturas'}</span>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setReadItem(null)}
+                      aria-label="Cerrar"
+                      style={{
+                        width: '32px',
+                        height: '32px',
+                        borderRadius: '8px',
+                        border: 'none',
+                        backgroundColor: '#f7f3ee',
+                        color: '#574a40',
+                        fontSize: '1.1rem',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
+                      }}
+                    >
+                      ×
+                    </button>
+                  </div>
+
+                  {/* Contenido del acta */}
+                  <div
+                    style={{
+                      marginTop: '16px',
+                      fontSize: '0.9rem',
+                      color: '#2c1e16',
+                      lineHeight: 1.7,
+                      whiteSpace: 'pre-line',
+                    }}
+                  >
+                    {readItem.contenido || 'Sin contenido redactado.'}
+                  </div>
+
+                  {/* Acuerdos tomados */}
+                  {acuerdos.length > 0 && (
+                    <div style={{ marginTop: '20px', paddingTop: '16px', borderTop: '1px solid #f0e8e0' }}>
+                      <div
+                        style={{
+                          fontSize: '0.73rem',
+                          fontWeight: 700,
+                          letterSpacing: '0.04em',
+                          textTransform: 'uppercase',
+                          color: '#6b5e54',
+                          marginBottom: '10px',
+                        }}
+                      >
+                        ACUERDOS TOMADOS ({acuerdos.length})
+                      </div>
+                      <div
+                        style={{
+                          border: '1px solid #e8dfd6',
+                          borderRadius: '12px',
+                          backgroundColor: '#ffffff',
+                          padding: '12px 16px',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '9px',
+                        }}
+                      >
+                        {acuerdos.map((acuerdo, idx) => (
+                          <div
+                            key={acuerdo._id || idx}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'flex-start',
+                              gap: '9px',
+                              fontSize: '0.86rem',
+                              color: '#2c1e16',
+                              lineHeight: 1.45,
+                            }}
+                          >
+                            <svg
+                              width="15"
+                              height="15"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="#15803d"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              style={{ marginTop: '2px', flexShrink: 0 }}
+                            >
+                              <circle cx="12" cy="12" r="9" />
+                              <path d="m9 12 2 2 4-4" />
+                            </svg>
+                            <span>
+                              {acuerdo.descripcion}
+                              {acuerdo.responsable && (
+                                <span style={{ fontSize: '0.78rem', color: '#78695e', marginLeft: '8px' }}>
+                                  (Resp: {acuerdo.responsable.nombre})
+                                </span>
+                              )}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {readItem.archivoPDF && (
+                    <div style={{ marginTop: '14px' }}>
+                      <a
+                        href={readItem.archivoPDF}
+                        target="_blank"
+                        rel="noreferrer"
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                          fontSize: '0.8rem',
+                          fontWeight: 600,
+                          color: '#0369a1',
+                          textDecoration: 'none',
+                        }}
+                      >
+                        📄 Abrir PDF oficial en Google Drive ↗
+                      </a>
+                    </div>
+                  )}
+                </div>
+
+                {/* Pie del lector */}
+                <div
+                  style={{
+                    padding: '14px 26px',
+                    backgroundColor: '#fcfaf8',
+                    borderTop: '1px solid #f0e8e0',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '10px',
+                    flexShrink: 0,
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      onClick={() => window.print()}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        padding: '8px 13px',
+                        borderRadius: '9px',
+                        border: '1px solid #e4dbd2',
+                        backgroundColor: '#ffffff',
+                        color: '#2c1e16',
+                        fontSize: '0.81rem',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <polyline points="6 9 6 2 18 2 18 9" />
+                        <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                        <rect width="12" height="8" x="6" y="14" />
+                      </svg>
+                      <span>Imprimir</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleCopyFormacion}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        padding: '8px 13px',
+                        borderRadius: '9px',
+                        border: '1px solid #e4dbd2',
+                        backgroundColor: '#ffffff',
+                        color: copiedText ? '#15803d' : '#2c1e16',
+                        fontSize: '0.81rem',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                        <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                      </svg>
+                      <span>{copiedText ? '¡Acta copiada!' : 'Copiar acta'}</span>
+                    </button>
+
+                    {onEditItem && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const target = readItem;
+                          setReadItem(null);
+                          onEditItem(target);
+                        }}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                          padding: '8px 13px',
+                          borderRadius: '9px',
+                          border: '1px solid #e4dbd2',
+                          backgroundColor: '#ffffff',
+                          color: '#2c1e16',
+                          fontSize: '0.81rem',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#6b5e54" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+                        </svg>
+                        <span>Editar</span>
+                      </button>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setReadItem(null)}
+                    style={{
+                      backgroundColor: '#c2410c',
+                      color: '#ffffff',
+                      border: 'none',
+                      borderRadius: '9px',
+                      padding: '9px 20px',
+                      fontSize: '0.85rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Entendido
+                  </button>
                 </div>
               </div>
-              <button className="btn" style={{ background: '#ECEFF1', color: 'var(--text-main)', padding: '0.5rem 1rem' }} onClick={() => window.print()}>🖨️ Imprimir</button>
-            </div>
-            
-            <div style={{ padding: '1rem', overflowY: 'auto', flex: 1 }}>
-              <div style={{ fontSize: '1.05rem', lineHeight: '1.8', color: 'var(--text-main)', whiteSpace: 'pre-line', background: 'var(--surface)', padding: '2rem', borderRadius: '12px', borderLeft: '4px solid var(--primary)', fontFamily: 'serif' }}>
-                 {readItem.contenido || 'Sin contenido redactado.'}
-              </div>
-
-              {readItem.acuerdos && readItem.acuerdos.length > 0 && (
-                <div style={{ marginTop: '2rem' }}>
-                  <h3 style={{ color: 'var(--primary)', borderBottom: '1px solid var(--border)', paddingBottom: '0.5rem', marginBottom: '1rem' }}>✅ Acuerdos Tomados</h3>
-                  <ul style={{ paddingLeft: '1.5rem' }}>
-                    {readItem.acuerdos.map((acuerdo, idx) => (
-                      <li key={idx} style={{ marginBottom: '0.5rem', color: acuerdo.completado ? '#4CAF50' : 'var(--text-main)', textDecoration: acuerdo.completado ? 'line-through' : 'none' }}>
-                        {acuerdo.descripcion} 
-                        {acuerdo.responsable && <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginLeft: '10px' }}>(Resp: {acuerdo.responsable.nombre})</span>}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-
-            <div style={{ marginTop: '2rem', display: 'flex', justifyContent: 'flex-end', borderTop: '1px solid var(--border)', paddingTop: '1.5rem' }}>
-               <button className="btn btn-primary" style={{ width: 'auto' }} onClick={() => setReadItem(null)}>Cerrar Acta</button>
-            </div>
-          </>
+            );
+          })()
         ) : activeTab === 'Eventos' ? (
           <div style={{ display: 'flex', flexDirection: 'column', maxHeight: '92vh', overflow: 'hidden' }}>
             {/* Header */}
