@@ -6,6 +6,7 @@ import EventoArtwork from './EventoArtwork';
 import ServicioArtwork from './ServicioArtwork';
 import { FORMACION_ETAPAS, resolveFormacionCategoria, getFormacionAutor, getFormacionTags } from './lists/FormacionList';
 import { ACTA_TIPOS } from './lists/ActasList';
+import { resolveDocumentoCategory } from './lists/DocumentosList';
 
 const defaultGetTipoIcon = (tipo) => {
   switch (tipo) {
@@ -965,34 +966,239 @@ const ItemReadModal = ({
             </div>
           </div>
         ) : activeTab === 'Documentos' ? (
-          <>
-            <div style={{ padding: '2rem', borderBottom: '2px solid var(--border)', background: 'rgba(0,0,0,0.02)' }}>
-              <span style={{ fontSize: '0.8rem', background: 'var(--primary)', color: 'white', padding: '4px 10px', borderRadius: '12px', fontWeight: 'bold' }}>BIBLIOTECA JUFRA</span>
-              <h2 style={{ margin: '0.5rem 0 0', color: 'var(--text-main)', fontSize: '2rem' }}>{readItem.titulo}</h2>
-              <p style={{ margin: '4px 0 0', color: 'var(--text-muted)' }}>{readItem.descripcion || 'Sin descripción adicional.'}</p>
-            </div>
-            
-            <div style={{ padding: '2.5rem', flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center' }}>
-              <div style={{ fontSize: '5rem', marginBottom: '1.5rem', opacity: 0.8 }}>📂</div>
-              <p style={{ fontSize: '1.2rem', color: 'var(--text-main)', marginBottom: '2rem', maxWidth: '400px' }}>
-                Este documento está listo para ser revisado o descargado para su uso en la fraternidad.
-              </p>
-              
-              {readItem.archivoUrl && (
-                <button 
-                  className="btn zoom-hover" 
-                  style={{ display: 'flex', alignItems: 'center', gap: '10px', background: 'var(--primary)', color: 'white', padding: '1.2rem 2.5rem', fontSize: '1.2rem', borderRadius: '15px', border: 'none', cursor: 'pointer', fontWeight: 'bold', boxShadow: '0 4px 20px rgba(139, 90, 43, 0.3)' }}
-                  onClick={() => window.open(api.defaults.baseURL.replace('/api', '') + readItem.archivoUrl, '_blank')}
-                >
-                  📥 Descargar Documento
-                </button>
-              )}
-            </div>
+          (() => {
+            const cat = resolveDocumentoCategory(readItem);
+            const isNational = Boolean(readItem.esNacional || readItem.es_nacional);
+            const scopeLabel = isNational ? 'Todo el Perú' : (readItem._fraternidadTitle || 'JUFRA Pomalca');
+            const autorObj = readItem.creadoPor;
+            const autorStr = typeof autorObj === 'object' && autorObj !== null
+              ? `${autorObj.nombre || ''} ${autorObj.apellido || ''}`.trim()
+              : 'Consejo Local';
+            const consultasCount = Number(readItem.lecturas || 0);
+            const rawUrl = readItem.archivoUrl || '';
+            const safeDocUrl = /^https?:\/\//i.test(rawUrl)
+              ? rawUrl
+              : rawUrl
+                ? `${api.defaults.baseURL.replace('/api', '')}${rawUrl}`
+                : '';
 
-            <div style={{ marginTop: 'auto', display: 'flex', justifyContent: 'flex-end', borderTop: '1px solid var(--border)', padding: '1.5rem 2rem' }}>
-               <button className="btn btn-primary" style={{ width: 'auto' }} onClick={() => setReadItem(null)}>Cerrar Biblioteca</button>
-            </div>
-          </>
+            return (
+              <div style={{ display: 'flex', flexDirection: 'column', maxHeight: '92vh', overflow: 'hidden' }}>
+                <div style={{ height: '5px', width: '100%', backgroundColor: '#c2410c', flexShrink: 0 }} />
+
+                <div style={{ padding: '22px 26px', overflowY: 'auto', flex: 1 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
+                    <div style={{ flex: 1 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '6px', fontSize: '0.8rem', fontWeight: 600, marginBottom: '6px' }}>
+                        <span style={{ color: '#c2410c' }}>{cat.label}</span>
+                        <span style={{ color: '#c4b8ad' }}>·</span>
+                        <span style={{ color: '#78695e' }}>{scopeLabel}</span>
+                      </div>
+
+                      <h2 style={{ margin: '0 0 8px 0', fontSize: '1.32rem', fontWeight: 700, color: '#1c140f', lineHeight: 1.25 }}>
+                        {readItem.titulo}
+                      </h2>
+
+                      <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px', fontSize: '0.8rem', color: '#78695e', paddingBottom: '14px', borderBottom: '1px solid #f0e8e0' }}>
+                        <span>
+                          De: <strong style={{ color: '#1c140f' }}>{autorStr}</strong>
+                        </span>
+                        <span style={{ color: '#c4b8ad' }}>·</span>
+                        <span>{consultasCount} {consultasCount === 1 ? 'consulta' : 'consultas'}</span>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setReadItem(null)}
+                      aria-label="Cerrar"
+                      style={{
+                        width: '32px',
+                        height: '32px',
+                        borderRadius: '8px',
+                        border: 'none',
+                        backgroundColor: '#f7f3ee',
+                        color: '#574a40',
+                        fontSize: '1.1rem',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
+                      }}
+                    >
+                      ×
+                    </button>
+                  </div>
+
+                  {/* Descripción y contenido */}
+                  {(readItem.descripcion || readItem.contenido) && (
+                    <div
+                      style={{
+                        marginTop: '16px',
+                        fontSize: '0.89rem',
+                        color: '#2c1e16',
+                        lineHeight: 1.65,
+                        whiteSpace: 'pre-line',
+                      }}
+                    >
+                      {readItem.descripcion || readItem.contenido}
+                    </div>
+                  )}
+
+                  {readItem.contenido && readItem.descripcion && readItem.contenido !== readItem.descripcion && (
+                    <div
+                      style={{
+                        marginTop: '12px',
+                        fontSize: '0.86rem',
+                        color: '#4a3d33',
+                        lineHeight: 1.65,
+                        whiteSpace: 'pre-line',
+                      }}
+                    >
+                      {readItem.contenido}
+                    </div>
+                  )}
+
+                  {/* Caja de archivo oficial adjunto */}
+                  {safeDocUrl && (
+                    <div
+                      style={{
+                        marginTop: '18px',
+                        padding: '12px 16px',
+                        borderRadius: '11px',
+                        border: '1px solid #e8dfd6',
+                        backgroundColor: '#faf7f4',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '12px',
+                        flexWrap: 'wrap',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                        <svg
+                          width="18"
+                          height="18"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="#0369a1"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          style={{ flexShrink: 0 }}
+                        >
+                          <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" />
+                          <polyline points="14 2 14 8 20 8" />
+                        </svg>
+                        <div style={{ minWidth: 0 }}>
+                          <div
+                            style={{
+                              fontSize: '0.83rem',
+                              fontWeight: 600,
+                              color: '#1c140f',
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                            }}
+                          >
+                            {readItem.archivoNombre || 'documento_oficial.pdf'}
+                          </div>
+                          <div style={{ fontSize: '0.74rem', color: '#78695e' }}>
+                            Archivo oficial adjunto
+                          </div>
+                        </div>
+                      </div>
+
+                      <a
+                        href={safeDocUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        style={{
+                          fontSize: '0.8rem',
+                          fontWeight: 600,
+                          color: '#0369a1',
+                          textDecoration: 'none',
+                          flexShrink: 0,
+                        }}
+                      >
+                        Abrir / Descargar ↗
+                      </a>
+                    </div>
+                  )}
+                </div>
+
+                {/* Footer */}
+                <div
+                  style={{
+                    padding: '14px 26px',
+                    backgroundColor: '#fcfaf8',
+                    borderTop: '1px solid #f0e8e0',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: onEditItem ? 'space-between' : 'flex-end',
+                    gap: '10px',
+                    flexShrink: 0,
+                  }}
+                >
+                  {onEditItem && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const target = readItem;
+                        setReadItem(null);
+                        onEditItem(target);
+                      }}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        padding: '8px 14px',
+                        borderRadius: '9px',
+                        border: '1px solid #e4dbd2',
+                        backgroundColor: '#ffffff',
+                        color: '#2c1e16',
+                        fontSize: '0.82rem',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <svg
+                        width="13"
+                        height="13"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="#6b5e54"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+                      </svg>
+                      <span>Editar</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => setReadItem(null)}
+                    style={{
+                      backgroundColor: '#c2410c',
+                      color: '#ffffff',
+                      border: 'none',
+                      borderRadius: '9px',
+                      padding: '9px 20px',
+                      fontSize: '0.85rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Entendido
+                  </button>
+                </div>
+              </div>
+            );
+          })()
         ) : activeTab === 'Galeria' ? (
           <>
             <div style={{ padding: '0', background: '#000', display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '400px', position: 'relative' }}>
