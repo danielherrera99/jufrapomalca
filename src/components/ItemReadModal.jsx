@@ -4,6 +4,7 @@ import api from '../config/api';
 import DefaultSafeImage from './SafeImage';
 import EventoArtwork from './EventoArtwork';
 import ServicioArtwork from './ServicioArtwork';
+import { FORMACION_ETAPAS, resolveFormacionCategoria, getFormacionAutor, getFormacionTags } from './lists/FormacionList';
 
 const defaultGetTipoIcon = (tipo) => {
   switch (tipo) {
@@ -35,8 +36,24 @@ const ItemReadModal = ({
   onEditItem
 }) => {
   const [ticketLoading, setTicketLoading] = useState(false);
+  const [copiedText, setCopiedText] = useState(false);
 
   if (!readItem) return null;
+
+  const handleCopyFormacion = async () => {
+    const parts = [
+      readItem.titulo || '',
+      readItem.descripcion ? `\n${readItem.descripcion}` : '',
+      readItem.contenido ? `\n\n${readItem.contenido}` : '',
+    ];
+    try {
+      await navigator.clipboard.writeText(parts.join('').trim());
+      setCopiedText(true);
+      setTimeout(() => setCopiedText(false), 1800);
+    } catch {
+      // Ignorar si clipboard no está disponible
+    }
+  };
 
   const handleOpenEventTicket = async () => {
     const eventoId = readItem._id || readItem.id;
@@ -762,6 +779,280 @@ const ItemReadModal = ({
               </div>
             </div>
           </>
+        ) : activeTab === 'Formacion' ? (
+          (() => {
+            const catKey = resolveFormacionCategoria(readItem);
+            const catInfo = FORMACION_ETAPAS[catKey] || FORMACION_ETAPAS.carisma;
+            const autorStr = getFormacionAutor(readItem);
+            const tagsList = getFormacionTags(readItem);
+            const lecturasCount = Number(readItem.lecturas || readItem.vistas || 0);
+            const isNational = Boolean(readItem.esNacional || readItem.es_nacional);
+            const scopeLabel = isNational
+              ? 'Todo el Perú'
+              : readItem._fraternidadTitle || 'JUFRA Pomalca';
+
+            return (
+              <div style={{ display: 'flex', flexDirection: 'column', maxHeight: '92vh', overflow: 'hidden' }}>
+                <div style={{ height: '5px', width: '100%', backgroundColor: '#c2410c', flexShrink: 0 }} />
+
+                <div style={{ padding: '22px 26px', overflowY: 'auto', flex: 1 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
+                    <div style={{ flex: 1 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '6px', fontSize: '0.8rem', fontWeight: 600, marginBottom: '6px' }}>
+                        <span style={{ color: '#c2410c' }}>{catInfo.label}</span>
+                        <span style={{ color: '#c4b8ad' }}>·</span>
+                        <span style={{ color: '#78695e' }}>{scopeLabel}</span>
+                      </div>
+
+                      <h2 style={{ margin: '0 0 8px 0', fontSize: '1.35rem', fontWeight: 700, color: '#1c140f', lineHeight: 1.25 }}>
+                        {readItem.titulo}
+                      </h2>
+
+                      <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px', fontSize: '0.8rem', color: '#78695e', paddingBottom: '14px', borderBottom: '1px solid #f0e8e0' }}>
+                        <span>
+                          De: <strong style={{ color: '#1c140f' }}>{autorStr}</strong>
+                        </span>
+                        <span style={{ color: '#c4b8ad' }}>·</span>
+                        <span>{lecturasCount} {lecturasCount === 1 ? 'lectura' : 'lecturas'}</span>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setReadItem(null)}
+                      aria-label="Cerrar"
+                      style={{
+                        width: '32px',
+                        height: '32px',
+                        borderRadius: '8px',
+                        border: 'none',
+                        backgroundColor: '#f7f3ee',
+                        color: '#574a40',
+                        fontSize: '1.1rem',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
+                      }}
+                    >
+                      ×
+                    </button>
+                  </div>
+
+                  {/* Resumen corto */}
+                  {readItem.descripcion && (
+                    <div
+                      style={{
+                        marginTop: '14px',
+                        padding: '12px 15px',
+                        borderRadius: '11px',
+                        border: '1px solid #ece4dc',
+                        backgroundColor: '#ffffff',
+                        fontSize: '0.85rem',
+                        color: '#4a3d33',
+                        lineHeight: 1.55,
+                      }}
+                    >
+                      {readItem.descripcion}
+                    </div>
+                  )}
+
+                  {/* Documento adjunto */}
+                  {readItem.archivoUrl && (
+                    <div
+                      style={{
+                        marginTop: '12px',
+                        padding: '11px 15px',
+                        borderRadius: '11px',
+                        border: '1px solid #e8dfd6',
+                        backgroundColor: '#faf7f4',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '12px',
+                        flexWrap: 'wrap',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                        <svg
+                          width="17"
+                          height="17"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="#0369a1"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          style={{ flexShrink: 0 }}
+                        >
+                          <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" />
+                          <polyline points="14 2 14 8 20 8" />
+                        </svg>
+                        <div style={{ minWidth: 0 }}>
+                          <div
+                            style={{
+                              fontSize: '0.83rem',
+                              fontWeight: 600,
+                              color: '#1c140f',
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                            }}
+                          >
+                            {readItem.archivoNombre || 'Documento adjunto'}
+                          </div>
+                          <div style={{ fontSize: '0.74rem', color: '#78695e' }}>
+                            Documento o guía adjunta
+                          </div>
+                        </div>
+                      </div>
+
+                      <a
+                        href={readItem.archivoUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        style={{
+                          fontSize: '0.79rem',
+                          fontWeight: 600,
+                          color: '#0369a1',
+                          textDecoration: 'none',
+                          flexShrink: 0,
+                        }}
+                      >
+                        Abrir adjunto ↗
+                      </a>
+                    </div>
+                  )}
+
+                  {/* Contenido extenso */}
+                  <div
+                    style={{
+                      marginTop: '16px',
+                      fontSize: '0.9rem',
+                      color: '#2c1e16',
+                      lineHeight: 1.7,
+                      whiteSpace: 'pre-line',
+                    }}
+                  >
+                    {readItem.contenido || readItem.descripcion || 'Sin contenido redactado.'}
+                  </div>
+
+                  {/* Etiquetas */}
+                  {tagsList.length > 0 && (
+                    <div style={{ marginTop: '18px', fontSize: '0.78rem', color: '#8a7a6e' }}>
+                      Etiquetas: {tagsList.join(' · ')}
+                    </div>
+                  )}
+                </div>
+
+                {/* Pie del lector */}
+                <div
+                  style={{
+                    padding: '14px 26px',
+                    backgroundColor: '#fcfaf8',
+                    borderTop: '1px solid #f0e8e0',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '10px',
+                    flexShrink: 0,
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                    <button
+                      type="button"
+                      onClick={handleCopyFormacion}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        padding: '8px 14px',
+                        borderRadius: '9px',
+                        border: '1px solid #e4dbd2',
+                        backgroundColor: '#ffffff',
+                        color: copiedText ? '#15803d' : '#2c1e16',
+                        fontSize: '0.82rem',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <svg
+                        width="13"
+                        height="13"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                        <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                      </svg>
+                      <span>{copiedText ? '¡Texto copiado!' : 'Copiar texto'}</span>
+                    </button>
+
+                    {onEditItem && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const target = readItem;
+                          setReadItem(null);
+                          onEditItem(target);
+                        }}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                          padding: '8px 14px',
+                          borderRadius: '9px',
+                          border: '1px solid #e4dbd2',
+                          backgroundColor: '#ffffff',
+                          color: '#2c1e16',
+                          fontSize: '0.82rem',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <svg
+                          width="13"
+                          height="13"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="#6b5e54"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+                        </svg>
+                        <span>Editar</span>
+                      </button>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setReadItem(null)}
+                    style={{
+                      backgroundColor: '#c2410c',
+                      color: '#ffffff',
+                      border: 'none',
+                      borderRadius: '9px',
+                      padding: '9px 20px',
+                      fontSize: '0.85rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Entendido
+                  </button>
+                </div>
+              </div>
+            );
+          })()
         ) : activeTab === 'Servicios' ? (
           <div style={{ display: 'flex', flexDirection: 'column', maxHeight: '92vh', overflow: 'hidden' }}>
             {/* Portada o Ilustración */}
