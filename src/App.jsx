@@ -48,13 +48,6 @@ import MantenimientoView from './components/views/MantenimientoView';
 import MiPortalWebView from './components/views/MiPortalWebView';
 import { FraternidadProvider, useFraternidad, POMALCA_ID } from './context/FraternidadContext';
 import FraternidadSelector from './components/FraternidadSelector';
-import {
-  Home, Users, FolderKanban, Shield, QrCode, Flame, Bell, Calendar,
-  HeartHandshake, MapPin, MessageSquare, Music, Briefcase, BookOpen,
-  FileText, Folder, DollarSign, Box, Image, Megaphone, Sparkles,
-  Inbox, Share2, LayoutGrid, Building2, Target, PawPrint, Globe,
-  Settings, Flag, User, LogOut
-} from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
 import 'leaflet/dist/leaflet.css';
@@ -1424,52 +1417,6 @@ const modules = [
   { id: 'Perfil', label: 'Mi Perfil', icon: '👤' },
 ];
 
-const MODULE_ICONS = {
-  Dashboard: Home,
-  Hermanos: Users,
-  HistorialHermanos: FolderKanban,
-  Consejo: Shield,
-  Espiritu: Flame,
-  Asistencia: QrCode,
-  Anuncios: Bell,
-  Eventos: Calendar,
-  Servicios: Briefcase,
-  Peticiones: HeartHandshake,
-  Solicitudes: Inbox,
-  Formacion: BookOpen,
-  Actas: FileText,
-  Documentos: Folder,
-  Finanzas: DollarSign,
-  Inventario: Box,
-  Galeria: Image,
-  Mapa: MapPin,
-  Mensajes: Shield,
-  Chat: MessageSquare,
-  Cantos: Music,
-  Comunicacion: Megaphone,
-  Asistente: Sparkles,
-  Redes: Share2,
-  GaleriaWeb: LayoutGrid,
-  QuienesSomos: Users,
-  WebConfig: Building2,
-  Campanas: Target,
-  RegistrosMascotas: PawPrint,
-  MiPortalWeb: Globe,
-  OfsConfig: Settings,
-  OfsFraternidades: Globe,
-  Fraternidades: Flag,
-  Perfil: User,
-};
-
-const TauLogoIcon = ({ size = 18 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
-    <path
-      d="M4 5.5H20V9H13.75V20H10.25V9H4V5.5Z"
-      fill="#c2410c"
-    />
-  </svg>
-);
-
 const Dashboard = ({ user, onLogout }) => {
   const { selectedFraternidadId, activeFraternidad } = useFraternidad();
   const navigate = useNavigate();
@@ -1566,7 +1513,6 @@ const Dashboard = ({ user, onLogout }) => {
 
   const renderNavLink = (mod) => {
     if (!mod) return null;
-    const IconComponent = MODULE_ICONS[mod.id] || Home;
     const badgeCount = navBadges[mod.id] || 0;
     return (
       <a
@@ -1580,9 +1526,7 @@ const Dashboard = ({ user, onLogout }) => {
         className={`nav-link ${activeTab === mod.id ? 'active' : ''}`}
       >
         <span className="nav-link-content">
-          <span className="nav-link-icon">
-            <IconComponent size={17} strokeWidth={1.75} />
-          </span>
+          <span style={{ marginRight: '8px', flexShrink: 0 }}>{mod.icon}</span>
           <span className="nav-link-label">{mod.label}</span>
         </span>
         {badgeCount > 0 && <span className="nav-link-badge">{badgeCount}</span>}
@@ -1621,27 +1565,26 @@ const Dashboard = ({ user, onLogout }) => {
       )}
       <aside className={`sidebar ${isSidebarOpen ? 'open' : ''}`}>
         <div className="sidebar-brand">
-          <TauLogoIcon size={19} />
-          <span>{esConsejo ? 'JUFRA Admin' : 'JUFRA Fraternidad'}</span>
+          {esConsejo ? 'JUFRA Admin' : 'JUFRA Fraternidad'}
         </div>
 
         <nav className="nav-menu">
           {/* GRUPO: GESTIÓN O VIDA FRATERNA */}
           <div className="nav-section-title" style={{ marginTop: 0 }}>
-            {esConsejo ? 'Gestión' : 'Vida Fraterna'}
+            {esConsejo ? 'GESTIÓN' : 'VIDA FRATERNA'}
           </div>
           {['Dashboard', 'Hermanos', 'HistorialHermanos', 'Consejo', 'Asistencia']
             .filter(id => !( (id === 'Consejo' || id === 'HistorialHermanos') && !esConsejo ))
             .map(id => renderNavLink(getModuleById(id)))}
 
           {/* GRUPO: VIDA FRATERNA / ESPIRITUALIDAD */}
-          <div className="nav-section-title">Vida Fraterna</div>
+          <div className="nav-section-title">ESPIRITUALIDAD Y COMUNIDAD</div>
           {['Espiritu', 'Anuncios', 'Eventos', 'Peticiones', 'Mapa', 'Chat', 'Cantos']
             .map(id => renderNavLink(getModuleById(id)))}
 
           {/* GRUPO: ADMINISTRACIÓN O RECURSOS */}
           <div className="nav-section-title">
-            {esConsejo ? 'Administración' : 'Recursos y Formación'}
+            {esConsejo ? 'ADMINISTRACIÓN' : 'RECURSOS Y FORMACIÓN'}
           </div>
           {(esConsejo
             ? ['Servicios', 'Formacion', 'Actas', 'Documentos', 'Finanzas', ...(esAdmin ? ['Inventario'] : []), 'Galeria', 'Mensajes', 'Comunicacion', 'Asistente', 'Perfil']
@@ -1651,7 +1594,7 @@ const Dashboard = ({ user, onLogout }) => {
           {/* GRUPO: GESTIÓN WEB LOCAL (PARA OTRAS FRATERNIDADES O CUANDO SE GESTIONA OTRA SEDE) */}
           {esConsejo && !isPomalca && selectedFraternidadId !== 'all-peru' && (
             <>
-              <div className="nav-section-title" style={{ color: '#ea580c' }}>Mi Web Local</div>
+              <div className="nav-section-title" style={{ color: '#ea580c' }}>MI WEB LOCAL</div>
               {renderNavLink(getModuleById('MiPortalWeb'))}
             </>
           )}
@@ -1659,7 +1602,7 @@ const Dashboard = ({ user, onLogout }) => {
           {/* GRUPO: GESTIÓN WEB (EXCLUSIVO JUFRA POMALCA HASTA HABILITAR PÁGINAS A OTRAS FRATERNIDADES) */}
           {esConsejo && isPomalca && (
             <>
-              <div className="nav-section-title">Gestión Web (Pomalca)</div>
+              <div className="nav-section-title">GESTIÓN WEB (POMALCA)</div>
               {modulosWebPomalca.map(id => renderNavLink(getModuleById(id)))}
             </>
           )}
@@ -1667,50 +1610,53 @@ const Dashboard = ({ user, onLogout }) => {
           {/* GRUPO: ADMINISTRACIÓN NACIONAL (EXCLUSIVO SUPERADMIN / ADMIN NACIONAL) */}
           {esSuperAdmin && (
             <>
-              <div className="nav-section-title">Gestión Nacional</div>
+              <div className="nav-section-title" style={{ color: '#c2410c', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <span>🇵🇪</span>
+                <span>GESTIÓN NACIONAL</span>
+              </div>
               {modulosNacionales.map(id => renderNavLink(getModuleById(id)))}
             </>
           )}
         </nav>
 
         <div className="sidebar-footer">
-          <div className="sidebar-footer-user">
-            <p className="user-name" style={{ margin: 0, whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden', textAlign: 'left' }}>
-              {user.nombre} {user.apellido}
-            </p>
-            <span style={{ fontSize: '0.73rem', color: '#78716c', fontWeight: 500, display: 'block', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>
-              {user.rol === 'superadmin'
-                ? 'Super Admin Nacional'
-                : esConsejo
-                  ? `${user.cargo && user.cargo !== 'ninguno' ? user.cargo : 'Consejo Local'} · ${activeFraternidad?.nombre?.replace(/^JUFRA\s+/i, '') || user?.fraternidadNombre?.replace(/^JUFRA\s+/i, '') || 'Pomalca'}`
-                  : `Hermano(a) · ${activeFraternidad?.nombre?.replace(/^JUFRA\s+/i, '') || user?.fraternidadNombre?.replace(/^JUFRA\s+/i, '') || 'JUFRA'}`}
-            </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px' }}>
+            <div style={{
+              width: '36px',
+              height: '36px',
+              borderRadius: '50%',
+              background: user.rol === 'superadmin' ? '#d97706' : esConsejo ? '#b45309' : '#059669',
+              color: '#fff',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontWeight: 'bold',
+              fontSize: '1rem',
+              flexShrink: 0,
+              boxShadow: '0 2px 5px rgba(0,0,0,0.2)'
+            }}>
+              {user.rol === 'superadmin' ? '👑' : (user.nombre?.charAt(0) || 'U')}
+            </div>
+            <div style={{ overflow: 'hidden' }}>
+              <p className="user-name" style={{ margin: 0, fontWeight: 700, whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden', textAlign: 'left' }}>
+                {user.nombre} {user.apellido}
+              </p>
+              <span style={{ fontSize: '0.74rem', color: user.rol === 'superadmin' ? '#d97706' : 'var(--text-muted)', fontWeight: 600 }}>
+                {user.rol === 'superadmin' 
+                  ? '👑 Super Admin Nacional' 
+                  : esConsejo 
+                    ? (user.cargo && user.cargo !== 'ninguno' ? `🛡️ ${user.cargo}` : '🛡️ Consejo')
+                    : '🕊️ Hermano(a) JUFRA'}
+              </span>
+            </div>
           </div>
-          <div className="sidebar-footer-actions">
-            <a
-              href="/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="sidebar-footer-btn sidebar-footer-btn-web"
-            >
-              Sitio web
-            </a>
-            <button
-              type="button"
-              className="sidebar-footer-btn sidebar-footer-btn-logout"
-              onClick={onLogout}
-            >
-              <LogOut size={15} strokeWidth={2} />
-              <span>Salir</span>
-            </button>
-          </div>
+          <button className="btn btn-logout" onClick={onLogout}>Cerrar Sesión</button>
         </div>
       </aside>
       <main className="dashboard-content">
         <div className="mobile-header">
-          <div className="sidebar-brand" style={{ padding: 0, border: 'none', fontSize: '1.1rem' }}>
-            <TauLogoIcon size={18} />
-            <span>{esConsejo ? 'JUFRA Admin' : 'JUFRA Fraternidad'}</span>
+          <div className="sidebar-brand" style={{ padding: 0, border: 'none', fontSize: '1.2rem' }}>
+            {esConsejo ? 'JUFRA Admin' : 'JUFRA Fraternidad'}
           </div>
           <button className="hamburger" onClick={() => setIsSidebarOpen(true)}>☰</button>
         </div>
