@@ -24,8 +24,34 @@ export default function FraternidadSelector({ user, isSidebar = true }) {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Si no es Super Admin, tarjeta elegante y clara
+  // Si no es Super Admin, tarjeta elegante y clara (compacta si va en el header)
   if (!isSuperAdmin) {
+    if (!isSidebar) {
+      return (
+        <div
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '6px',
+            height: '32px',
+            padding: '0 10px',
+            borderRadius: '8px',
+            border: '1px solid #e7e5e4',
+            backgroundColor: '#ffffff',
+            color: '#1c1917',
+            fontSize: '0.78rem',
+            fontWeight: 600,
+            boxShadow: '0 1px 2px rgba(0,0,0,0.03)',
+            boxSizing: 'border-box',
+            whiteSpace: 'nowrap'
+          }}
+        >
+          <span>📍</span>
+          <span>{currentFrat.nombre}</span>
+        </div>
+      );
+    }
+
     return (
       <div 
         style={{
@@ -121,49 +147,65 @@ export default function FraternidadSelector({ user, isSidebar = true }) {
   };
 
   return (
-    <div ref={dropdownRef} style={{ position: 'relative', width: '100%', boxSizing: 'border-box' }}>
-      {/* Etiqueta superior limpia (sin amarillo) */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '5px' }}>
-        <span style={{ fontSize: '0.68rem', textTransform: 'uppercase', letterSpacing: '0.4px', color: '#64748b', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '4px' }}>
-          <span>🏛️</span> Fraternidad Activa
-        </span>
-        <span style={{ fontSize: '0.62rem', color: '#0369a1', background: '#e0f2fe', padding: '1px 6px', borderRadius: '4px', fontWeight: 600 }}>
-          Superadmin
-        </span>
-      </div>
+    <div ref={dropdownRef} style={{ position: 'relative', width: isSidebar ? '100%' : 'auto', boxSizing: 'border-box' }}>
+      {isSidebar && (
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '5px' }}>
+          <span style={{ fontSize: '0.68rem', textTransform: 'uppercase', letterSpacing: '0.4px', color: '#64748b', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '4px' }}>
+            <span>🏛️</span> Fraternidad Activa
+          </span>
+          <span style={{ fontSize: '0.62rem', color: '#0369a1', background: '#e0f2fe', padding: '1px 6px', borderRadius: '4px', fontWeight: 600 }}>
+            Superadmin
+          </span>
+        </div>
+      )}
 
       {/* Botón trigger claro, de alto contraste */}
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
         style={{
-          width: '100%',
+          width: isSidebar ? '100%' : 'auto',
+          height: isSidebar ? 'auto' : '32px',
           background: '#ffffff',
           color: '#0f172a',
-          border: '1.5px solid #cbd5e1',
+          border: isSidebar ? '1.5px solid #cbd5e1' : '1px solid #e7e5e4',
           borderRadius: '8px',
-          padding: '8px 10px',
-          display: 'flex',
+          padding: isSidebar ? '8px 10px' : '0 10px',
+          display: 'inline-flex',
           alignItems: 'center',
           justifyContent: 'space-between',
+          gap: isSidebar ? '0' : '8px',
           cursor: 'pointer',
           textAlign: 'left',
-          boxShadow: '0 1px 3px rgba(0,0,0,0.06)',
+          boxShadow: isSidebar ? '0 1px 3px rgba(0,0,0,0.06)' : '0 1px 2px rgba(0,0,0,0.03)',
           transition: 'all 0.15s ease',
           boxSizing: 'border-box'
         }}
         onMouseEnter={(e) => { e.currentTarget.style.borderColor = '#94a3b8'; e.currentTarget.style.background = '#f8fafc'; }}
-        onMouseLeave={(e) => { e.currentTarget.style.borderColor = '#cbd5e1'; e.currentTarget.style.background = '#ffffff'; }}
+        onMouseLeave={(e) => { e.currentTarget.style.borderColor = isSidebar ? '#cbd5e1' : '#e7e5e4'; e.currentTarget.style.background = '#ffffff'; }}
       >
-        <div style={{ overflow: 'hidden', paddingRight: '6px' }}>
-          <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            {isAllPeru ? '🇵🇪 Todo el Perú' : `📍 ${currentFrat.nombre}`}
+        {isSidebar ? (
+          <div style={{ overflow: 'hidden', paddingRight: '6px' }}>
+            <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {isAllPeru ? '🇵🇪 Todo el Perú' : `📍 ${currentFrat.nombre}`}
+            </div>
+            <div style={{ fontSize: '0.7rem', color: '#64748b', fontWeight: 500 }}>
+              {isAllPeru ? 'Consolidado Nacional' : (currentFrat.departamento || currentFrat.zona || 'Sede')}
+            </div>
           </div>
-          <div style={{ fontSize: '0.7rem', color: '#64748b', fontWeight: 500 }}>
-            {isAllPeru ? 'Consolidado Nacional' : (currentFrat.departamento || currentFrat.zona || 'Sede')}
+        ) : (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', whiteSpace: 'nowrap' }}>
+            <span style={{ fontSize: '0.78rem', fontWeight: 600, color: '#1c1917' }}>
+              {isAllPeru ? '🇵🇪 Todo el Perú' : `📍 ${currentFrat.nombre}`}
+            </span>
+            {!isAllPeru && (currentFrat.departamento || currentFrat.zona) && (
+              <span style={{ fontSize: '0.7rem', color: '#78716c', fontWeight: 400 }}>
+                ({currentFrat.departamento || currentFrat.zona})
+              </span>
+            )}
           </div>
-        </div>
-        <span style={{ fontSize: '0.7rem', color: '#64748b', transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s ease', flexShrink: 0 }}>
+        )}
+        <span style={{ fontSize: '0.65rem', color: '#64748b', transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s ease', flexShrink: 0 }}>
           ▼
         </span>
       </button>
@@ -174,8 +216,9 @@ export default function FraternidadSelector({ user, isSidebar = true }) {
           style={{
             position: 'absolute',
             top: 'calc(100% + 4px)',
-            left: 0,
-            width: '260px',
+            ...(isSidebar ? { left: 0 } : { right: 0 }),
+            width: '270px',
+            maxWidth: '90vw',
             background: '#ffffff',
             border: '1px solid #cbd5e1',
             borderRadius: '10px',

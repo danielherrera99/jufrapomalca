@@ -1514,11 +1514,6 @@ const Dashboard = ({ user, onLogout }) => {
           {esConsejo ? 'JUFRA Admin' : 'JUFRA Fraternidad'}
         </div>
 
-        {/* Selector de Fraternidad en la Barra Lateral Izquierda (arriba de los menús) */}
-        <div style={{ padding: '0 0.85rem 0.85rem' }}>
-          <FraternidadSelector user={user} isSidebar={true} />
-        </div>
-
         <nav className="nav-menu">
           {/* GRUPO: GESTIÓN O VIDA FRATERNA */}
           <div className="nav-section-title">
@@ -1670,7 +1665,8 @@ const Dashboard = ({ user, onLogout }) => {
               </p>
             </div>
             
-            <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexShrink: 0, flexWrap: 'nowrap' }}>
+            <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexShrink: 0, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+              <FraternidadSelector user={user} isSidebar={false} />
               <a 
                 href="/" 
                 target="_blank" 
