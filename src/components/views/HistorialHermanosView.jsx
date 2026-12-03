@@ -60,10 +60,32 @@ const ESTADOS_TABS = [
   { key: 'todos', label: 'Todos' },
   { key: 'activo', label: 'Activos' },
   { key: 'intermitente', label: 'Intermitentes' },
-  { key: 'retirado', label: 'Retirados' },
-  { key: 'traslado', label: 'Traslados' },
   { key: 'ofs', label: 'OFS' },
+  { key: 'traslado', label: 'Traslados' },
+  { key: 'retirado', label: 'Retirados' },
 ];
+
+const ESTADO_SORT_ORDER = {
+  activo: 0,
+  intermitente: 1,
+  ofs: 2,
+  traslado: 3,
+  retirado: 4,
+};
+
+function compareHistorialHermanos(a, b) {
+  const orderA = Object.prototype.hasOwnProperty.call(ESTADO_SORT_ORDER, a?.estadoActual)
+    ? ESTADO_SORT_ORDER[a.estadoActual]
+    : 99;
+  const orderB = Object.prototype.hasOwnProperty.call(ESTADO_SORT_ORDER, b?.estadoActual)
+    ? ESTADO_SORT_ORDER[b.estadoActual]
+    : 99;
+  if (orderA !== orderB) return orderA - orderB;
+
+  const nameA = [a?.nombres, a?.apellidoPaterno, a?.apellidoMaterno].filter(Boolean).join(' ').trim();
+  const nameB = [b?.nombres, b?.apellidoPaterno, b?.apellidoMaterno].filter(Boolean).join(' ').trim();
+  return nameA.localeCompare(nameB, 'es', { sensitivity: 'base', numeric: true });
+}
 
 const SearchIcon = () => (
   <svg
@@ -178,7 +200,7 @@ const HistorialHermanosView = ({ user }) => {
         `${item.dni || ''} ${item.nombres || ''} ${item.apellidoPaterno || ''} ${item.apellidoMaterno || ''} ${item.email || ''} ${item.telefono || ''} ${item.parroquia || ''} ${item.username || ''}`
       );
       return hay.includes(term);
-    });
+    }).sort(compareHistorialHermanos);
   }, [items, estadoFilter, etapaFilter, cuentaFilter, searchTerm]);
 
   const counts = useMemo(() => {
