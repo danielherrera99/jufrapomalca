@@ -1,8 +1,39 @@
-import React, { useState, useEffect } from 'react';
-import api from '../../config/api';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import Swal from 'sweetalert2';
+import {
+  ExternalLink,
+  Globe,
+  RotateCcw,
+  Save,
+  Smartphone,
+  Upload,
+} from 'lucide-react';
+import api, { getImageUrl } from '../../config/api';
+import { useFraternidad, POMALCA_ID } from '../../context/FraternidadContext';
 import HeroSlidesManager from '../HeroSlidesManager';
 
 const WebConfigView = () => {
+  const storedUser = useMemo(() => {
+    try {
+      return JSON.parse(localStorage.getItem('user') || 'null');
+    } catch {
+      return null;
+    }
+  }, []);
+
+  const { selectedFraternidadId, activeFraternidad, fraternidades } = useFraternidad();
+
+  const headerFratTitle = useMemo(() => {
+    if (selectedFraternidadId === 'all-peru' || selectedFraternidadId === 'all') {
+      return 'JUFRA Perú';
+    }
+    if (activeFraternidad?.nombre) return activeFraternidad.nombre;
+    const found = (fraternidades || []).find(
+      (f) => f.id === (selectedFraternidadId || storedUser?.fraternidadId)
+    );
+    return found?.nombre || (selectedFraternidadId === POMALCA_ID ? 'JUFRA Pomalca' : 'JUFRA');
+  }, [selectedFraternidadId, activeFraternidad, fraternidades, storedUser]);
+
   const [loading, setLoading] = useState(false);
   const [config, setConfig] = useState({
     heroTitle: '',
@@ -33,63 +64,74 @@ const WebConfigView = () => {
     promoBotonLink: '',
     appApkUrl: '',
     appVersion: 'v1.0.0',
-    heroEstilo: 'carrusel'
+    heroEstilo: 'carrusel',
   });
   const [selectedPromoFile, setSelectedPromoFile] = useState(null);
-  const [promoPreviewUrl, setPromoPreviewUrl] = useState(null);
+  const [promoPreviewUrl, setPromoPreviewUrl] = useState('');
 
   const convertToDirectDownloadLink = (url) => {
     if (!url) return '';
     const trimmed = url.trim();
-
-    // 1. Detección automática de Google Drive
-    // Formatos: https://drive.google.com/file/d/FILE_ID/view o id=FILE_ID
-    const driveMatch = trimmed.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) || trimmed.match(/id=([a-zA-Z0-9_-]+)/);
+    const driveMatch =
+      trimmed.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) || trimmed.match(/id=([a-zA-Z0-9_-]+)/);
     if (driveMatch && driveMatch[1]) {
-      const fileId = driveMatch[1];
-      return `https://drive.google.com/uc?export=download&id=${fileId}&confirm=t`;
+      return `https://drive.google.com/uc?export=download&id=${driveMatch[1]}&confirm=t`;
     }
-
-    // 2. Detección de Dropbox: cambiar dl=0 a dl=1
     if (trimmed.includes('dropbox.com') && trimmed.includes('dl=0')) {
       return trimmed.replace('dl=0', 'dl=1');
     }
-
     return trimmed;
   };
 
   const handleApkUrlChange = (e) => {
-    const rawVal = e.target.value;
-    const converted = convertToDirectDownloadLink(rawVal);
-    setConfig(prev => ({ ...prev, appApkUrl: converted }));
+    const converted = convertToDirectDownloadLink(e.target.value);
+    setConfig((prev) => ({ ...prev, appApkUrl: converted }));
   };
 
-  useEffect(() => {
-    fetchConfig();
-  }, []);
-
-  const fetchConfig = async () => {
+  const fetchConfig = useCallback(async () => {
     setLoading(true);
     try {
       const res = await api.get('/web-config');
-      if (res.data.success) {
-        const data = res.data.data;
-        setConfig({
-          ...config,
+      if (res.data?.success) {
+        const data = res.data.data || {};
+        setConfig((prev) => ({
+          ...prev,
           ...data,
-          promoActiva: data.promoActiva || false
-        });
-        if (data.promoImagenUrl) setPromoPreviewUrl(data.promoImagenUrl);
+          promoActiva: Boolean(data.promoActiva),
+        }));
+        if (data.promoImagenUrl) {
+          setPromoPreviewUrl(data.promoImagenUrl);
+        }
       }
     } catch (err) {
       console.error('Error al cargar config web:', err);
     } finally {
       setLoading(false);
     }
+  }, []);
+
+  useEffect(() => {
+    fetchConfig();
+  }, [fetchConfig]);
+
+  const handleRestoreBase = async () => {
+    const confirm = await Swal.fire({
+      title: '¿Recargar últimos datos guardados?',
+      text: 'Se descartarán cambios no guardados en el formulario.',
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonColor: '#c2410c',
+      cancelButtonColor: '#6b5e54',
+      confirmButtonText: 'Recargar',
+      cancelButtonText: 'Cancelar',
+    });
+    if (!confirm.isConfirmed) return;
+    setSelectedPromoFile(null);
+    await fetchConfig();
   };
 
   const handleFileChange = (e) => {
-    const file = e.target.files[0];
+    const file = e.target.files?.[0];
     if (file) {
       setSelectedPromoFile(file);
       setPromoPreviewUrl(URL.createObjectURL(file));
@@ -101,8 +143,10 @@ const WebConfigView = () => {
     setLoading(true);
     try {
       const formData = new FormData();
-      Object.keys(config).forEach(key => {
-        formData.append(key, config[key]);
+      Object.keys(config).forEach((key) => {
+        if (config[key] !== undefined && config[key] !== null) {
+          formData.append(key, config[key]);
+        }
       });
 
       if (selectedPromoFile) {
@@ -110,67 +154,183 @@ const WebConfigView = () => {
       }
 
       const res = await api.put('/web-config', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' }
+        headers: { 'Content-Type': 'multipart/form-data' },
       });
-      if (res.data.success) {
-        alert('¡Configuración guardada! Los cambios ya son visibles en la web pública.');
+      if (res.data?.success) {
         setSelectedPromoFile(null);
-        fetchConfig();
+        await fetchConfig();
+        Swal.fire({
+          icon: 'success',
+          title: 'Configuración guardada',
+          text: 'Los cambios ya son visibles en la web pública.',
+          timer: 1800,
+          showConfirmButton: false,
+        });
       }
     } catch (err) {
-      alert('Error al guardar: ' + err.message);
+      Swal.fire({
+        icon: 'error',
+        title: 'Error al guardar',
+        text: err.response?.data?.message || err.message,
+        confirmButtonColor: '#c2410c',
+      });
     } finally {
       setLoading(false);
     }
   };
 
-  return (
-    <div className="animate-fade" style={{ maxWidth: '900px', margin: '0 auto' }}>
-      <div className="glass-card" style={{ padding: '2.5rem' }}>
-        <h2 style={{ fontSize: '1.8rem', color: 'var(--primary)', marginBottom: '0.5rem' }}>🌐 Control de Contenido Web</h2>
-        <p style={{ color: 'var(--text-muted)', marginBottom: '1.5rem' }}>
-          Desde aquí puedes cambiar el diseño de la portada, los slides del carrusel y los textos públicos.
-        </p>
+  const resolvedPromoImg = promoPreviewUrl
+    ? promoPreviewUrl.startsWith('blob:') || promoPreviewUrl.startsWith('/')
+      ? promoPreviewUrl
+      : getImageUrl(promoPreviewUrl)
+    : '';
 
-        {/* Gestor independiente de slides del carrusel */}
+  return (
+    <div style={{ width: '100%', maxWidth: '960px', margin: '0 auto' }}>
+      <div
+        style={{
+          backgroundColor: '#ffffff',
+          border: '1px solid #e8dfd6',
+          borderRadius: '18px',
+          padding: '28px 30px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '22px',
+        }}
+      >
+        {/* ── CABECERA ── */}
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            justifyContent: 'space-between',
+            alignItems: 'flex-start',
+            gap: '14px',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
+            <div
+              style={{
+                width: '38px',
+                height: '38px',
+                borderRadius: '999px',
+                backgroundColor: '#eff6ff',
+                color: '#0369a1',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+                marginTop: '2px',
+              }}
+            >
+              <Globe size={19} />
+            </div>
+            <div>
+              <h1
+                style={{
+                  margin: 0,
+                  fontSize: '1.5rem',
+                  fontWeight: 800,
+                  color: '#1c140f',
+                  letterSpacing: '-0.02em',
+                }}
+              >
+                Control de Contenido Web
+              </h1>
+              <p style={{ margin: '4px 0 0', fontSize: '0.85rem', color: '#6b5e54' }}>
+                Desde aquí puedes cambiar el diseño de la portada, los slides del carrusel y los textos públicos de {headerFratTitle}.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleRestoreBase}
+            disabled={loading}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '7px',
+              padding: '8px 14px',
+              borderRadius: '10px',
+              border: '1px solid #e4dbd2',
+              backgroundColor: '#ffffff',
+              color: '#3f342c',
+              fontSize: '0.79rem',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            <RotateCcw size={14} />
+            <span>Restaurar base</span>
+          </button>
+        </div>
+
+        {/* ── GESTOR DE SLIDES DEL CARRUSEL PRINCIPAL ── */}
         <HeroSlidesManager />
 
-        <form onSubmit={handleSubmit}>
-          <section style={{ marginBottom: '2.25rem' }}>
-            <h3 style={{ color: 'var(--secondary)', borderBottom: '1px solid var(--border)', paddingBottom: '0.5rem', marginBottom: '1rem' }}>Estilo de Portada Principal</h3>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '12px' }}>
+        {/* ── FORMULARIO DE CONFIGURACIÓN GENERAL ── */}
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '28px' }}>
+          {/* Estilo de Portada Principal */}
+          <section>
+            <h3 style={sectionHeadingStyle}>Estilo de Portada Principal</h3>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+                gap: '12px',
+              }}
+            >
               {[
                 {
                   id: 'carrusel',
                   title: 'Carrusel Pantalla Completa',
-                  desc: 'Imágenes a alto completo con menú transparente arriba (Nuevo).'
+                  desc: 'Imágenes a alto completo con menú transparente arriba (Nuevo).',
                 },
                 {
                   id: 'editorial',
                   title: 'Editorial Clásico',
-                  desc: 'Cabecera crema de 2 columnas con tarjeta franciscana.'
-                }
+                  desc: 'Cabecera crema de 2 columnas con tarjeta franciscana.',
+                },
               ].map((opt) => {
                 const selected = (config.heroEstilo || 'carrusel') === opt.id;
                 return (
                   <button
                     key={opt.id}
                     type="button"
-                    onClick={() => setConfig({ ...config, heroEstilo: opt.id })}
+                    onClick={() => setConfig((p) => ({ ...p, heroEstilo: opt.id }))}
                     style={{
                       textAlign: 'left',
                       padding: '14px 16px',
                       borderRadius: '12px',
-                      border: selected ? '2px solid #c2410c' : '1px solid #e4dbd2',
-                      backgroundColor: selected ? '#fff7ed' : '#ffffff',
+                      border: selected ? '1.5px solid #c2410c' : '1px solid #e4dbd2',
+                      backgroundColor: selected ? '#fffaf6' : '#ffffff',
                       cursor: 'pointer',
                     }}
                   >
-                    <div style={{ fontWeight: 700, fontSize: '0.92rem', color: '#1c140f' }}>
-                      {selected ? '● ' : '○ '}
-                      {opt.title}
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        fontWeight: 700,
+                        fontSize: '0.9rem',
+                        color: '#1c140f',
+                      }}
+                    >
+                      <span
+                        style={{
+                          width: '14px',
+                          height: '14px',
+                          borderRadius: '999px',
+                          border: selected ? '4px solid #c2410c' : '1.5px solid #9a8d82',
+                          boxSizing: 'border-box',
+                          flexShrink: 0,
+                        }}
+                      />
+                      <span>{opt.title}</span>
                     </div>
-                    <div style={{ fontSize: '0.79rem', color: '#6b5e54', marginTop: '4px' }}>
+                    <div style={{ fontSize: '0.78rem', color: '#6b5e54', marginTop: '5px', paddingLeft: '22px' }}>
                       {opt.desc}
                     </div>
                   </button>
@@ -179,349 +339,557 @@ const WebConfigView = () => {
             </div>
           </section>
 
-          <section style={{ marginBottom: '3rem' }}>
-            <h3 style={{ color: 'var(--secondary)', borderBottom: '1px solid var(--border)', paddingBottom: '0.5rem', marginBottom: '1.5rem' }}>Cabecera Principal (Hero)</h3>
-            <div className="input-group">
-              <label>Título de Bienvenida:</label>
-              <input 
-                type="text" 
-                value={config.heroTitle} 
-                onChange={e => setConfig({...config, heroTitle: e.target.value})} 
-                placeholder="Ej: Juventud Franciscana en el Perú"
+          {/* Cabecera Principal */}
+          <section style={sectionStackStyle}>
+            <h3 style={sectionHeadingStyle}>Cabecera Principal (Hero)</h3>
+            <div>
+              <label style={labelStyle}>Título de Bienvenida:</label>
+              <input
+                type="text"
+                style={inputStyle}
+                value={config.heroTitle || ''}
+                onChange={(e) => setConfig((p) => ({ ...p, heroTitle: e.target.value }))}
+                placeholder="Ej: Juventud Franciscana - Pomalca"
               />
             </div>
-            <div className="input-group">
-              <label>Subtítulo / Lema:</label>
-              <textarea 
-                value={config.heroSubtitle} 
-                onChange={e => setConfig({...config, heroSubtitle: e.target.value})} 
-                style={{ minHeight: '80px' }}
-              />
-            </div>
-          </section>
-
-          <section style={{ marginBottom: '3rem' }}>
-            <h3 style={{ color: 'var(--secondary)', borderBottom: '1px solid var(--border)', paddingBottom: '0.5rem', marginBottom: '1.5rem' }}>Misión, Visión y Valores</h3>
-            <div className="input-group">
-              <label>Misión (Espiritualidad):</label>
-              <textarea 
-                value={config.mision} 
-                onChange={e => setConfig({...config, mision: e.target.value})} 
-                style={{ minHeight: '100px' }}
-              />
-            </div>
-            <div className="input-group">
-              <label>Visión (Formación):</label>
-              <textarea 
-                value={config.vision} 
-                onChange={e => setConfig({...config, vision: e.target.value})} 
-                style={{ minHeight: '100px' }}
-              />
-            </div>
-            <div className="input-group">
-              <label>Valores (Fraternidad):</label>
-              <textarea 
-                value={config.valores} 
-                onChange={e => setConfig({...config, valores: e.target.value})} 
-                style={{ minHeight: '100px' }}
+            <div>
+              <label style={labelStyle}>Subtítulo / Lema:</label>
+              <textarea
+                rows={2}
+                style={{ ...inputStyle, minHeight: '72px', resize: 'vertical' }}
+                value={config.heroSubtitle || ''}
+                onChange={(e) => setConfig((p) => ({ ...p, heroSubtitle: e.target.value }))}
               />
             </div>
           </section>
 
-          <section style={{ marginBottom: '3rem' }}>
-            <h3 style={{ color: 'var(--secondary)', borderBottom: '1px solid var(--border)', paddingBottom: '0.5rem', marginBottom: '1.5rem' }}>Familia Franciscana (Sección en Inicio)</h3>
-            <div className="input-group">
-              <label>Título (Sección JUFRA):</label>
-              <input 
-                type="text" 
-                value={config.familiaTitulo} 
-                onChange={e => setConfig({...config, familiaTitulo: e.target.value})} 
-                placeholder="Ej: Fraternidad OFS Santa Isabel de Hungría"
+          {/* Misión, Visión y Valores */}
+          <section style={sectionStackStyle}>
+            <h3 style={sectionHeadingStyle}>Misión, Visión y Valores</h3>
+            <div>
+              <label style={labelStyle}>Misión (Espiritualidad):</label>
+              <textarea
+                rows={3}
+                style={{ ...inputStyle, minHeight: '84px', resize: 'vertical' }}
+                value={config.mision || ''}
+                onChange={(e) => setConfig((p) => ({ ...p, mision: e.target.value }))}
               />
             </div>
-            <div className="input-group">
-              <label>Descripción corta:</label>
-              <textarea 
-                value={config.familiaDescripcion} 
-                onChange={e => setConfig({...config, familiaDescripcion: e.target.value})} 
-                style={{ minHeight: '80px' }}
+            <div>
+              <label style={labelStyle}>Visión (Formación):</label>
+              <textarea
+                rows={3}
+                style={{ ...inputStyle, minHeight: '84px', resize: 'vertical' }}
+                value={config.vision || ''}
+                onChange={(e) => setConfig((p) => ({ ...p, vision: e.target.value }))}
+              />
+            </div>
+            <div>
+              <label style={labelStyle}>Valores (Fraternidad):</label>
+              <textarea
+                rows={3}
+                style={{ ...inputStyle, minHeight: '84px', resize: 'vertical' }}
+                value={config.valores || ''}
+                onChange={(e) => setConfig((p) => ({ ...p, valores: e.target.value }))}
+              />
+            </div>
+          </section>
+
+          {/* Familia Franciscana */}
+          <section style={sectionStackStyle}>
+            <h3 style={sectionHeadingStyle}>Familia Franciscana (Sección en Inicio)</h3>
+            <div>
+              <label style={labelStyle}>Título (Sección JUFRA):</label>
+              <input
+                type="text"
+                style={inputStyle}
+                value={config.familiaTitulo || ''}
+                onChange={(e) => setConfig((p) => ({ ...p, familiaTitulo: e.target.value }))}
+                placeholder="Ej: Las Tres Ramas de la Familia Franciscana"
+              />
+            </div>
+            <div>
+              <label style={labelStyle}>Descripción corta:</label>
+              <textarea
+                rows={3}
+                style={{ ...inputStyle, minHeight: '78px', resize: 'vertical' }}
+                value={config.familiaDescripcion || ''}
+                onChange={(e) => setConfig((p) => ({ ...p, familiaDescripcion: e.target.value }))}
                 placeholder="Describe la relación con la OFS..."
               />
             </div>
           </section>
 
-          <section style={{ marginBottom: '3rem' }}>
-            <h3 style={{ color: 'var(--secondary)', borderBottom: '1px solid var(--border)', paddingBottom: '0.5rem', marginBottom: '1.5rem' }}>Cita Inspiradora</h3>
-            <div className="input-group">
-              <label>Frase destacada:</label>
-              <textarea 
-                value={config.fraseInspiradora} 
-                onChange={e => setConfig({...config, fraseInspiradora: e.target.value})} 
-                style={{ minHeight: '60px', fontStyle: 'italic' }}
+          {/* Cita Inspiradora */}
+          <section style={sectionStackStyle}>
+            <h3 style={sectionHeadingStyle}>Cita Inspiradora</h3>
+            <div>
+              <label style={labelStyle}>Frase destacada:</label>
+              <textarea
+                rows={2}
+                style={{ ...inputStyle, minHeight: '66px', resize: 'vertical' }}
+                value={config.fraseInspiradora || ''}
+                onChange={(e) => setConfig((p) => ({ ...p, fraseInspiradora: e.target.value }))}
               />
             </div>
-            <div className="input-group">
-              <label>Autor de la frase:</label>
-              <input 
-                type="text" 
-                value={config.autorFrase} 
-                onChange={e => setConfig({...config, autorFrase: e.target.value})} 
+            <div>
+              <label style={labelStyle}>Autor de la frase:</label>
+              <input
+                type="text"
+                style={inputStyle}
+                value={config.autorFrase || ''}
+                onChange={(e) => setConfig((p) => ({ ...p, autorFrase: e.target.value }))}
               />
             </div>
           </section>
 
-          <section style={{ marginBottom: '3rem' }}>
-            <h3 style={{ color: 'var(--secondary)', borderBottom: '1px solid var(--border)', paddingBottom: '0.5rem', marginBottom: '1.5rem' }}>Información de Contacto</h3>
-            <div className="row" style={{ gap: '1rem' }}>
-              <div className="col">
-                <div className="input-group">
-                  <label>Email:</label>
-                  <input 
-                    type="email" 
-                    value={config.emailContacto} 
-                    onChange={e => setConfig({...config, emailContacto: e.target.value})} 
-                  />
-                </div>
-              </div>
-              <div className="col">
-                <div className="input-group">
-                  <label>WhatsApp:</label>
-                  <input 
-                    type="text" 
-                    value={config.telefonoContacto} 
-                    onChange={e => setConfig({...config, telefonoContacto: e.target.value})} 
-                  />
-                </div>
-              </div>
-            </div>
-            <div className="input-group" style={{ marginTop: '1rem' }}>
-              <label>Ubicación exacta en Mapa (Pin):</label>
-              <input 
-                type="text" 
-                value={config.mapQuery} 
-                onChange={e => setConfig({...config, mapQuery: e.target.value})} 
-                placeholder="Ej: Parroquia San Juan Maria Vianney, Pomalca"
-              />
-              <small style={{ color: 'var(--text-muted)' }}>Tip: Escribe el nombre del lugar o coordenadas para mover el pin.</small>
-            </div>
-          </section>
-
-          <section style={{ marginBottom: '3rem' }}>
-            <h3 style={{ color: 'var(--secondary)', borderBottom: '1px solid var(--border)', paddingBottom: '0.5rem', marginBottom: '1.5rem' }}>Banner Promocional (Popup Flotante)</h3>
-            <p style={{ color: 'var(--text-muted)', marginBottom: '1rem' }}>Configura el anuncio que aparece al entrar a la página (solo se muestra 1 vez por sesión).</p>
-            
-            <div className="input-group" style={{ marginBottom: '1.5rem' }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontWeight: 'bold' }}>
-                <input 
-                  type="checkbox" 
-                  checked={config.promoActiva} 
-                  onChange={e => setConfig({...config, promoActiva: e.target.checked})} 
-                  style={{ width: '20px', height: '20px' }}
+          {/* Información de Contacto */}
+          <section style={sectionStackStyle}>
+            <h3 style={sectionHeadingStyle}>Información de Contacto</h3>
+            <div style={twoColGridStyle}>
+              <div>
+                <label style={labelStyle}>Email:</label>
+                <input
+                  type="email"
+                  style={inputStyle}
+                  value={config.emailContacto || ''}
+                  onChange={(e) => setConfig((p) => ({ ...p, emailContacto: e.target.value }))}
                 />
-                Activar Banner Promocional
-              </label>
+              </div>
+              <div>
+                <label style={labelStyle}>WhatsApp:</label>
+                <input
+                  type="text"
+                  style={inputStyle}
+                  value={config.telefonoContacto || ''}
+                  onChange={(e) => setConfig((p) => ({ ...p, telefonoContacto: e.target.value }))}
+                />
+              </div>
             </div>
+            <div>
+              <label style={labelStyle}>Ubicación exacta en Mapa (Pin):</label>
+              <input
+                type="text"
+                style={inputStyle}
+                value={config.mapQuery || ''}
+                onChange={(e) => setConfig((p) => ({ ...p, mapQuery: e.target.value }))}
+                placeholder="Ej: Parroquia María del Perpetuo Socorro, Pomalca, Chiclayo"
+              />
+              <span style={{ display: 'block', marginTop: '5px', fontSize: '0.74rem', color: '#78716c' }}>
+                Tip: Escribe el nombre del lugar o coordenadas para mover el pin.
+              </span>
+            </div>
+          </section>
 
-            <div className="row" style={{ gap: '1rem', display: 'flex', flexWrap: 'wrap' }}>
-              <div className="col" style={{ flex: 1, minWidth: '250px' }}>
-                <div className="input-group">
-                  <label>Título del Anuncio:</label>
-                  <input 
-                    type="text" 
-                    value={config.promoTitulo} 
-                    onChange={e => setConfig({...config, promoTitulo: e.target.value})} 
-                    placeholder="Ej: ¡Gran Bingo Franciscano!"
+          {/* Banner Promocional (Popup Flotante) */}
+          <section style={sectionStackStyle}>
+            <h3 style={sectionHeadingStyle}>Banner Promocional (Popup Flotante)</h3>
+            <p style={{ margin: 0, fontSize: '0.8rem', color: '#6b5e54' }}>
+              Configura el anuncio que aparece al entrar a la página (solo se muestra 1 vez por sesión).
+            </p>
+
+            <label
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '9px',
+                cursor: 'pointer',
+                fontWeight: 700,
+                fontSize: '0.86rem',
+                color: '#1c140f',
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={Boolean(config.promoActiva)}
+                onChange={(e) => setConfig((p) => ({ ...p, promoActiva: e.target.checked }))}
+                style={{ width: '16px', height: '16px', accentColor: '#c2410c' }}
+              />
+              <span>Activar Banner Promocional</span>
+            </label>
+
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+                gap: '18px',
+                alignItems: 'start',
+              }}
+            >
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                <div>
+                  <label style={labelStyle}>Título del Anuncio:</label>
+                  <input
+                    type="text"
+                    style={inputStyle}
+                    value={config.promoTitulo || ''}
+                    onChange={(e) => setConfig((p) => ({ ...p, promoTitulo: e.target.value }))}
+                    placeholder="Ej: ¡ACCEDE A TU CERTIFICADO!"
                   />
                 </div>
-                <div className="input-group">
-                  <label>Descripción corta:</label>
-                  <textarea 
-                    value={config.promoDescripcion} 
-                    onChange={e => setConfig({...config, promoDescripcion: e.target.value})} 
-                    style={{ minHeight: '80px' }}
+
+                <div>
+                  <label style={labelStyle}>Descripción corta:</label>
+                  <textarea
+                    rows={3}
+                    style={{ ...inputStyle, minHeight: '80px', resize: 'vertical' }}
+                    value={config.promoDescripcion || ''}
+                    onChange={(e) => setConfig((p) => ({ ...p, promoDescripcion: e.target.value }))}
                     placeholder="Describe la actividad..."
                   />
                 </div>
-                <div className="row" style={{ gap: '1rem', display: 'flex' }}>
-                  <div className="col" style={{ flex: 1 }}>
-                    <div className="input-group">
-                      <label>Texto del Botón:</label>
-                      <input 
-                        type="text" 
-                        value={config.promoBotonTexto} 
-                        onChange={e => setConfig({...config, promoBotonTexto: e.target.value})} 
-                        placeholder="Ej: Saber más"
-                      />
-                    </div>
+
+                <div style={twoColGridStyle}>
+                  <div>
+                    <label style={labelStyle}>Texto del Botón:</label>
+                    <input
+                      type="text"
+                      style={inputStyle}
+                      value={config.promoBotonTexto || ''}
+                      onChange={(e) => setConfig((p) => ({ ...p, promoBotonTexto: e.target.value }))}
+                      placeholder="Ej: ¡Inscríbete!"
+                    />
                   </div>
-                  <div className="col" style={{ flex: 1 }}>
-                    <div className="input-group">
-                      <label>Enlace del Botón:</label>
-                      <input 
-                        type="text" 
-                        value={config.promoBotonLink} 
-                        onChange={e => setConfig({...config, promoBotonLink: e.target.value})} 
-                        placeholder="Ej: /celebraciones o URL externa"
-                      />
-                    </div>
+                  <div>
+                    <label style={labelStyle}>Enlace del Botón:</label>
+                    <input
+                      type="text"
+                      style={inputStyle}
+                      value={config.promoBotonLink || ''}
+                      onChange={(e) => setConfig((p) => ({ ...p, promoBotonLink: e.target.value }))}
+                      placeholder="Ej: /campana"
+                    />
                   </div>
                 </div>
               </div>
-              
-              <div className="col" style={{ flex: 1, minWidth: '250px' }}>
-                <div className="input-group">
-                  <label>Imagen del Flyer (Recomendado: Cuadrada o Vertical):</label>
-                  {promoPreviewUrl && (
-                    <div style={{ marginBottom: '1rem', textAlign: 'center' }}>
-                      <img 
-                        src={promoPreviewUrl.startsWith('blob:') ? promoPreviewUrl : api.defaults.baseURL.replace('/api', '') + '/' + promoPreviewUrl} 
-                        alt="Preview" 
-                        style={{ maxWidth: '100%', maxHeight: '200px', borderRadius: '12px', boxShadow: '0 4px 6px rgba(0,0,0,0.1)' }} 
-                        onError={(e) => { e.target.src = promoPreviewUrl; }}
-                      />
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                <label style={{ ...labelStyle, marginBottom: 0 }}>
+                  Imagen del Flyer (Recomendado: Cuadrada o Vertical):
+                </label>
+
+                <div
+                  style={{
+                    borderRadius: '14px',
+                    border: '1px solid #ece3da',
+                    backgroundColor: '#faf7f4',
+                    padding: '14px',
+                    display: 'flex',
+                    justifyContent: 'center',
+                  }}
+                >
+                  {resolvedPromoImg ? (
+                    <img
+                      src={resolvedPromoImg}
+                      alt="Flyer promocional"
+                      onError={(e) => {
+                        e.currentTarget.style.display = 'none';
+                      }}
+                      style={{
+                        maxWidth: '100%',
+                        maxHeight: '210px',
+                        borderRadius: '12px',
+                        objectFit: 'contain',
+                      }}
+                    />
+                  ) : (
+                    <div
+                      style={{
+                        width: '180px',
+                        borderRadius: '14px',
+                        backgroundColor: '#f3ede4',
+                        border: '1px solid #e4dbd2',
+                        overflow: 'hidden',
+                        textAlign: 'center',
+                        paddingBottom: '12px',
+                      }}
+                    >
+                      <svg viewBox="0 0 200 85" style={{ width: '100%', display: 'block', backgroundColor: '#f8f4ee' }}>
+                        <circle cx="155" cy="30" r="22" fill="#f59e0b" />
+                        <path d="M0 70 Q70 50 140 72 T200 66 L200 85 L0 85 Z" fill="#d97706" fillOpacity="0.85" />
+                        <rect x="42" y="20" width="28" height="6" rx="1.5" fill="#4a2b17" />
+                        <rect x="53" y="20" width="6" height="32" rx="1.5" fill="#4a2b17" />
+                      </svg>
+                      <div style={{ padding: '8px 10px 0' }}>
+                        <div style={{ fontSize: '0.62rem', fontWeight: 700, color: '#9a3412', letterSpacing: '0.05em' }}>
+                          SAN FRANCISCO DE ASÍS
+                        </div>
+                        <div style={{ fontSize: '0.74rem', fontWeight: 800, color: '#1c140f', marginTop: '3px' }}>
+                          {config.promoTitulo || '¡NOVEDADES JUFRA!'}
+                        </div>
+                        <div style={{ fontSize: '0.66rem', color: '#6b5e54', marginTop: '3px' }}>
+                          {config.promoDescripcion || 'Vista previa del anuncio.'}
+                        </div>
+                        <div
+                          style={{
+                            marginTop: '8px',
+                            padding: '5px 10px',
+                            borderRadius: '7px',
+                            backgroundColor: '#c2410c',
+                            color: '#ffffff',
+                            fontSize: '0.68rem',
+                            fontWeight: 700,
+                          }}
+                        >
+                          {config.promoBotonTexto || 'Ver más'}
+                        </div>
+                      </div>
                     </div>
                   )}
-                  <input 
-                    type="file" 
-                    accept="image/*"
-                    onChange={handleFileChange}
-                    style={{ padding: '0.5rem', background: '#f8f9fa' }}
-                  />
+                </div>
+
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '10px',
+                    padding: '8px 12px',
+                    borderRadius: '10px',
+                    border: '1px solid #e4dbd2',
+                    backgroundColor: '#ffffff',
+                  }}
+                >
+                  <label
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      padding: '6px 12px',
+                      borderRadius: '8px',
+                      border: '1px solid #e4dbd2',
+                      backgroundColor: '#f6f2ed',
+                      color: '#2c1e16',
+                      fontSize: '0.78rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    <Upload size={13} />
+                    <span>Seleccionar archivo</span>
+                    <input type="file" accept="image/*" hidden onChange={handleFileChange} />
+                  </label>
+                  <span style={{ fontSize: '0.77rem', color: '#6b5e54' }}>
+                    {selectedPromoFile?.name || 'Sin archivos seleccionados'}
+                  </span>
                 </div>
               </div>
             </div>
           </section>
 
-          <section style={{ marginBottom: '3rem' }}>
-            <h3 style={{ color: 'var(--secondary)', borderBottom: '1px solid var(--border)', paddingBottom: '0.5rem', marginBottom: '1.5rem' }}>Redes Sociales de la JUFRA</h3>
-            <div className="row" style={{ gap: '1rem', display: 'flex', flexWrap: 'wrap' }}>
-              <div className="col" style={{ flex: 1, minWidth: '200px' }}>
-                <div className="input-group">
-                  <label>Enlace de Facebook:</label>
-                  <input 
-                    type="url" 
-                    value={config.facebookUrl || ''} 
-                    onChange={e => setConfig({...config, facebookUrl: e.target.value})} 
-                    placeholder="Ej: https://facebook.com/jufra.pomalca"
-                  />
-                </div>
+          {/* Redes Sociales */}
+          <section style={sectionStackStyle}>
+            <h3 style={sectionHeadingStyle}>Redes Sociales de la JUFRA</h3>
+            <div style={twoColGridStyle}>
+              <div>
+                <label style={labelStyle}>Enlace de Facebook:</label>
+                <input
+                  type="url"
+                  style={inputStyle}
+                  value={config.facebookUrl || ''}
+                  onChange={(e) => setConfig((p) => ({ ...p, facebookUrl: e.target.value }))}
+                  placeholder="Ej: https://facebook.com/jufra.pomalca"
+                />
               </div>
-              <div className="col" style={{ flex: 1, minWidth: '200px' }}>
-                <div className="input-group">
-                  <label>Enlace de Instagram:</label>
-                  <input 
-                    type="url" 
-                    value={config.instagramUrl || ''} 
-                    onChange={e => setConfig({...config, instagramUrl: e.target.value})} 
-                    placeholder="Ej: https://instagram.com/jufra.pomalca"
-                  />
-                </div>
+              <div>
+                <label style={labelStyle}>Enlace de Instagram:</label>
+                <input
+                  type="url"
+                  style={inputStyle}
+                  value={config.instagramUrl || ''}
+                  onChange={(e) => setConfig((p) => ({ ...p, instagramUrl: e.target.value }))}
+                  placeholder="Ej: https://instagram.com/jufra_pomalca"
+                />
               </div>
-            </div>
-            <div className="row" style={{ gap: '1rem', display: 'flex', flexWrap: 'wrap', marginTop: '1rem' }}>
-              <div className="col" style={{ flex: 1, minWidth: '200px' }}>
-                <div className="input-group">
-                  <label>Enlace de WhatsApp (wa.me o chat):</label>
-                  <input 
-                    type="url" 
-                    value={config.whatsappUrl || ''} 
-                    onChange={e => setConfig({...config, whatsappUrl: e.target.value})} 
-                    placeholder="Ej: https://wa.me/51981574685"
-                  />
-                </div>
+              <div>
+                <label style={labelStyle}>Enlace de WhatsApp (wa.me o chat):</label>
+                <input
+                  type="url"
+                  style={inputStyle}
+                  value={config.whatsappUrl || ''}
+                  onChange={(e) => setConfig((p) => ({ ...p, whatsappUrl: e.target.value }))}
+                  placeholder="Ej: https://wa.me/51..."
+                />
               </div>
-              <div className="col" style={{ flex: 1, minWidth: '200px' }}>
-                <div className="input-group">
-                  <label>Enlace de TikTok:</label>
-                  <input 
-                    type="url" 
-                    value={config.tiktokUrl || ''} 
-                    onChange={e => setConfig({...config, tiktokUrl: e.target.value})} 
-                    placeholder="Ej: https://tiktok.com/@jufra.pomalca"
-                  />
-                </div>
+              <div>
+                <label style={labelStyle}>Enlace de TikTok:</label>
+                <input
+                  type="url"
+                  style={inputStyle}
+                  value={config.tiktokUrl || ''}
+                  onChange={(e) => setConfig((p) => ({ ...p, tiktokUrl: e.target.value }))}
+                  placeholder="Ej: https://tiktok.com/@jufra.pomalca"
+                />
               </div>
-            </div>
-            <div className="row" style={{ gap: '1rem', display: 'flex', flexWrap: 'wrap', marginTop: '1rem' }}>
-              <div className="col" style={{ flex: 1, minWidth: '200px', maxWidth: '50%' }}>
-                <div className="input-group">
-                  <label>Enlace de YouTube:</label>
-                  <input 
-                    type="url" 
-                    value={config.youtubeUrl || ''} 
-                    onChange={e => setConfig({...config, youtubeUrl: e.target.value})} 
-                    placeholder="Ej: https://youtube.com/@jufrapomalca"
-                  />
-                </div>
+              <div>
+                <label style={labelStyle}>Enlace de YouTube:</label>
+                <input
+                  type="url"
+                  style={inputStyle}
+                  value={config.youtubeUrl || ''}
+                  onChange={(e) => setConfig((p) => ({ ...p, youtubeUrl: e.target.value }))}
+                  placeholder="Ej: https://youtube.com/@jufrapomalca"
+                />
               </div>
             </div>
           </section>
 
-          {/* SECCIÓN: APLICACIÓN MÓVIL (APK ANDROID) */}
-          <section style={{ marginBottom: '2.5rem', borderBottom: '1px solid var(--border)', paddingBottom: '2rem' }}>
-            <h3 style={{ color: 'var(--primary)', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span>📱</span> Aplicación Móvil (APK Android)
+          {/* Aplicación Móvil (APK Android) */}
+          <section style={sectionStackStyle}>
+            <h3 style={{ ...sectionHeadingStyle, display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Smartphone size={17} color="#c2410c" />
+              <span>Aplicación Móvil (APK Android)</span>
             </h3>
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem', marginBottom: '1.25rem' }}>
+            <p style={{ margin: 0, fontSize: '0.82rem', color: '#6b5e54', lineHeight: 1.5 }}>
               Configura el enlace de descarga oficial de la app móvil para que los jóvenes puedan instalarla en sus celulares desde la Landing Page.
             </p>
 
-            <div className="input-group" style={{ marginBottom: '1rem' }}>
-              <label style={{ fontWeight: 600 }}>Enlace de Descarga Directa del APK:</label>
-              <input 
-                type="url" 
-                value={config.appApkUrl || ''} 
+            <div>
+              <label style={labelStyle}>Enlace de Descarga Directa del APK:</label>
+              <input
+                type="url"
+                style={inputStyle}
+                value={config.appApkUrl || ''}
                 onChange={handleApkUrlChange}
                 placeholder="Ej: https://drive.google.com/file/d/... o enlace directo al archivo .apk"
               />
-              <div style={{ marginTop: '0.5rem', fontSize: '0.8rem', color: '#78716c', background: '#f5f5f4', padding: '0.65rem 0.9rem', borderRadius: '8px', lineHeight: 1.5 }}>
-                💡 <strong>Consejo Google Drive:</strong> Puedes copiar el enlace de compartir de Drive (ej. <code>https://drive.google.com/file/d/.../view</code>) y pegarlo aquí; el sistema lo detectará y convertirá automáticamente en enlace de descarga directa para que el celular lo baje como <strong>Jufra-Pomalca.apk</strong>.
+              <div
+                style={{
+                  marginTop: '10px',
+                  fontSize: '0.78rem',
+                  color: '#5a4d43',
+                  backgroundColor: '#faf7f4',
+                  border: '1px solid #ece3da',
+                  padding: '10px 14px',
+                  borderRadius: '10px',
+                  lineHeight: 1.5,
+                }}
+              >
+                <strong>Consejo Google Drive:</strong> Puedes copiar el enlace de compartir de Drive (ej.{' '}
+                <code>https://drive.google.com/file/d/.../view</code>) y pegarlo aquí; el sistema lo detectará y convertirá automáticamente en enlace de descarga directa para que el celular lo baje como{' '}
+                <strong>Jufra-Pomalca.apk</strong>.
               </div>
             </div>
 
-            <div className="row" style={{ gap: '1rem', display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end' }}>
-              <div className="col" style={{ flex: 1, minWidth: '220px' }}>
-                <div className="input-group" style={{ marginBottom: 0 }}>
-                  <label style={{ fontWeight: 600 }}>Versión de la App (Opcional):</label>
-                  <input 
-                    type="text" 
-                    value={config.appVersion || ''} 
-                    onChange={e => setConfig({...config, appVersion: e.target.value})} 
-                    placeholder="Ej: v1.0.4 o Edición Pomalca"
-                  />
-                </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: '16px' }}>
+              <div style={{ flex: '0 1 360px', width: '100%' }}>
+                <label style={labelStyle}>Versión de la App (Opcional):</label>
+                <input
+                  type="text"
+                  style={inputStyle}
+                  value={config.appVersion || ''}
+                  onChange={(e) => setConfig((p) => ({ ...p, appVersion: e.target.value }))}
+                  placeholder="Ej: v3.0.0"
+                />
               </div>
 
               {config.appApkUrl && (
-                <div className="col" style={{ flex: 1, minWidth: '200px' }}>
-                  <a 
-                    href={config.appApkUrl} 
-                    target="_blank" 
-                    rel="noopener noreferrer"
-                    className="btn btn-secondary"
-                    style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '0.65rem 1.25rem' }}
-                  >
-                    🔗 Probar Descarga
-                  </a>
-                </div>
+                <a
+                  href={config.appApkUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '7px',
+                    padding: '10px 14px',
+                    color: '#5b21b6',
+                    fontSize: '0.83rem',
+                    fontWeight: 600,
+                    textDecoration: 'none',
+                  }}
+                >
+                  <ExternalLink size={15} />
+                  <span>Probar Descarga</span>
+                </a>
               )}
             </div>
           </section>
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-            <button 
-              type="submit" 
-              className="btn btn-primary" 
-              style={{ padding: '1rem 3rem' }}
+          {/* ── PIE DE GUARDADO ── */}
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: '12px',
+              paddingTop: '18px',
+              borderTop: '1px solid #efe7de',
+            }}
+          >
+            <span style={{ fontSize: '0.78rem', color: '#78716c' }}>
+              Los cambios se aplican a la vista pública de {headerFratTitle}.
+            </span>
+
+            <button
+              type="submit"
               disabled={loading}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '8px',
+                padding: '11px 22px',
+                borderRadius: '10px',
+                border: 'none',
+                backgroundColor: '#9a3412',
+                color: '#ffffff',
+                fontSize: '0.85rem',
+                fontWeight: 600,
+                cursor: loading ? 'not-allowed' : 'pointer',
+                opacity: loading ? 0.7 : 1,
+              }}
             >
-              {loading ? 'Guardando...' : '💾 Guardar Cambios Públicos'}
+              <Save size={15} />
+              <span>{loading ? 'Guardando...' : 'Guardar Cambios Públicos'}</span>
             </button>
           </div>
         </form>
       </div>
     </div>
   );
+};
+
+const sectionHeadingStyle = {
+  margin: '0 0 14px',
+  paddingBottom: '8px',
+  borderBottom: '1px solid #efe7de',
+  fontSize: '1.02rem',
+  fontWeight: 700,
+  color: '#9a3412',
+};
+
+const sectionStackStyle = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '14px',
+};
+
+const twoColGridStyle = {
+  display: 'grid',
+  gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+  gap: '12px',
+};
+
+const labelStyle = {
+  display: 'block',
+  fontSize: '0.78rem',
+  fontWeight: 600,
+  color: '#4a3d33',
+  marginBottom: '6px',
+};
+
+const inputStyle = {
+  width: '100%',
+  padding: '10px 13px',
+  borderRadius: '10px',
+  border: '1px solid #e4dbd2',
+  backgroundColor: '#ffffff',
+  color: '#1c140f',
+  fontSize: '0.85rem',
+  outline: 'none',
+  boxSizing: 'border-box',
+  fontFamily: 'inherit',
 };
 
 export default WebConfigView;
