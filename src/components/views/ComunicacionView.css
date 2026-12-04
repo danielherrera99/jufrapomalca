@@ -1,0 +1,36 @@
+.comunicacion-page {
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.comunicacion-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.38fr) minmax(300px, 0.92fr);
+  gap: 18px;
+  align-items: start;
+}
+
+@media (max-width: 960px) {
+  .comunicacion-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.comunicacion-history-card {
+  background: #ffffff;
+  border: 1px solid #ece3da;
+  border-radius: 12px;
+  padding: 13px 15px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.comunicacion-history-card:hover {
+  border-color: #d6c6b6;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(44, 30, 22, 0.05);
+}
