@@ -1,9 +1,12 @@
 import { getImageUrl } from '../../config/api';
 import React, { useState, useEffect, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { Compass, ChevronRight } from 'lucide-react';
 import api from '../../config/api';
 import { DEPARTAMENTOS_MAPA } from '../../config/mapData';
 import SafeImage from '../SafeImage';
+import HeroCarousel from '../HeroCarousel';
+import HeroQuickModal from '../HeroQuickModal';
 
 // Datos para la sección unificada: Historia, etapas y símbolos franciscanos
 const historiaItems = [
@@ -138,7 +141,11 @@ const simbolosItems = [
 ];
 
 const LandingView = () => {
+  const navigate = useNavigate();
+  const [heroSlides, setHeroSlides] = useState([]);
+  const [quickModalSlide, setQuickModalSlide] = useState(null);
   const [config, setConfig] = useState({
+    heroEstilo: 'carrusel',
     heroTitle: 'JUFRA Pomalca',
     heroSubtitle: 'Siguiendo los pasos de San Francisco de Asís y Santa Clara...',
     mision: 'Cultivando la fe a través de la oración y el encuentro fraterno, llevando el Evangelio a la vida cotidiana.',
@@ -460,8 +467,11 @@ const LandingView = () => {
       try {
         const res = await api.get('/web-config');
         if (res.data.success) {
-          const fetchedConfig = res.data.data;
+          const fetchedConfig = res.data.data || {};
           setConfig(prev => ({ ...prev, ...fetchedConfig }));
+          if (Array.isArray(res.data.heroSlides)) {
+            setHeroSlides(res.data.heroSlides);
+          }
           
           if (fetchedConfig.promoActiva) {
             const hasSeenPromo = sessionStorage.getItem('promoVisto');
@@ -525,10 +535,75 @@ const LandingView = () => {
     return { day, month };
   };
 
+  const handleHeroTarget = (target) => {
+    const raw = (target || '').trim();
+    if (!raw || raw === 'modal-unete') {
+      setIsInterestModalOpen(true);
+      return;
+    }
+    if (raw.startsWith('#')) {
+      const section = document.getElementById(raw.slice(1));
+      if (section) {
+        const y = section.getBoundingClientRect().top + window.pageYOffset - 80;
+        window.scrollTo({ top: y, behavior: 'smooth' });
+      }
+      return;
+    }
+    if (raw.startsWith('/')) {
+      navigate(raw);
+      return;
+    }
+    if (raw.startsWith('http')) {
+      window.open(raw, '_blank', 'noopener,noreferrer');
+    }
+  };
+
+  const useCarouselHero = config.heroEstilo !== 'editorial';
+
+  const heroEssentialCards = (
+    <div className="hero-highlights-grid">
+      <div className="hero-highlight-card zoom-hover">
+        <div className="hero-card-header">
+          <span className="hero-card-label">Encuentro Semanal</span>
+          <span className="hero-card-dot" style={{ backgroundColor: '#c2410c' }} />
+        </div>
+        <h4 className="hero-card-title">Domingos · 5:00 PM</h4>
+        <p className="hero-card-subtitle">Salones de la Parroquia de Pomalca</p>
+      </div>
+
+      <div className="hero-highlight-card zoom-hover">
+        <div className="hero-card-header">
+          <span className="hero-card-label">Fundación Histórica</span>
+          <span className="hero-card-dot" style={{ backgroundColor: '#d97706' }} />
+        </div>
+        <h4 className="hero-card-title">18 de mayo, 2000</h4>
+        <p className="hero-card-subtitle">Reconocimiento oficial OFS · 2024</p>
+      </div>
+
+      <div className="hero-highlight-card zoom-hover">
+        <div className="hero-card-header">
+          <span className="hero-card-label">Etapas Formativas</span>
+          <span className="hero-card-dot" style={{ backgroundColor: '#16a34a' }} />
+        </div>
+        <h4 className="hero-card-title">3 etapas vivas</h4>
+        <p className="hero-card-subtitle">Iniciado · Aceptado · Comprometido</p>
+      </div>
+
+      <div className="hero-highlight-card zoom-hover">
+        <div className="hero-card-header">
+          <span className="hero-card-label">Comunión Nacional</span>
+          <span className="hero-card-dot" style={{ backgroundColor: '#0284c7' }} />
+        </div>
+        <h4 className="hero-card-title">JUFRA Perú</h4>
+        <p className="hero-card-subtitle">Región Norte · Diócesis de Chiclayo</p>
+      </div>
+    </div>
+  );
+
   return (
     <div className="landing-layout-wrapper">
       {/* Navegación Pública */}
-      <nav className={`landing-nav ${isScrolled ? 'scrolled' : ''}`}>
+      <nav className={`landing-nav ${useCarouselHero ? 'landing-nav--overlay' : ''} ${isScrolled ? 'scrolled' : ''}`}>
           <Link to="/" className="logo">
             JUFRA POMALCA
           </Link>
@@ -568,119 +643,110 @@ const LandingView = () => {
         </nav>
 
       <div className="landing-page animate-fade">
-        {/* Hero Section Editorial (Estilo Foto 1) */}
-        <header id="inicio" className="hero-editorial">
-          <div className="hero-editorial-grid">
-            {/* Columna Izquierda: Información Principal */}
-            <div className="hero-editorial-left">
-              <span className="hero-editorial-tagline reveal-title">
-                Fraternidad juvenil católica · Pomalca, Lambayeque
-              </span>
-              
-              <h1 className="hero-editorial-title reveal-title">
-                Juventud Franciscana <br className="hero-title-break" />
-                de Pomalca
-              </h1>
+        {useCarouselHero ? (
+          <>
+            <HeroCarousel
+              slides={heroSlides}
+              onPrimaryAction={(slide) => handleHeroTarget(slide.primaryAction)}
+              onQuickAction={(slide) => setQuickModalSlide(slide)}
+              onInfoAction={(slide) => handleHeroTarget(slide.infoTarget || '#mision')}
+            />
 
-              <p className="hero-editorial-subtitle reveal-subtitle">
-                {config.heroSubtitle && !config.heroSubtitle.endsWith('...')
-                  ? config.heroSubtitle
-                  : 'Siguiendo los pasos de San Francisco de Asís y Santa Clara, viviendo el Evangelio en fraternidad, alegría y servicio desde nuestra comunidad.'}
-              </p>
+            <section className="hero-essentials-band">
+              <div className="hero-essentials-inner">
+                <div className="hero-essentials-head">
+                  <span className="hero-essentials-heading">
+                    <Compass size={17} color="#c2410c" />
+                    <span>Lo esencial de nuestra fraternidad</span>
+                  </span>
+                  <a href="#historia" className="hero-essentials-link">
+                    <span>Ver más</span>
+                    <ChevronRight size={15} />
+                  </a>
+                </div>
+                {heroEssentialCards}
+              </div>
+            </section>
+          </>
+        ) : (
+          /* Hero Section Editorial (Estilo Foto 1) */
+          <header id="inicio" className="hero-editorial">
+            <div className="hero-editorial-grid">
+              {/* Columna Izquierda: Información Principal */}
+              <div className="hero-editorial-left">
+                <span className="hero-editorial-tagline reveal-title">
+                  Fraternidad juvenil católica · Pomalca, Lambayeque
+                </span>
+                
+                <h1 className="hero-editorial-title reveal-title">
+                  Juventud Franciscana <br className="hero-title-break" />
+                  de Pomalca
+                </h1>
 
-              <div className="hero-editorial-actions reveal-buttons">
-                <button
-                  type="button"
-                  className="hero-btn-primary zoom-hover"
-                  onClick={() => setIsInterestModalOpen(true)}
+                <p className="hero-editorial-subtitle reveal-subtitle">
+                  {config.heroSubtitle && !config.heroSubtitle.endsWith('...')
+                    ? config.heroSubtitle
+                    : 'Siguiendo los pasos de San Francisco de Asís y Santa Clara, viviendo el Evangelio en fraternidad, alegría y servicio desde nuestra comunidad.'}
+                </p>
+
+                <div className="hero-editorial-actions reveal-buttons">
+                  <button
+                    type="button"
+                    className="hero-btn-primary zoom-hover"
+                    onClick={() => setIsInterestModalOpen(true)}
+                  >
+                    <span>Únete a la fraternidad</span>
+                    <span className="hero-btn-arrow">&rarr;</span>
+                  </button>
+                  <a href="#eventos" className="hero-btn-secondary zoom-hover">
+                    Ver actividades
+                  </a>
+                </div>
+              </div>
+
+              {/* Columna Derecha: Tarjeta Gráfica Franciscana con foto comunitaria */}
+              <div className="hero-editorial-right">
+                <div 
+                  className="hero-graphic-card"
+                  style={{
+                    backgroundImage: `url('/hero_jufra_background.png')`
+                  }}
                 >
-                  <span>Únete a la fraternidad</span>
-                  <span className="hero-btn-arrow">&rarr;</span>
-                </button>
-                <a href="#eventos" className="hero-btn-secondary zoom-hover">
-                  Ver actividades
-                </a>
-              </div>
-            </div>
+                  {/* Overlay cinematográfico para contraste y legibilidad */}
+                  <div className="hero-card-photo-overlay" />
 
-            {/* Columna Derecha: Tarjeta Gráfica Franciscana con foto comunitaria */}
-            <div className="hero-editorial-right">
-              <div 
-                className="hero-graphic-card"
-                style={{
-                  backgroundImage: `url('/hero_jufra_background.png')`
-                }}
-              >
-                {/* Overlay cinematográfico para contraste y legibilidad */}
-                <div className="hero-card-photo-overlay" />
-
-                {/* Insignia TAU */}
-                <div className="hero-tau-badge">
-                  <span className="hero-tau-letter">T</span>
-                </div>
-
-                {/* Lema Franciscano */}
-                <span className="hero-paz-bien-badge">PAZ Y BIEN</span>
-
-                {/* Tarjeta Flotante: Nuestras celebraciones */}
-                <div className="hero-floating-event-card">
-                  <div className="hero-event-card-top">
-                    <span className="hero-event-label">Nuestras celebraciones</span>
-                    <span className="hero-event-time">5:00 PM</span>
+                  {/* Insignia TAU */}
+                  <div className="hero-tau-badge">
+                    <span className="hero-tau-letter">T</span>
                   </div>
-                  <h3 className="hero-event-title">Encuentro Semanal Fraterno</h3>
-                  <div className="hero-event-meta">
-                    <span className="hero-event-meta-item">
-                      <span role="img" aria-label="calendario">📅</span> Todos los domingos
-                    </span>
-                    <span className="hero-event-meta-item">
-                      <span role="img" aria-label="ubicación">📍</span> Parroquia de Pomalca
-                    </span>
+
+                  {/* Lema Franciscano */}
+                  <span className="hero-paz-bien-badge">PAZ Y BIEN</span>
+
+                  {/* Tarjeta Flotante: Nuestras celebraciones */}
+                  <div className="hero-floating-event-card">
+                    <div className="hero-event-card-top">
+                      <span className="hero-event-label">Nuestras celebraciones</span>
+                      <span className="hero-event-time">5:00 PM</span>
+                    </div>
+                    <h3 className="hero-event-title">Encuentro Semanal Fraterno</h3>
+                    <div className="hero-event-meta">
+                      <span className="hero-event-meta-item">
+                        <span role="img" aria-label="calendario">📅</span> Todos los domingos
+                      </span>
+                      <span className="hero-event-meta-item">
+                        <span role="img" aria-label="ubicación">📍</span> Parroquia de Pomalca
+                      </span>
+                    </div>
                   </div>
                 </div>
               </div>
             </div>
-          </div>
 
-          {/* Fila inferior de 4 Tarjetas de Resumen / Métricas */}
-          <div className="hero-highlights-grid">
-            <div className="hero-highlight-card zoom-hover">
-              <div className="hero-card-header">
-                <span className="hero-card-label">Encuentro Semanal</span>
-                <span className="hero-card-dot" style={{ backgroundColor: '#c2410c' }} />
-              </div>
-              <h4 className="hero-card-title">Domingos · 5:00 PM</h4>
-              <p className="hero-card-subtitle">Salones de la Parroquia de Pomalca</p>
-            </div>
-
-            <div className="hero-highlight-card zoom-hover">
-              <div className="hero-card-header">
-                <span className="hero-card-label">Fundación Histórica</span>
-                <span className="hero-card-dot" style={{ backgroundColor: '#d97706' }} />
-              </div>
-              <h4 className="hero-card-title">18 de mayo, 2000</h4>
-              <p className="hero-card-subtitle">Reconocimiento oficial OFS · 2024</p>
-            </div>
-
-            <div className="hero-highlight-card zoom-hover">
-              <div className="hero-card-header">
-                <span className="hero-card-label">Etapas Formativas</span>
-                <span className="hero-card-dot" style={{ backgroundColor: '#16a34a' }} />
-              </div>
-              <h4 className="hero-card-title">3 etapas vivas</h4>
-              <p className="hero-card-subtitle">Iniciado · Aceptado · Comprometido</p>
-            </div>
-
-            <div className="hero-highlight-card zoom-hover">
-              <div className="hero-card-header">
-                <span className="hero-card-label">Comunión Nacional</span>
-                <span className="hero-card-dot" style={{ backgroundColor: '#0284c7' }} />
-              </div>
-              <h4 className="hero-card-title">JUFRA Perú</h4>
-              <p className="hero-card-subtitle">Región Norte · Diócesis de Chiclayo</p>
-            </div>
-          </div>
-        </header>
+            {/* Fila inferior de 4 Tarjetas de Resumen / Métricas */}
+            {heroEssentialCards}
+          </header>
+        )}
 
         {/* Pilares Section */}
         <div className="features-grid-wrapper">
@@ -2397,6 +2463,11 @@ const LandingView = () => {
           </div>
         </div>
       )}
+      <HeroQuickModal
+        slide={quickModalSlide}
+        onClose={() => setQuickModalSlide(null)}
+        onCta={() => setIsInterestModalOpen(true)}
+      />
     </div>
   );
 };

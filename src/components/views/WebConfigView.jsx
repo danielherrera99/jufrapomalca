@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import api from '../../config/api';
+import HeroSlidesManager from '../HeroSlidesManager';
 
 const WebConfigView = () => {
   const [loading, setLoading] = useState(false);
@@ -31,7 +32,8 @@ const WebConfigView = () => {
     promoBotonTexto: '',
     promoBotonLink: '',
     appApkUrl: '',
-    appVersion: 'v1.0.0'
+    appVersion: 'v1.0.0',
+    heroEstilo: 'carrusel'
   });
   const [selectedPromoFile, setSelectedPromoFile] = useState(null);
   const [promoPreviewUrl, setPromoPreviewUrl] = useState(null);
@@ -126,11 +128,57 @@ const WebConfigView = () => {
     <div className="animate-fade" style={{ maxWidth: '900px', margin: '0 auto' }}>
       <div className="glass-card" style={{ padding: '2.5rem' }}>
         <h2 style={{ fontSize: '1.8rem', color: 'var(--primary)', marginBottom: '0.5rem' }}>🌐 Control de Contenido Web</h2>
-        <p style={{ color: 'var(--text-muted)', marginBottom: '2rem' }}>
-          Desde aquí puedes cambiar los textos que el público ve en la página de inicio.
+        <p style={{ color: 'var(--text-muted)', marginBottom: '1.5rem' }}>
+          Desde aquí puedes cambiar el diseño de la portada, los slides del carrusel y los textos públicos.
         </p>
 
+        {/* Gestor independiente de slides del carrusel */}
+        <HeroSlidesManager />
+
         <form onSubmit={handleSubmit}>
+          <section style={{ marginBottom: '2.25rem' }}>
+            <h3 style={{ color: 'var(--secondary)', borderBottom: '1px solid var(--border)', paddingBottom: '0.5rem', marginBottom: '1rem' }}>Estilo de Portada Principal</h3>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '12px' }}>
+              {[
+                {
+                  id: 'carrusel',
+                  title: 'Carrusel Pantalla Completa',
+                  desc: 'Imágenes a alto completo con menú transparente arriba (Nuevo).'
+                },
+                {
+                  id: 'editorial',
+                  title: 'Editorial Clásico',
+                  desc: 'Cabecera crema de 2 columnas con tarjeta franciscana.'
+                }
+              ].map((opt) => {
+                const selected = (config.heroEstilo || 'carrusel') === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setConfig({ ...config, heroEstilo: opt.id })}
+                    style={{
+                      textAlign: 'left',
+                      padding: '14px 16px',
+                      borderRadius: '12px',
+                      border: selected ? '2px solid #c2410c' : '1px solid #e4dbd2',
+                      backgroundColor: selected ? '#fff7ed' : '#ffffff',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <div style={{ fontWeight: 700, fontSize: '0.92rem', color: '#1c140f' }}>
+                      {selected ? '● ' : '○ '}
+                      {opt.title}
+                    </div>
+                    <div style={{ fontSize: '0.79rem', color: '#6b5e54', marginTop: '4px' }}>
+                      {opt.desc}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
           <section style={{ marginBottom: '3rem' }}>
             <h3 style={{ color: 'var(--secondary)', borderBottom: '1px solid var(--border)', paddingBottom: '0.5rem', marginBottom: '1.5rem' }}>Cabecera Principal (Hero)</h3>
             <div className="input-group">
