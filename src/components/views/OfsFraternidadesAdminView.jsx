@@ -1,14 +1,27 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import api from '../../config/api';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import {
+  Plus,
+  Search,
+  MapPin,
+  Landmark,
+  Clock,
+  User,
+  MessageCircle,
+  Globe,
+  Pencil,
+  Trash2,
+  Save,
+  X,
+} from 'lucide-react';
 import Swal from 'sweetalert2';
+import api from '../../config/api';
 
-// Lista oficial de departamentos del Perú
 const DEPARTAMENTOS_PERU = [
-  'Amazonas', 'Áncash', 'Apurímac', 'Arequipa', 'Ayacucho', 'Cajamarca', 
-  'Callao', 'Cusco', 'Huancavelica', 'Huánuco', 'Ica', 'Junín', 
-  'La Libertad', 'Lambayeque', 'Lima', 'Loreto', 'Madre de Dios', 
-  'Moquegua', 'Pasco', 'Piura', 'Puno', 'San Martín', 'Tacna', 
-  'Tumbes', 'Ucayali'
+  'Amazonas', 'Áncash', 'Apurímac', 'Arequipa', 'Ayacucho', 'Cajamarca',
+  'Callao', 'Cusco', 'Huancavelica', 'Huánuco', 'Ica', 'Junín',
+  'La Libertad', 'Lambayeque', 'Lima', 'Loreto', 'Madre de Dios',
+  'Moquegua', 'Pasco', 'Piura', 'Puno', 'San Martín', 'Tacna',
+  'Tumbes', 'Ucayali',
 ].sort();
 
 const ZONAS_OFS = [
@@ -16,10 +29,63 @@ const ZONAS_OFS = [
   { id: 'centro', label: 'Zona Centro' },
   { id: 'sur', label: 'Zona Sur / Altiplano' },
   { id: 'lima_callao', label: 'Lima y Callao' },
-  { id: 'oriente', label: 'Zona Oriente / Selva' }
+  { id: 'oriente', label: 'Zona Oriente / Selva' },
 ];
 
-const OfsFraternidadesAdminView = ({ ActivityIndicator }) => {
+const CARD_SURFACE = {
+  backgroundColor: '#ffffff',
+  borderRadius: '16px',
+  border: '1px solid #e8dfd6',
+};
+
+const LABEL_STYLE = {
+  display: 'block',
+  fontSize: '0.78rem',
+  fontWeight: 600,
+  color: '#3c2e24',
+  marginBottom: '6px',
+};
+
+const INPUT_STYLE = {
+  width: '100%',
+  padding: '9px 12px',
+  borderRadius: '10px',
+  border: '1px solid #e2d7cc',
+  fontSize: '0.85rem',
+  color: '#1c140f',
+  backgroundColor: '#ffffff',
+  outline: 'none',
+  boxSizing: 'border-box',
+};
+
+function getZonaLabel(zona) {
+  switch (zona) {
+    case 'norte':
+      return 'Zona Norte';
+    case 'centro':
+      return 'Zona Centro';
+    case 'sur':
+    case 'sur_altiplano':
+      return 'Zona Sur';
+    case 'lima_callao':
+      return 'Lima y Callao';
+    case 'oriente':
+      return 'Zona Oriente';
+    default:
+      return zona || 'OFS Perú';
+  }
+}
+
+function getWhatsAppLink(tel, nombre) {
+  if (!tel) return '';
+  const cleanNumber = String(tel).replace(/\D/g, '');
+  if (!cleanNumber) return '';
+  const finalNumber = cleanNumber.length === 9 ? `51${cleanNumber}` : cleanNumber;
+  const msg = `¡Paz y Bien! Hermanos de la Fraternidad ${nombre}, les saludamos de la Orden Franciscana Seglar.`;
+  return `https://wa.me/${finalNumber}?text=${encodeURIComponent(msg)}`;
+}
+
+export default function OfsFraternidadesAdminView({ ActivityIndicator }) {
   const [fraternidades, setFraternidades] = useState([]);
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
@@ -27,84 +93,77 @@ const OfsFraternidadesAdminView = ({ ActivityIndicator }) => {
   const [zonaFilter, setZonaFilter] = useState('todas');
   const [deptoFilter, setDeptoFilter] = useState('todos');
 
-  // Control de Modal
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingId, setEditingId] = useState(null); // null = nuevo
+  const [editingId, setEditingId] = useState(null);
 
-  // Estado del formulario
   const [form, setForm] = useState({
     nombre: '',
     patrono: '',
     sede: '',
     departamento: 'Lambayeque',
-    ciudad: 'Chiclayo',
+    ciudad: '',
     zona: 'norte',
     horarios: '',
     contacto: '',
     telefono: '',
     enlaceWeb: '',
     enlaceSocial: '',
-    activo: true
+    activo: true,
   });
 
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     setLoading(true);
     try {
       const response = await api.get('/ofs-fraternidades');
-      setFraternidades(response.data.data || []);
+      setFraternidades(response.data?.data || []);
     } catch (error) {
       console.error('Error fetching fraternidades OFS:', error);
       Swal.fire({
         icon: 'error',
         title: 'Error de conexión',
         text: 'No se pudieron cargar las fraternidades OFS.',
-        confirmButtonColor: '#8B5A2B'
+        confirmButtonColor: '#7c2d12',
       });
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchData();
-  }, []);
+  }, [fetchData]);
 
-  // Estadísticas KPI
-  const stats = useMemo(() => {
-    return {
+  const stats = useMemo(
+    () => ({
       total: fraternidades.length,
-      norte: fraternidades.filter(f => f.zona === 'norte').length,
-      centro: fraternidades.filter(f => f.zona === 'centro').length,
-      sur: fraternidades.filter(f => f.zona === 'sur' || f.zona === 'sur_altiplano').length,
-      activas: fraternidades.filter(f => f.activo !== false).length
-    };
-  }, [fraternidades]);
+      norte: fraternidades.filter((f) => f.zona === 'norte').length,
+      centro: fraternidades.filter((f) => f.zona === 'centro').length,
+      activas: fraternidades.filter((f) => f.activo !== false).length,
+    }),
+    [fraternidades]
+  );
 
-  // Departamentos activos
   const departamentosActivos = useMemo(() => {
-    const deptos = fraternidades.map(f => f.departamento).filter(Boolean);
+    const deptos = fraternidades.map((f) => f.departamento).filter(Boolean);
     return [...new Set(deptos)].sort();
   }, [fraternidades]);
 
-  // Filtrado
   const displayedFraternidades = useMemo(() => {
-    return fraternidades.filter(f => {
+    const q = searchTerm.trim().toLowerCase();
+    return fraternidades.filter((f) => {
       if (zonaFilter !== 'todas' && f.zona !== zonaFilter) return false;
       if (deptoFilter !== 'todos' && f.departamento !== deptoFilter) return false;
-      if (searchTerm.trim()) {
-        const q = searchTerm.toLowerCase();
-        const n = (f.nombre || '').toLowerCase();
-        const p = (f.patrono || '').toLowerCase();
-        const s = (f.sede || '').toLowerCase();
-        const c = (f.ciudad || '').toLowerCase();
-        const d = (f.departamento || '').toLowerCase();
-        return n.includes(q) || p.includes(q) || s.includes(q) || c.includes(q) || d.includes(q);
-      }
-      return true;
+      if (!q) return true;
+      return (
+        String(f.nombre || '').toLowerCase().includes(q) ||
+        String(f.patrono || '').toLowerCase().includes(q) ||
+        String(f.sede || '').toLowerCase().includes(q) ||
+        String(f.ciudad || '').toLowerCase().includes(q) ||
+        String(f.departamento || '').toLowerCase().includes(q)
+      );
     });
   }, [fraternidades, zonaFilter, deptoFilter, searchTerm]);
 
-  // Abrir modal nuevo
   const handleOpenNewModal = () => {
     setEditingId(null);
     setForm({
@@ -119,12 +178,11 @@ const OfsFraternidadesAdminView = ({ ActivityIndicator }) => {
       telefono: '',
       enlaceWeb: '',
       enlaceSocial: '',
-      activo: true
+      activo: true,
     });
     setIsModalOpen(true);
   };
 
-  // Abrir modal editar
   const handleOpenEditModal = (f) => {
     setEditingId(f.id || f._id);
     setForm({
@@ -139,12 +197,11 @@ const OfsFraternidadesAdminView = ({ ActivityIndicator }) => {
       telefono: f.telefono || '',
       enlaceWeb: f.enlaceWeb || f.enlace_web || '',
       enlaceSocial: f.enlaceSocial || f.enlace_social || '',
-      activo: f.activo !== false
+      activo: f.activo !== false,
     });
     setIsModalOpen(true);
   };
 
-  // Guardar (Crear o Editar)
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!form.nombre.trim()) {
@@ -152,7 +209,7 @@ const OfsFraternidadesAdminView = ({ ActivityIndicator }) => {
         icon: 'warning',
         title: 'Campo Requerido',
         text: 'Por favor ingresa el nombre de la fraternidad OFS.',
-        confirmButtonColor: '#8B5A2B'
+        confirmButtonColor: '#7c2d12',
       });
       return;
     }
@@ -165,8 +222,8 @@ const OfsFraternidadesAdminView = ({ ActivityIndicator }) => {
           icon: 'success',
           title: '¡Actualizada!',
           text: `La fraternidad "${form.nombre}" se actualizó con éxito.`,
-          timer: 2000,
-          showConfirmButton: false
+          timer: 1800,
+          showConfirmButton: false,
         });
       } else {
         await api.post('/ofs-fraternidades', form);
@@ -174,36 +231,35 @@ const OfsFraternidadesAdminView = ({ ActivityIndicator }) => {
           icon: 'success',
           title: '¡Creada con éxito!',
           text: `La fraternidad "${form.nombre}" fue agregada a la OFS.`,
-          timer: 2000,
-          showConfirmButton: false
+          timer: 1800,
+          showConfirmButton: false,
         });
       }
       setIsModalOpen(false);
-      fetchData();
+      await fetchData();
     } catch (err) {
       console.error(err);
       Swal.fire({
         icon: 'error',
         title: 'Error al guardar',
         text: err.response?.data?.message || err.message,
-        confirmButtonColor: '#8B5A2B'
+        confirmButtonColor: '#7c2d12',
       });
     } finally {
       setUpdating(false);
     }
   };
 
-  // Eliminar fraternidad
   const handleDelete = async (id, nombre) => {
     const result = await Swal.fire({
       title: '¿Eliminar Fraternidad OFS?',
-      html: `¿Estás seguro de que deseas eliminar <b>"${nombre}"</b>?<br/><span style="font-size:0.85rem;color:#e74c3c;">Esta acción no se puede deshacer.</span>`,
+      html: `¿Estás seguro de que deseas eliminar <b>"${nombre}"</b>?<br/><span style="font-size:0.85rem;color:#b91c1c;">Esta acción no se puede deshacer.</span>`,
       icon: 'warning',
       showCancelButton: true,
-      confirmButtonColor: '#d33',
-      cancelButtonColor: '#8B5A2B',
+      confirmButtonColor: '#b91c1c',
+      cancelButtonColor: '#6b5e53',
       confirmButtonText: 'Sí, eliminar',
-      cancelButtonText: 'Cancelar'
+      cancelButtonText: 'Cancelar',
     });
 
     if (!result.isConfirmed) return;
@@ -215,437 +271,555 @@ const OfsFraternidadesAdminView = ({ ActivityIndicator }) => {
         icon: 'success',
         title: 'Eliminada',
         text: 'La fraternidad ha sido removida del directorio OFS.',
-        timer: 2000,
-        showConfirmButton: false
+        timer: 1800,
+        showConfirmButton: false,
       });
-      fetchData();
+      await fetchData();
     } catch (err) {
       console.error(err);
       Swal.fire({
         icon: 'error',
         title: 'Error',
         text: 'No se pudo eliminar la fraternidad.',
-        confirmButtonColor: '#8B5A2B'
+        confirmButtonColor: '#7c2d12',
       });
     } finally {
       setUpdating(false);
     }
   };
 
-  // WhatsApp directo
-  const getWhatsAppLink = (tel, nombre) => {
-    if (!tel) return '';
-    const cleanNumber = tel.replace(/\D/g, '');
-    const finalNumber = cleanNumber.length === 9 ? `51${cleanNumber}` : cleanNumber;
-    const msg = `¡Paz y Bien! Hermanos de la Fraternidad ${nombre}, les saludamos de la Orden Franciscana Seglar. 🕊️`;
-    return `https://wa.me/${finalNumber}?text=${encodeURIComponent(msg)}`;
-  };
-
-  // Badge de zona
-  const getZonaBadge = (zona) => {
-    switch (zona) {
-      case 'norte':
-        return { label: 'Zona Norte', bg: '#FDF6EC', color: '#B45309', border: '#FDE68A' };
-      case 'centro':
-        return { label: 'Zona Centro', bg: '#EFF6FF', color: '#1D4ED8', border: '#BFDBFE' };
-      case 'sur':
-      case 'sur_altiplano':
-        return { label: 'Zona Sur', bg: '#FEF2F2', color: '#B91C1C', border: '#FECACA' };
-      case 'lima_callao':
-        return { label: 'Lima y Callao', bg: '#F5F3FF', color: '#6D28D9', border: '#DDD6FE' };
-      default:
-        return { label: zona || 'OFS Perú', bg: '#F3F4F6', color: '#374151', border: '#E5E7EB' };
-    }
-  };
+  const kpiCards = [
+    { label: 'TOTAL OFS', value: stats.total, color: '#7c2d12' },
+    { label: 'ZONA NORTE', value: stats.norte, color: '#b45309' },
+    { label: 'ZONA CENTRO', value: stats.centro, color: '#0284c7' },
+    { label: 'ACTIVAS EN WEB', value: stats.activas, color: '#16a34a' },
+  ];
 
   return (
-    <div className="animate-fade" style={{ padding: '0.5rem 0' }}>
-      {/* HEADER DE LA SECCIÓN */}
-      <div style={{
-        display: 'flex',
-        flexWrap: 'wrap',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        gap: '1rem',
-        marginBottom: '2rem',
-        padding: '1.5rem',
-        background: 'linear-gradient(135deg, rgba(139, 90, 43, 0.08) 0%, rgba(205, 133, 63, 0.04) 100%)',
-        borderRadius: '16px',
-        border: '1px solid rgba(139, 90, 43, 0.2)'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-          <div style={{
-            width: '54px',
-            height: '54px',
-            borderRadius: '14px',
-            background: 'linear-gradient(135deg, #8B5A2B 0%, #5C3A21 100%)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            fontSize: '1.8rem',
-            color: 'white',
-            boxShadow: '0 8px 16px rgba(139, 90, 43, 0.25)'
-          }}>
-            🕊️
+    <div style={{ padding: '4px 2px 32px 2px', color: '#1c140f' }}>
+      {/* Header Banner Card */}
+      <div
+        style={{
+          ...CARD_SURFACE,
+          padding: '18px 22px',
+          marginBottom: '18px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '16px',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+          <div
+            style={{
+              width: '44px',
+              height: '44px',
+              borderRadius: '50%',
+              backgroundColor: '#6f290d',
+              color: '#ffffff',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: '1.1rem',
+              fontWeight: 800,
+              flexShrink: 0,
+            }}
+          >
+            T
           </div>
           <div>
-            <h1 style={{ margin: 0, fontSize: '1.6rem', color: 'var(--primary)', fontWeight: 800 }}>
+            <h1
+              style={{
+                margin: '0 0 3px 0',
+                fontSize: '1.35rem',
+                fontWeight: 700,
+                color: '#7c2d12',
+                letterSpacing: '-0.02em',
+              }}
+            >
               Fraternidades OFS (Orden Franciscana Seglar)
             </h1>
-            <p style={{ margin: '4px 0 0 0', color: 'var(--text-muted)', fontSize: '0.95rem' }}>
+            <p style={{ margin: 0, fontSize: '0.84rem', color: '#7a6c60' }}>
               Gestiona las fraternidades seglares locales de la OFS en el Perú, sus sedes, horarios y contactos.
             </p>
           </div>
         </div>
 
         <button
+          type="button"
           onClick={handleOpenNewModal}
-          className="btn btn-primary"
           style={{
-            display: 'flex',
+            display: 'inline-flex',
             alignItems: 'center',
-            gap: '8px',
-            padding: '0.8rem 1.4rem',
+            gap: '7px',
+            backgroundColor: '#7c2d12',
+            color: '#ffffff',
+            border: 'none',
             borderRadius: '10px',
-            fontWeight: 'bold',
-            boxShadow: '0 4px 12px rgba(139, 90, 43, 0.3)',
-            cursor: 'pointer'
+            padding: '10px 18px',
+            fontSize: '0.84rem',
+            fontWeight: 600,
+            cursor: 'pointer',
+            boxShadow: '0 2px 8px rgba(124, 45, 18, 0.22)',
           }}
         >
-          <span>➕</span> Nueva Fraternidad OFS
+          <Plus size={15} /> Nueva Fraternidad OFS
         </button>
       </div>
 
-      {/* TARJETAS DE ESTADÍSTICAS KPI */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-        gap: '1rem',
-        marginBottom: '2rem'
-      }}>
-        <div className="glass-card" style={{ padding: '1.2rem', textAlign: 'center', borderTop: '4px solid #8B5A2B' }}>
-          <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 600 }}>Total OFS</div>
-          <div style={{ fontSize: '2rem', fontWeight: 800, color: '#8B5A2B', marginTop: '0.3rem' }}>{stats.total}</div>
-        </div>
-
-        <div className="glass-card" style={{ padding: '1.2rem', textAlign: 'center', borderTop: '4px solid #B45309' }}>
-          <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 600 }}>Zona Norte</div>
-          <div style={{ fontSize: '2rem', fontWeight: 800, color: '#B45309', marginTop: '0.3rem' }}>{stats.norte}</div>
-        </div>
-
-        <div className="glass-card" style={{ padding: '1.2rem', textAlign: 'center', borderTop: '4px solid #1D4ED8' }}>
-          <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 600 }}>Zona Centro</div>
-          <div style={{ fontSize: '2rem', fontWeight: 800, color: '#1D4ED8', marginTop: '0.3rem' }}>{stats.centro}</div>
-        </div>
-
-        <div className="glass-card" style={{ padding: '1.2rem', textAlign: 'center', borderTop: '4px solid #10B981' }}>
-          <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 600 }}>Activas en Web</div>
-          <div style={{ fontSize: '2rem', fontWeight: 800, color: '#10B981', marginTop: '0.3rem' }}>{stats.activas}</div>
-        </div>
+      {/* 4 KPI Cards */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(195px, 1fr))',
+          gap: '14px',
+          marginBottom: '18px',
+        }}
+      >
+        {kpiCards.map((kpi) => (
+          <div
+            key={kpi.label}
+            style={{
+              ...CARD_SURFACE,
+              borderRadius: '14px',
+              borderTop: `3px solid ${kpi.color}`,
+              padding: '14px 16px',
+              textAlign: 'center',
+            }}
+          >
+            <div
+              style={{
+                fontSize: '0.7rem',
+                fontWeight: 700,
+                letterSpacing: '0.04em',
+                color: '#786b60',
+                marginBottom: '4px',
+              }}
+            >
+              {kpi.label}
+            </div>
+            <div
+              style={{
+                fontSize: '1.65rem',
+                fontWeight: 700,
+                color: kpi.color,
+                lineHeight: 1.15,
+              }}
+            >
+              {kpi.value}
+            </div>
+          </div>
+        ))}
       </div>
 
-      {/* BARRA DE FILTROS Y BÚSQUEDA */}
-      <div className="glass-card" style={{
-        padding: '1.2rem',
-        marginBottom: '2rem',
-        display: 'flex',
-        flexWrap: 'wrap',
-        gap: '1rem',
-        alignItems: 'center'
-      }}>
-        <div style={{ flex: '1 1 280px', position: 'relative' }}>
+      {/* Search & Filters Card */}
+      <div
+        style={{
+          ...CARD_SURFACE,
+          borderRadius: '14px',
+          padding: '12px 16px',
+          marginBottom: '20px',
+          display: 'flex',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: '10px',
+        }}
+      >
+        <div style={{ position: 'relative', flex: '1 1 280px' }}>
+          <Search
+            size={15}
+            color="#9c8c80"
+            style={{
+              position: 'absolute',
+              left: '12px',
+              top: '50%',
+              transform: 'translateY(-50%)',
+              pointerEvents: 'none',
+            }}
+          />
           <input
             type="text"
-            className="form-control"
-            placeholder="🔍 Buscar por nombre, patrono, sede o ciudad..."
+            placeholder="Buscar por nombre, patrono, sede o ciudad..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            style={{ width: '100%', padding: '0.7rem 1rem', borderRadius: '8px', border: '1px solid var(--border)' }}
+            style={{ ...INPUT_STYLE, paddingLeft: '36px' }}
           />
         </div>
 
-        <div style={{ flex: '0 1 200px' }}>
-          <select
-            className="form-control"
-            value={zonaFilter}
-            onChange={(e) => setZonaFilter(e.target.value)}
-            style={{ width: '100%', padding: '0.7rem', borderRadius: '8px', border: '1px solid var(--border)' }}
-          >
-            <option value="todas">Todas las Zonas</option>
-            {ZONAS_OFS.map(z => (
-              <option key={z.id} value={z.id}>{z.label}</option>
-            ))}
-          </select>
-        </div>
+        <select
+          value={zonaFilter}
+          onChange={(e) => setZonaFilter(e.target.value)}
+          style={{ ...INPUT_STYLE, flex: '0 1 180px', cursor: 'pointer' }}
+        >
+          <option value="todas">Todas las Zonas</option>
+          {ZONAS_OFS.map((z) => (
+            <option key={z.id} value={z.id}>
+              {z.label}
+            </option>
+          ))}
+        </select>
 
-        <div style={{ flex: '0 1 200px' }}>
-          <select
-            className="form-control"
-            value={deptoFilter}
-            onChange={(e) => setDeptoFilter(e.target.value)}
-            style={{ width: '100%', padding: '0.7rem', borderRadius: '8px', border: '1px solid var(--border)' }}
-          >
-            <option value="todos">Todos los Deptos</option>
-            {departamentosActivos.map(d => (
-              <option key={d} value={d}>{d}</option>
-            ))}
-          </select>
-        </div>
+        <select
+          value={deptoFilter}
+          onChange={(e) => setDeptoFilter(e.target.value)}
+          style={{ ...INPUT_STYLE, flex: '0 1 180px', cursor: 'pointer' }}
+        >
+          <option value="todos">Todos los Deptos</option>
+          {departamentosActivos.map((d) => (
+            <option key={d} value={d}>
+              {d}
+            </option>
+          ))}
+        </select>
 
         {(searchTerm || zonaFilter !== 'todas' || deptoFilter !== 'todos') && (
           <button
-            onClick={() => { setSearchTerm(''); setZonaFilter('todas'); setDeptoFilter('todos'); }}
+            type="button"
+            onClick={() => {
+              setSearchTerm('');
+              setZonaFilter('todas');
+              setDeptoFilter('todos');
+            }}
             style={{
-              background: 'none',
+              background: 'transparent',
               border: 'none',
-              color: '#8B5A2B',
+              color: '#8c4a19',
+              fontSize: '0.82rem',
               fontWeight: 600,
               cursor: 'pointer',
-              fontSize: '0.9rem',
-              padding: '0.5rem'
+              padding: '6px 8px',
             }}
           >
-            ✕ Limpiar filtros
+            Limpiar
           </button>
         )}
       </div>
 
-      {/* CONTENIDO: LISTA DE FRATERNIDADES OFS */}
+      {/* List / Grid */}
       {loading ? (
-        <div style={{ textAlign: 'center', padding: '4rem' }}>
-          {ActivityIndicator ? <ActivityIndicator /> : <div className="spinner"></div>}
-          <p style={{ marginTop: '1rem', color: 'var(--text-muted)' }}>Cargando directorio de fraternidades OFS...</p>
+        <div style={{ ...CARD_SURFACE, padding: '48px 20px', textAlign: 'center', color: '#8a7a6e' }}>
+          {ActivityIndicator ? <ActivityIndicator /> : null}
+          <p style={{ margin: '10px 0 0 0', fontSize: '0.86rem' }}>
+            Cargando directorio de fraternidades OFS...
+          </p>
         </div>
       ) : displayedFraternidades.length === 0 ? (
-        <div className="glass-card" style={{ padding: '4rem 2rem', textAlign: 'center' }}>
-          <div style={{ fontSize: '3.5rem', marginBottom: '1rem' }}>🕊️</div>
-          <h3 style={{ color: 'var(--primary)', marginBottom: '0.5rem' }}>No se encontraron fraternidades OFS</h3>
-          <p style={{ color: 'var(--text-muted)', maxWidth: '450px', margin: '0 auto 1.5rem auto' }}>
+        <div
+          style={{
+            ...CARD_SURFACE,
+            padding: '48px 20px',
+            textAlign: 'center',
+            borderStyle: 'dashed',
+          }}
+        >
+          <h3 style={{ margin: '0 0 6px 0', color: '#7c2d12', fontSize: '1.05rem' }}>
+            No se encontraron fraternidades OFS
+          </h3>
+          <p style={{ margin: '0 0 18px 0', color: '#8a7a6e', fontSize: '0.86rem' }}>
             {searchTerm || zonaFilter !== 'todas' || deptoFilter !== 'todos'
               ? 'Prueba modificando tus términos de búsqueda o filtros.'
-              : 'Aún no hay fraternidades registradas. ¡Sé el primero en registrar una!'}
+              : 'Aún no hay fraternidades registradas. ¡Crea la primera!'}
           </p>
-          <button onClick={handleOpenNewModal} className="btn btn-primary" style={{ borderRadius: '8px', padding: '0.7rem 1.5rem' }}>
-            ➕ Registrar Primera Fraternidad OFS
+          <button
+            type="button"
+            onClick={handleOpenNewModal}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '7px',
+              backgroundColor: '#7c2d12',
+              color: '#ffffff',
+              border: 'none',
+              borderRadius: '10px',
+              padding: '9px 16px',
+              fontSize: '0.84rem',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            <Plus size={15} /> Registrar Fraternidad OFS
           </button>
         </div>
       ) : (
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
-          gap: '1.5rem'
-        }}>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(305px, 1fr))',
+            gap: '16px',
+          }}
+        >
           {displayedFraternidades.map((f) => {
             const fid = f.id || f._id;
-            const badge = getZonaBadge(f.zona);
+            const zonaLabel = getZonaLabel(f.zona);
             const waLink = getWhatsAppLink(f.telefono, f.nombre);
+            const webLink = f.enlaceWeb || f.enlace_web;
+            const isActiva = f.activo !== false;
 
             return (
               <div
                 key={fid}
-                className="glass-card"
                 style={{
-                  padding: '1.5rem',
+                  ...CARD_SURFACE,
+                  padding: '18px 20px',
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'space-between',
-                  borderRadius: '16px',
-                  boxShadow: '0 8px 24px rgba(0,0,0,0.04)',
-                  border: '1px solid var(--border)',
-                  position: 'relative',
-                  overflow: 'hidden',
-                  transition: 'transform 0.2s ease, box-shadow 0.2s ease'
+                  gap: '14px',
                 }}
               >
                 <div>
-                  {/* BADGES HEADER */}
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-                    <span style={{
-                      padding: '4px 10px',
-                      borderRadius: '20px',
-                      fontSize: '0.75rem',
-                      fontWeight: 700,
-                      background: badge.bg,
-                      color: badge.color,
-                      border: `1px solid ${badge.border}`
-                    }}>
-                      📍 {badge.label}
-                    </span>
-
-                    <span style={{
-                      fontSize: '0.8rem',
-                      fontWeight: 600,
-                      color: f.activo !== false ? '#10B981' : '#9CA3AF',
+                  {/* Top Badges */}
+                  <div
+                    style={{
                       display: 'flex',
                       alignItems: 'center',
-                      gap: '4px'
-                    }}>
-                      <span style={{
-                        width: '8px',
-                        height: '8px',
-                        borderRadius: '50%',
-                        background: f.activo !== false ? '#10B981' : '#9CA3AF'
-                      }}></span>
-                      {f.activo !== false ? 'Activa' : 'Inactiva'}
+                      justifyContent: 'space-between',
+                      gap: '8px',
+                      marginBottom: '12px',
+                    }}
+                  >
+                    <span
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '5px',
+                        padding: '4px 10px',
+                        borderRadius: '999px',
+                        backgroundColor: '#faf5f0',
+                        border: '1px solid #eadfd5',
+                        color: '#7c5338',
+                        fontSize: '0.73rem',
+                        fontWeight: 600,
+                      }}
+                    >
+                      <MapPin size={12} color="#b45309" />
+                      {zonaLabel}
+                    </span>
+
+                    <span
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '5px',
+                        fontSize: '0.76rem',
+                        fontWeight: 600,
+                        color: isActiva ? '#15803d' : '#8a7a6e',
+                      }}
+                    >
+                      <span
+                        style={{
+                          width: '7px',
+                          height: '7px',
+                          borderRadius: '50%',
+                          backgroundColor: isActiva ? '#16a34a' : '#9ca3af',
+                        }}
+                      />
+                      {isActiva ? 'Activa' : 'Inactiva'}
                     </span>
                   </div>
 
-                  {/* TÍTULO Y PATRONO */}
-                  <h3 style={{ margin: '0 0 0.4rem 0', fontSize: '1.25rem', color: 'var(--primary)', fontWeight: 800 }}>
+                  {/* Nombre y Patrono */}
+                  <h3
+                    style={{
+                      margin: '0 0 4px 0',
+                      fontSize: '1.05rem',
+                      fontWeight: 700,
+                      color: '#7c2d12',
+                      lineHeight: 1.3,
+                    }}
+                  >
                     {f.nombre}
                   </h3>
 
                   {f.patrono && (
-                    <div style={{
-                      color: '#8B5A2B',
-                      fontSize: '0.95rem',
-                      fontWeight: 700,
-                      fontStyle: 'italic',
-                      marginBottom: '0.8rem'
-                    }}>
-                      "{f.patrono}"
+                    <div
+                      style={{
+                        color: '#b45309',
+                        fontSize: '0.84rem',
+                        fontWeight: 600,
+                        marginBottom: '12px',
+                      }}
+                    >
+                      &quot;{f.patrono}&quot;
                     </div>
                   )}
 
-                  {/* DETALLES DE UBICACIÓN Y SEDE */}
-                  <div style={{ fontSize: '0.9rem', color: 'var(--text-muted)', display: 'flex', flexDirection: 'column', gap: '0.4rem', marginBottom: '1rem' }}>
+                  {/* Details */}
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '7px',
+                      fontSize: '0.81rem',
+                      color: '#4a3b30',
+                    }}
+                  >
                     {f.sede && (
-                      <div style={{ display: 'flex', alignItems: 'flex-start', gap: '6px' }}>
-                        <span>⛪</span>
-                        <span style={{ fontWeight: 600, color: 'var(--text)' }}>{f.sede}</span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
+                        <Landmark size={14} color="#786b60" style={{ flexShrink: 0 }} />
+                        <span>{f.sede}</span>
                       </div>
                     )}
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <span>🏙️</span>
-                      <span>{f.ciudad ? `${f.ciudad}, ${f.departamento}` : f.departamento}</span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
+                      <MapPin size={14} color="#0284c7" style={{ flexShrink: 0 }} />
+                      <span>
+                        {f.ciudad ? `${f.ciudad}, ${f.departamento}` : f.departamento}
+                      </span>
                     </div>
 
                     {f.horarios && (
-                      <div style={{
-                        marginTop: '0.3rem',
-                        padding: '8px 10px',
-                        background: 'rgba(139, 90, 43, 0.05)',
-                        borderRadius: '8px',
-                        borderLeft: '3px solid #8B5A2B',
-                        fontSize: '0.85rem',
-                        color: 'var(--text)'
-                      }}>
-                        <strong>🕒 Horarios:</strong> {f.horarios}
+                      <div
+                        style={{
+                          marginTop: '4px',
+                          padding: '9px 12px',
+                          backgroundColor: '#f6f1eb',
+                          border: '1px solid #eae0d5',
+                          borderRadius: '10px',
+                          display: 'flex',
+                          alignItems: 'flex-start',
+                          gap: '7px',
+                          fontSize: '0.79rem',
+                          color: '#3c2e24',
+                          lineHeight: 1.4,
+                        }}
+                      >
+                        <Clock size={14} color="#786b60" style={{ flexShrink: 0, marginTop: '2px' }} />
+                        <span>
+                          <strong>Horarios:</strong> {f.horarios}
+                        </span>
                       </div>
                     )}
 
                     {(f.contacto || f.telefono) && (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '0.3rem' }}>
-                        <span>👤</span>
-                        <span>{f.contacto || 'Contacto'}: <strong>{f.telefono || 'Sin teléfono'}</strong></span>
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '7px',
+                          marginTop: '3px',
+                        }}
+                      >
+                        <User size={14} color="#786b60" style={{ flexShrink: 0 }} />
+                        <span>
+                          {f.contacto || 'Contacto'}:{' '}
+                          <strong>{f.telefono || 'Sin teléfono'}</strong>
+                        </span>
                       </div>
                     )}
                   </div>
                 </div>
 
-                {/* ACCIONES Y BOTONES */}
-                <div style={{
-                  paddingTop: '1rem',
-                  borderTop: '1px solid var(--border)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '0.6rem'
-                }}>
-                  {/* ENLACES RÁPIDOS */}
-                  <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                    {waLink && (
-                      <a
-                        href={waLink}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="btn"
-                        style={{
-                          flex: 1,
-                          fontSize: '0.85rem',
-                          padding: '0.45rem 0.8rem',
-                          background: '#25D366',
-                          color: 'white',
-                          borderRadius: '8px',
-                          textAlign: 'center',
-                          textDecoration: 'none',
-                          fontWeight: 600,
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          gap: '4px'
-                        }}
-                      >
-                        <span>💬</span> WhatsApp
-                      </a>
-                    )}
-
-                    {(f.enlaceWeb || f.enlace_web) && (
-                      <a
-                        href={f.enlaceWeb || f.enlace_web}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="btn"
-                        style={{
-                          flex: 1,
-                          fontSize: '0.85rem',
-                          padding: '0.45rem 0.8rem',
-                          background: '#8B5A2B',
-                          color: 'white',
-                          borderRadius: '8px',
-                          textAlign: 'center',
-                          textDecoration: 'none',
-                          fontWeight: 600,
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          gap: '4px'
-                        }}
-                      >
-                        <span>🌐</span> Ver Web
-                      </a>
-                    )}
-                  </div>
-
-                  {/* BOTONES DE GESTIÓN */}
-                  <div style={{ display: 'flex', gap: '0.5rem' }}>
-                    <button
-                      onClick={() => handleOpenEditModal(f)}
-                      className="btn btn-secondary"
+                {/* Footer Actions */}
+                <div
+                  style={{
+                    paddingTop: '12px',
+                    borderTop: '1px solid #f0e8df',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '8px',
+                  }}
+                >
+                  {(waLink || webLink) && (
+                    <div
                       style={{
-                        flex: 1,
-                        padding: '0.5rem',
-                        fontSize: '0.85rem',
-                        borderRadius: '8px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: '4px',
-                        cursor: 'pointer'
+                        display: 'grid',
+                        gridTemplateColumns: waLink && webLink ? '1fr 1fr' : '1fr',
+                        gap: '8px',
                       }}
                     >
-                      <span>✏️</span> Editar
+                      {waLink && (
+                        <a
+                          href={waLink}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={{
+                            padding: '8px 12px',
+                            borderRadius: '9px',
+                            backgroundColor: '#15803d',
+                            color: '#ffffff',
+                            fontSize: '0.8rem',
+                            fontWeight: 600,
+                            textDecoration: 'none',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: '6px',
+                          }}
+                        >
+                          <MessageCircle size={14} /> WhatsApp
+                        </a>
+                      )}
+
+                      {webLink && (
+                        <a
+                          href={webLink}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={{
+                            padding: '8px 12px',
+                            borderRadius: '9px',
+                            backgroundColor: '#7c2d12',
+                            color: '#ffffff',
+                            fontSize: '0.8rem',
+                            fontWeight: 600,
+                            textDecoration: 'none',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: '6px',
+                          }}
+                        >
+                          <Globe size={14} /> Ver Web
+                        </a>
+                      )}
+                    </div>
+                  )}
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <button
+                      type="button"
+                      onClick={() => handleOpenEditModal(f)}
+                      style={{
+                        flex: 1,
+                        padding: '8px 12px',
+                        borderRadius: '9px',
+                        border: 'none',
+                        backgroundColor: '#f3ede6',
+                        color: '#5c4d42',
+                        fontSize: '0.8rem',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '6px',
+                      }}
+                    >
+                      <Pencil size={13} color="#b45309" /> Editar
                     </button>
 
                     <button
+                      type="button"
                       onClick={() => handleDelete(fid, f.nombre)}
-                      className="btn"
+                      disabled={updating}
+                      title="Eliminar Fraternidad"
                       style={{
-                        padding: '0.5rem 0.8rem',
-                        fontSize: '0.85rem',
-                        background: 'rgba(239, 68, 68, 0.1)',
-                        color: '#EF4444',
-                        border: '1px solid rgba(239, 68, 68, 0.2)',
-                        borderRadius: '8px',
+                        width: '36px',
+                        height: '34px',
+                        borderRadius: '9px',
+                        border: '1px solid #fecaca',
+                        backgroundColor: '#fff5f5',
+                        color: '#dc2626',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        gap: '4px',
-                        cursor: 'pointer'
+                        cursor: 'pointer',
+                        flexShrink: 0,
                       }}
-                      title="Eliminar Fraternidad"
                     >
-                      <span>🗑️</span>
+                      <Trash2 size={14} />
                     </button>
                   </div>
                 </div>
@@ -655,41 +829,68 @@ const OfsFraternidadesAdminView = ({ ActivityIndicator }) => {
         </div>
       )}
 
-      {/* MODAL CREAR / EDITAR FRATERNIDAD OFS */}
+      {/* Modal Nueva / Editar Fraternidad OFS */}
       {isModalOpen && (
-        <div className="modal-overlay" style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'rgba(0,0,0,0.6)',
-          backdropFilter: 'blur(4px)',
-          display: 'flex',
-          justifyContent: 'center',
-          alignItems: 'center',
-          zIndex: 9999,
-          padding: '1rem'
-        }}>
-          <div className="modal-content animate-scale" style={{
-            background: 'var(--surface, #FFF)',
-            borderRadius: '16px',
-            width: '100%',
-            maxWidth: '650px',
-            maxHeight: '90vh',
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !updating) setIsModalOpen(false);
+          }}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(28, 20, 15, 0.55)',
+            backdropFilter: 'blur(3px)',
+            display: 'flex',
+            alignItems: 'flex-start',
+            justifyContent: 'center',
+            zIndex: 1000,
+            padding: '24px 16px',
             overflowY: 'auto',
-            padding: '2rem',
-            boxShadow: '0 20px 40px rgba(0,0,0,0.25)',
-            border: '1px solid var(--border)'
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', borderBottom: '1px solid var(--border)', paddingBottom: '1rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                <span style={{ fontSize: '1.8rem' }}>{editingId ? '✏️' : '➕'}</span>
+          }}
+        >
+          <div
+            style={{
+              width: '100%',
+              maxWidth: '585px',
+              backgroundColor: '#ffffff',
+              borderRadius: '18px',
+              border: '1px solid #e8dfd6',
+              boxShadow: '0 24px 60px rgba(28, 20, 15, 0.28)',
+              overflow: 'hidden',
+              margin: 'auto 0',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'flex-start',
+                justifyContent: 'space-between',
+                gap: '12px',
+                padding: '18px 24px',
+                borderBottom: '1px solid #f0e8df',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                <div
+                  style={{
+                    width: '34px',
+                    height: '34px',
+                    borderRadius: '9px',
+                    backgroundColor: '#f6efe8',
+                    color: '#8c4a19',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  {editingId ? <Pencil size={15} /> : <Plus size={16} />}
+                </div>
                 <div>
-                  <h2 style={{ margin: 0, fontSize: '1.3rem', color: 'var(--primary)', fontWeight: 800 }}>
+                  <h2 style={{ margin: '0 0 2px 0', fontSize: '1.08rem', fontWeight: 700, color: '#7c2d12' }}>
                     {editingId ? 'Editar Fraternidad OFS' : 'Nueva Fraternidad OFS'}
                   </h2>
-                  <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+                  <p style={{ margin: 0, fontSize: '0.77rem', color: '#8a7a6e' }}>
                     Completa la información oficial para el directorio nacional de la OFS.
                   </p>
                 </div>
@@ -698,227 +899,275 @@ const OfsFraternidadesAdminView = ({ ActivityIndicator }) => {
               <button
                 type="button"
                 onClick={() => setIsModalOpen(false)}
-                style={{ background: 'none', border: 'none', fontSize: '1.5rem', cursor: 'pointer', color: 'var(--text-muted)' }}
+                disabled={updating}
+                aria-label="Cerrar modal"
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  color: '#7c6f65',
+                  cursor: 'pointer',
+                  padding: '4px',
+                  display: 'flex',
+                }}
               >
-                ✕
+                <X size={18} />
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
-              {/* NOMBRE Y PATRONO */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '1rem' }}>
+            <form onSubmit={handleSubmit} style={{ padding: '20px 24px' }}>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                  gap: '12px',
+                  marginBottom: '12px',
+                }}
+              >
                 <div>
-                  <label style={{ display: 'block', fontWeight: 700, fontSize: '0.9rem', marginBottom: '0.3rem' }}>
-                    Nombre de la Fraternidad *
-                  </label>
+                  <label style={LABEL_STYLE}>Nombre de la Fraternidad *</label>
                   <input
                     type="text"
                     required
-                    className="form-control"
-                    placeholder="Ej. Fraternidad OFS Chiclayo"
                     value={form.nombre}
-                    onChange={(e) => setForm({ ...form, nombre: e.target.value })}
-                    style={{ width: '100%', padding: '0.7rem', borderRadius: '8px', border: '1px solid var(--border)' }}
+                    onChange={(e) => setForm((p) => ({ ...p, nombre: e.target.value }))}
+                    placeholder="Ej. Fraternidad OFS Chiclayo"
+                    style={INPUT_STYLE}
                   />
                 </div>
-
                 <div>
-                  <label style={{ display: 'block', fontWeight: 700, fontSize: '0.9rem', marginBottom: '0.3rem' }}>
-                    Patrono / Advocación
-                  </label>
+                  <label style={LABEL_STYLE}>Patrono / Advocación</label>
                   <input
                     type="text"
-                    className="form-control"
-                    placeholder="Ej. Santa Isabel de Hungría"
                     value={form.patrono}
-                    onChange={(e) => setForm({ ...form, patrono: e.target.value })}
-                    style={{ width: '100%', padding: '0.7rem', borderRadius: '8px', border: '1px solid var(--border)' }}
+                    onChange={(e) => setForm((p) => ({ ...p, patrono: e.target.value }))}
+                    placeholder="Ej. Santa Isabel de Hungría"
+                    style={INPUT_STYLE}
                   />
                 </div>
               </div>
 
-              {/* SEDE Y CIUDAD */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '1rem' }}>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                  gap: '12px',
+                  marginBottom: '12px',
+                }}
+              >
                 <div>
-                  <label style={{ display: 'block', fontWeight: 700, fontSize: '0.9rem', marginBottom: '0.3rem' }}>
-                    Convento / Parroquia / Sede
-                  </label>
+                  <label style={LABEL_STYLE}>Convento / Parroquia / Sede</label>
                   <input
                     type="text"
-                    className="form-control"
-                    placeholder="Ej. Convento San Antonio de Padua"
                     value={form.sede}
-                    onChange={(e) => setForm({ ...form, sede: e.target.value })}
-                    style={{ width: '100%', padding: '0.7rem', borderRadius: '8px', border: '1px solid var(--border)' }}
+                    onChange={(e) => setForm((p) => ({ ...p, sede: e.target.value }))}
+                    placeholder="Ej. Convento San Antonio de Padua"
+                    style={INPUT_STYLE}
                   />
                 </div>
-
                 <div>
-                  <label style={{ display: 'block', fontWeight: 700, fontSize: '0.9rem', marginBottom: '0.3rem' }}>
-                    Ciudad o Localidad
-                  </label>
+                  <label style={LABEL_STYLE}>Ciudad o Localidad</label>
                   <input
                     type="text"
-                    className="form-control"
-                    placeholder="Ej. Chiclayo"
                     value={form.ciudad}
-                    onChange={(e) => setForm({ ...form, ciudad: e.target.value })}
-                    style={{ width: '100%', padding: '0.7rem', borderRadius: '8px', border: '1px solid var(--border)' }}
+                    onChange={(e) => setForm((p) => ({ ...p, ciudad: e.target.value }))}
+                    placeholder="Ej. Chiclayo"
+                    style={INPUT_STYLE}
                   />
                 </div>
               </div>
 
-              {/* DEPARTAMENTO Y ZONA */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '1rem' }}>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                  gap: '12px',
+                  marginBottom: '14px',
+                }}
+              >
                 <div>
-                  <label style={{ display: 'block', fontWeight: 700, fontSize: '0.9rem', marginBottom: '0.3rem' }}>
-                    Departamento *
-                  </label>
+                  <label style={LABEL_STYLE}>Departamento *</label>
                   <select
-                    className="form-control"
+                    required
                     value={form.departamento}
-                    onChange={(e) => setForm({ ...form, departamento: e.target.value })}
-                    style={{ width: '100%', padding: '0.7rem', borderRadius: '8px', border: '1px solid var(--border)' }}
+                    onChange={(e) => setForm((p) => ({ ...p, departamento: e.target.value }))}
+                    style={INPUT_STYLE}
                   >
-                    {DEPARTAMENTOS_PERU.map(dep => (
-                      <option key={dep} value={dep}>{dep}</option>
+                    {DEPARTAMENTOS_PERU.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
                     ))}
                   </select>
                 </div>
-
                 <div>
-                  <label style={{ display: 'block', fontWeight: 700, fontSize: '0.9rem', marginBottom: '0.3rem' }}>
-                    Zona OFS *
-                  </label>
+                  <label style={LABEL_STYLE}>Zona OFS *</label>
                   <select
-                    className="form-control"
+                    required
                     value={form.zona}
-                    onChange={(e) => setForm({ ...form, zona: e.target.value })}
-                    style={{ width: '100%', padding: '0.7rem', borderRadius: '8px', border: '1px solid var(--border)' }}
+                    onChange={(e) => setForm((p) => ({ ...p, zona: e.target.value }))}
+                    style={INPUT_STYLE}
                   >
-                    {ZONAS_OFS.map(z => (
-                      <option key={z.id} value={z.id}>{z.label}</option>
+                    {ZONAS_OFS.map((z) => (
+                      <option key={z.id} value={z.id}>
+                        {z.label}
+                      </option>
                     ))}
                   </select>
                 </div>
               </div>
 
-              {/* HORARIOS DE REUNIÓN */}
-              <div>
-                <label style={{ display: 'block', fontWeight: 700, fontSize: '0.9rem', marginBottom: '0.3rem' }}>
-                  🕒 Horarios y Días de Reunión
+              <div style={{ marginBottom: '14px' }}>
+                <label
+                  style={{
+                    ...LABEL_STYLE,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                  }}
+                >
+                  <Clock size={13} color="#6b5e53" /> Horarios y Días de Reunión
                 </label>
                 <textarea
-                  className="form-control"
-                  rows="2"
-                  placeholder="Ej. 1er y 3er sábado de cada mes - 4:30 PM (Reunión formativa y oración comunitaria)"
+                  rows={2}
                   value={form.horarios}
-                  onChange={(e) => setForm({ ...form, horarios: e.target.value })}
-                  style={{ width: '100%', padding: '0.7rem', borderRadius: '8px', border: '1px solid var(--border)', resize: 'vertical' }}
+                  onChange={(e) => setForm((p) => ({ ...p, horarios: e.target.value }))}
+                  placeholder="Ej. 1er y 3er sábado de cada mes - 4:30 PM (Reunión formativa y oración comunitaria)"
+                  style={{ ...INPUT_STYLE, resize: 'vertical', fontFamily: 'inherit' }}
                 />
               </div>
 
-              {/* CONTACTO Y TELÉFONO */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '1rem' }}>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                  gap: '12px',
+                  marginBottom: '12px',
+                }}
+              >
                 <div>
-                  <label style={{ display: 'block', fontWeight: 700, fontSize: '0.9rem', marginBottom: '0.3rem' }}>
-                    Ministro / Persona de Contacto
-                  </label>
+                  <label style={LABEL_STYLE}>Ministro / Persona de Contacto</label>
                   <input
                     type="text"
-                    className="form-control"
-                    placeholder="Ej. Hno. Carlos Mendoza"
                     value={form.contacto}
-                    onChange={(e) => setForm({ ...form, contacto: e.target.value })}
-                    style={{ width: '100%', padding: '0.7rem', borderRadius: '8px', border: '1px solid var(--border)' }}
+                    onChange={(e) => setForm((p) => ({ ...p, contacto: e.target.value }))}
+                    placeholder="Ej. Hno. Carlos Mendoza"
+                    style={INPUT_STYLE}
                   />
                 </div>
-
                 <div>
-                  <label style={{ display: 'block', fontWeight: 700, fontSize: '0.9rem', marginBottom: '0.3rem' }}>
-                    Teléfono / WhatsApp
-                  </label>
+                  <label style={LABEL_STYLE}>Teléfono / WhatsApp</label>
                   <input
                     type="text"
-                    className="form-control"
-                    placeholder="Ej. +51 979 948 528"
                     value={form.telefono}
-                    onChange={(e) => setForm({ ...form, telefono: e.target.value })}
-                    style={{ width: '100%', padding: '0.7rem', borderRadius: '8px', border: '1px solid var(--border)' }}
+                    onChange={(e) => setForm((p) => ({ ...p, telefono: e.target.value }))}
+                    placeholder="Ej. +51 979 948 528"
+                    style={INPUT_STYLE}
                   />
                 </div>
               </div>
 
-              {/* ENLACES WEB Y SOCIAL */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '1rem' }}>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                  gap: '12px',
+                  marginBottom: '16px',
+                }}
+              >
                 <div>
-                  <label style={{ display: 'block', fontWeight: 700, fontSize: '0.9rem', marginBottom: '0.3rem' }}>
-                    Enlace Web Personalizado
-                  </label>
+                  <label style={LABEL_STYLE}>Enlace Web Personalizado</label>
                   <input
                     type="text"
-                    className="form-control"
-                    placeholder="Ej. /ofs/chiclayo o https://..."
                     value={form.enlaceWeb}
-                    onChange={(e) => setForm({ ...form, enlaceWeb: e.target.value })}
-                    style={{ width: '100%', padding: '0.7rem', borderRadius: '8px', border: '1px solid var(--border)' }}
+                    onChange={(e) => setForm((p) => ({ ...p, enlaceWeb: e.target.value }))}
+                    placeholder="Ej. /ofs/chiclayo o https://..."
+                    style={INPUT_STYLE}
                   />
                 </div>
-
                 <div>
-                  <label style={{ display: 'block', fontWeight: 700, fontSize: '0.9rem', marginBottom: '0.3rem' }}>
-                    Redes Sociales (Facebook / Web)
-                  </label>
+                  <label style={LABEL_STYLE}>Redes Sociales (Facebook / Web)</label>
                   <input
                     type="text"
-                    className="form-control"
-                    placeholder="Ej. https://facebook.com/..."
                     value={form.enlaceSocial}
-                    onChange={(e) => setForm({ ...form, enlaceSocial: e.target.value })}
-                    style={{ width: '100%', padding: '0.7rem', borderRadius: '8px', border: '1px solid var(--border)' }}
+                    onChange={(e) => setForm((p) => ({ ...p, enlaceSocial: e.target.value }))}
+                    placeholder="Ej. https://facebook.com/..."
+                    style={INPUT_STYLE}
                   />
                 </div>
               </div>
 
-              {/* ACTIVO EN WEB */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '0.5rem' }}>
+              <label
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  fontSize: '0.82rem',
+                  fontWeight: 500,
+                  color: '#3c2e24',
+                  cursor: 'pointer',
+                  marginBottom: '18px',
+                }}
+              >
                 <input
                   type="checkbox"
-                  id="activoCheckbox"
-                  checked={form.activo}
-                  onChange={(e) => setForm({ ...form, activo: e.target.checked })}
-                  style={{ width: '18px', height: '18px', cursor: 'pointer' }}
+                  checked={Boolean(form.activo)}
+                  onChange={(e) => setForm((p) => ({ ...p, activo: e.target.checked }))}
+                  style={{ width: '15px', height: '15px', accentColor: '#2563eb' }}
                 />
-                <label htmlFor="activoCheckbox" style={{ fontWeight: 600, fontSize: '0.9rem', cursor: 'pointer' }}>
-                  Visible en la página pública de la OFS (/ofs)
-                </label>
-              </div>
+                <span>Visible en la página pública de la OFS (/ofs)</span>
+              </label>
 
-              {/* BOTONES MODAL */}
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '1rem', marginTop: '1.5rem', borderTop: '1px solid var(--border)', paddingTop: '1rem' }}>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'flex-end',
+                  gap: '10px',
+                  paddingTop: '14px',
+                  borderTop: '1px solid #f0e8df',
+                }}
+              >
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="btn btn-secondary"
-                  style={{ padding: '0.7rem 1.4rem', borderRadius: '8px' }}
+                  disabled={updating}
+                  style={{
+                    padding: '9px 16px',
+                    borderRadius: '9px',
+                    border: 'none',
+                    backgroundColor: '#f4eee8',
+                    color: '#5e5045',
+                    fontSize: '0.84rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
                 >
                   Cancelar
                 </button>
-
                 <button
                   type="submit"
                   disabled={updating}
-                  className="btn btn-primary"
                   style={{
-                    padding: '0.7rem 1.8rem',
-                    borderRadius: '8px',
-                    fontWeight: 700,
-                    display: 'flex',
+                    display: 'inline-flex',
                     alignItems: 'center',
-                    gap: '6px'
+                    gap: '7px',
+                    padding: '9px 18px',
+                    borderRadius: '9px',
+                    border: 'none',
+                    backgroundColor: '#8c2d0b',
+                    color: '#ffffff',
+                    fontSize: '0.84rem',
+                    fontWeight: 600,
+                    cursor: updating ? 'not-allowed' : 'pointer',
+                    opacity: updating ? 0.75 : 1,
                   }}
                 >
-                  {updating ? 'Guardando...' : (editingId ? '💾 Actualizar' : '➕ Crear Fraternidad')}
+                  {editingId ? <Save size={14} /> : <Plus size={14} />}
+                  {updating
+                    ? 'Guardando...'
+                    : editingId
+                    ? 'Actualizar'
+                    : 'Crear Fraternidad'}
                 </button>
               </div>
             </form>
@@ -927,6 +1176,4 @@ const OfsFraternidadesAdminView = ({ ActivityIndicator }) => {
       )}
     </div>
   );
-};
-
-export default OfsFraternidadesAdminView;
+}
