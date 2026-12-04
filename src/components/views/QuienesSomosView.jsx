@@ -1,31 +1,159 @@
-import { getImageUrl } from '../../config/api';
-import React, { useState, useEffect } from 'react';
-import api from '../../config/api';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { UserPlus, X, CheckCircle2 } from 'lucide-react';
+import Swal from 'sweetalert2';
+import api, { getImageUrl } from '../../config/api';
+import { useFraternidad } from '../../context/FraternidadContext';
 
-const QuienesSomosView = () => {
+const CARD_SURFACE = {
+  backgroundColor: '#ffffff',
+  borderRadius: '14px',
+  border: '1px solid #e8dfd6',
+};
+
+const FIELD_LABEL_STYLE = {
+  display: 'block',
+  fontSize: '0.8rem',
+  fontWeight: 600,
+  color: '#3c2e24',
+  marginBottom: '6px',
+};
+
+const FIELD_INPUT_STYLE = {
+  width: '100%',
+  padding: '10px 12px',
+  borderRadius: '10px',
+  border: '1px solid #e2d7cc',
+  fontSize: '0.86rem',
+  color: '#1c140f',
+  backgroundColor: '#ffffff',
+  outline: 'none',
+  boxSizing: 'border-box',
+};
+
+function getInitials(name = '') {
+  const parts = String(name)
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (parts.length === 0) return 'JF';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+}
+
+function compressImageIfNeeded(file) {
+  return new Promise((resolve) => {
+    if (!file || !file.type?.startsWith('image/') || file.size <= 1.5 * 1024 * 1024) {
+      resolve(file);
+      return;
+    }
+    const img = new Image();
+    const objectUrl = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      const maxDim = 1200;
+      let { width, height } = img;
+      if (width > maxDim || height > maxDim) {
+        if (width > height) {
+          height = Math.round((height * maxDim) / width);
+          width = maxDim;
+        } else {
+          width = Math.round((width * maxDim) / height);
+          height = maxDim;
+        }
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, width, height);
+      canvas.toBlob(
+        (blob) => {
+          if (!blob) return resolve(file);
+          resolve(new File([blob], file.name || 'foto.jpg', { type: 'image/jpeg' }));
+        },
+        'image/jpeg',
+        0.85
+      );
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(file);
+    };
+    img.src = objectUrl;
+  });
+}
+
+function MemberAvatar({ fotoUrl, nombre }) {
+  const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [fotoUrl]);
+
+  const resolvedUrl = fotoUrl ? getImageUrl(fotoUrl) : '';
+  const showImage = Boolean(resolvedUrl && !imgError);
+
+  return (
+    <div
+      style={{
+        width: '68px',
+        height: '68px',
+        borderRadius: '50%',
+        backgroundColor: '#f5f0e8',
+        border: '1px solid #ece3da',
+        margin: '0 auto 12px auto',
+        overflow: 'hidden',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        color: '#4a3728',
+        fontSize: '1rem',
+        fontWeight: 700,
+        letterSpacing: '0.02em',
+      }}
+    >
+      {showImage ? (
+        <img
+          src={resolvedUrl}
+          alt={nombre}
+          onError={() => setImgError(true)}
+          style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+        />
+      ) : (
+        <span>{getInitials(nombre)}</span>
+      )}
+    </div>
+  );
+}
+
+export default function QuienesSomosView() {
+  const { activeFraternidad } = useFraternidad();
+  const fratTitle = activeFraternidad?.nombre || 'JUFRA Pomalca';
+
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [filtroCategoria, setFiltroCategoria] = useState('Todas');
+  const [bannerMessage, setBannerMessage] = useState('');
+
+  const [modalOpen, setModalOpen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [currentId, setCurrentId] = useState(null);
-  
-  // Categorías de filtro
-  const [filtroCategoria, setFiltroCategoria] = useState('Todas');
+  const [saving, setSaving] = useState(false);
 
   const [formData, setFormData] = useState({
     nombre: '',
     rol: '',
     descripcion: '',
-    categoria: 'Consejo Local', // 'Consejo Local' o 'Hermanos'
-    orden: 0,
+    categoria: 'Hermanos',
+    orden: 10,
     fotoUrl: '',
-    foto_file: null
+    foto: null,
   });
 
-  const fetchItems = async () => {
+  const fetchItems = useCallback(async () => {
     try {
       const { data } = await api.get('/quienes-somos');
-      if (data.success) {
+      if (data?.success && Array.isArray(data.data)) {
         setItems(data.data);
       }
     } catch (error) {
@@ -33,16 +161,11 @@ const QuienesSomosView = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchItems();
-  }, []);
-
-  const handleInputChange = (e) => {
-    const { name, value } = e.target;
-    setFormData(prev => ({ ...prev, [name]: value }));
-  };
+  }, [fetchItems]);
 
   const handleOpenModal = (item = null) => {
     if (item) {
@@ -53,9 +176,9 @@ const QuienesSomosView = () => {
         rol: item.rol || '',
         descripcion: item.descripcion || '',
         categoria: item.categoria || 'Consejo Local',
-        orden: item.orden || 0,
+        orden: item.orden ?? 0,
         fotoUrl: item.foto_url || item.fotoUrl || '',
-        foto_file: null
+        foto: null,
       });
     } else {
       setIsEditing(false);
@@ -64,80 +187,41 @@ const QuienesSomosView = () => {
         nombre: '',
         rol: '',
         descripcion: '',
-        categoria: 'Consejo Local',
-        orden: 0,
+        categoria: 'Hermanos',
+        orden: 10,
         fotoUrl: '',
-        foto_file: null
+        foto: null,
       });
     }
-    setIsModalOpen(true);
-  };
-
-  const compressImageIfNeeded = (file) => {
-    return new Promise((resolve) => {
-      if (!file || !file.type?.startsWith('image/') || file.size <= 1.5 * 1024 * 1024) {
-        resolve(file);
-        return;
-      }
-      const img = new Image();
-      const objectUrl = URL.createObjectURL(file);
-      img.onload = () => {
-        URL.revokeObjectURL(objectUrl);
-        const maxDim = 1200;
-        let { width, height } = img;
-        if (width > maxDim || height > maxDim) {
-          if (width > height) {
-            height = Math.round((height * maxDim) / width);
-            width = maxDim;
-          } else {
-            width = Math.round((width * maxDim) / height);
-            height = maxDim;
-          }
-        }
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, width, height);
-        canvas.toBlob(
-          (blob) => {
-            if (!blob) return resolve(file);
-            resolve(new File([blob], file.name || 'foto.jpg', { type: 'image/jpeg' }));
-          },
-          'image/jpeg',
-          0.85
-        );
-      };
-      img.onerror = () => {
-        URL.revokeObjectURL(objectUrl);
-        resolve(file);
-      };
-      img.src = objectUrl;
-    });
+    setModalOpen(true);
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setSaving(true);
     try {
       const data = new FormData();
       data.append('nombre', formData.nombre || '');
       data.append('rol', formData.rol || '');
       data.append('descripcion', formData.descripcion || '');
-      data.append('categoria', formData.categoria || 'Consejo Local');
+      data.append('categoria', formData.categoria || 'Hermanos');
       data.append('orden', String(formData.orden ?? 0));
 
       if (formData.foto instanceof File) {
-        const optimizedFile = await compressImageIfNeeded(formData.foto);
-        data.append('foto', optimizedFile);
+        const optimized = await compressImageIfNeeded(formData.foto);
+        data.append('foto', optimized);
       }
 
       if (isEditing) {
         await api.put(`/quienes-somos/${currentId}`, data);
+        setBannerMessage('Información del miembro actualizada correctamente.');
       } else {
         await api.post('/quienes-somos', data);
+        setBannerMessage('Miembro agregado a la vista pública "Quiénes Somos".');
       }
-      setIsModalOpen(false);
-      fetchItems();
+
+      setModalOpen(false);
+      await fetchItems();
     } catch (error) {
       console.error('Error saving item:', error);
       const detalle =
@@ -146,40 +230,160 @@ const QuienesSomosView = () => {
           : error.response?.data?.error ||
             error.response?.data?.message ||
             'Error al guardar. Por favor, revisa los datos.';
-      alert(detalle);
+      Swal.fire('Error', detalle, 'error');
+    } finally {
+      setSaving(false);
     }
   };
 
-  const handleDelete = async (id) => {
-    if (window.confirm('¿Estás seguro de que quieres eliminar a este miembro?')) {
-      try {
-        await api.delete(`/quienes-somos/${id}`);
-        fetchItems();
-      } catch (error) {
-        console.error('Error deleting item:', error);
-      }
+  const handleDelete = async (item) => {
+    const res = await Swal.fire({
+      title: '¿Retirar miembro?',
+      text: `Se quitará a ${item.nombre} de la vista pública "Quiénes Somos".`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#b91c1c',
+      cancelButtonColor: '#6b5e53',
+      confirmButtonText: 'Sí, retirar',
+      cancelButtonText: 'Cancelar',
+    });
+
+    if (!res.isConfirmed) return;
+
+    try {
+      await api.delete(`/quienes-somos/${item.id}`);
+      setItems((prev) => prev.filter((x) => x.id !== item.id));
+      setBannerMessage('Miembro retirado de la vista pública "Quiénes Somos".');
+    } catch (error) {
+      console.error('Error deleting item:', error);
+      Swal.fire('Error', 'No se pudo retirar el miembro.', 'error');
     }
   };
 
-  const filteredItems = filtroCategoria === 'Todas' 
-    ? items 
-    : items.filter(item => item.categoria === filtroCategoria);
+  const filteredItems = useMemo(() => {
+    const list =
+      filtroCategoria === 'Todas'
+        ? items
+        : items.filter((item) => item.categoria === filtroCategoria);
+
+    return [...list].sort((a, b) => Number(a.orden || 0) - Number(b.orden || 0));
+  }, [items, filtroCategoria]);
 
   return (
-    <div className="view-container" style={{ padding: '20px' }}>
-      <div className="view-header">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '15px' }}>
-          <h2>Gestión de "Quiénes Somos"</h2>
-          <button className="btn btn-primary" onClick={() => handleOpenModal()}>+ Agregar Miembro</button>
+    <div style={{ padding: '4px 2px 32px 2px', color: '#1c140f' }}>
+      {/* Header */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'flex-start',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '16px',
+          marginBottom: '18px',
+        }}
+      >
+        <div>
+          <h1
+            style={{
+              margin: '0 0 4px 0',
+              fontSize: '1.52rem',
+              fontWeight: 700,
+              color: '#1c140f',
+              letterSpacing: '-0.02em',
+            }}
+          >
+            Gestión de &quot;Quiénes Somos&quot;
+          </h1>
+          <p style={{ margin: 0, fontSize: '0.86rem', color: '#7a6c60' }}>
+            Integrantes del Consejo Local y hermanos visibles en el portal público · {fratTitle}
+          </p>
         </div>
+
+        <button
+          type="button"
+          onClick={() => handleOpenModal(null)}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '8px',
+            backgroundColor: '#c2410c',
+            color: '#ffffff',
+            border: 'none',
+            borderRadius: '10px',
+            padding: '10px 18px',
+            fontSize: '0.85rem',
+            fontWeight: 600,
+            cursor: 'pointer',
+            boxShadow: '0 2px 8px rgba(194, 65, 12, 0.24)',
+          }}
+        >
+          <UserPlus size={16} /> Agregar Miembro
+        </button>
       </div>
-      
-      <div style={{ margin: '20px 0' }}>
-        <label style={{ marginRight: '10px', fontWeight: 'bold' }}>Filtrar por categoría:</label>
-        <select 
-          value={filtroCategoria} 
+
+      {/* Dismissible Status Banner */}
+      {bannerMessage && (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '12px',
+            padding: '10px 14px',
+            borderRadius: '10px',
+            backgroundColor: '#eef9f2',
+            border: '1px solid #ccebd7',
+            color: '#166534',
+            fontSize: '0.84rem',
+            fontWeight: 500,
+            marginBottom: '16px',
+          }}
+        >
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+            <CheckCircle2 size={16} color="#16a34a" />
+            <span>{bannerMessage}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setBannerMessage('')}
+            aria-label="Cerrar notificación"
+            style={{
+              background: 'transparent',
+              border: 'none',
+              color: '#166534',
+              cursor: 'pointer',
+              padding: '2px',
+              display: 'flex',
+            }}
+          >
+            <X size={15} />
+          </button>
+        </div>
+      )}
+
+      {/* Filter Card */}
+      <div style={{ ...CARD_SURFACE, padding: '14px 18px', marginBottom: '20px' }}>
+        <label
+          htmlFor="quienes-somos-filter"
+          style={{
+            display: 'block',
+            fontSize: '0.8rem',
+            fontWeight: 600,
+            color: '#5e5045',
+            marginBottom: '8px',
+          }}
+        >
+          Filtrar por categoría:
+        </label>
+        <select
+          id="quienes-somos-filter"
+          value={filtroCategoria}
           onChange={(e) => setFiltroCategoria(e.target.value)}
-          style={{ padding: '8px', borderRadius: '5px', border: '1px solid #ccc' }}
+          style={{
+            ...FIELD_INPUT_STYLE,
+            fontSize: '0.86rem',
+            cursor: 'pointer',
+          }}
         >
           <option value="Todas">Todas</option>
           <option value="Consejo Local">Consejo Local</option>
@@ -187,98 +391,379 @@ const QuienesSomosView = () => {
         </select>
       </div>
 
-      <div className="view-content">
-        {loading ? (
-          <p>Cargando miembros...</p>
-        ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '20px' }}>
-            {filteredItems.map(item => (
-              <div key={item.id} style={{ border: '1px solid #eee', borderRadius: '15px', overflow: 'hidden', background: '#fff', boxShadow: '0 4px 6px rgba(0,0,0,0.05)', textAlign: 'center', paddingBottom: '15px' }}>
-                <div style={{ background: '#f8f9fa', padding: '20px', display: 'flex', justifyContent: 'center' }}>
-                    <div style={{ width: '120px', height: '120px', borderRadius: '50%', overflow: 'hidden', border: '4px solid #fff', boxShadow: '0 4px 8px rgba(0,0,0,0.1)', background: '#e0e0e0', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                        {item.foto_url || item.fotoUrl ? (
-                            <img src={getImageUrl(item.foto_url || item.fotoUrl)} alt={item.nombre} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                        ) : (
-                            <span style={{ fontSize: '40px', color: '#999' }}>👤</span>
-                        )}
-                    </div>
-                </div>
-                <div style={{ padding: '15px' }}>
-                  <h3 style={{ margin: '0 0 5px 0', fontSize: '1.2rem', color: '#333' }}>{item.nombre}</h3>
-                  <p style={{ margin: '0 0 10px 0', color: '#8b5a2b', fontWeight: '500' }}>{item.rol}</p>
-                  
-                  <div style={{ marginBottom: '15px' }}>
-                    <span style={{ background: item.categoria === 'Consejo Local' ? '#e3f2fd' : '#fce4ec', color: item.categoria === 'Consejo Local' ? '#1976d2' : '#c2185b', padding: '5px 12px', borderRadius: '15px', fontSize: '0.8rem', fontWeight: 'bold' }}>
+      {/* Cards Grid */}
+      {loading ? (
+        <div
+          style={{
+            ...CARD_SURFACE,
+            padding: '48px 20px',
+            textAlign: 'center',
+            color: '#8a7a6e',
+            fontSize: '0.88rem',
+          }}
+        >
+          Cargando miembros de la fraternidad...
+        </div>
+      ) : filteredItems.length === 0 ? (
+        <div
+          style={{
+            ...CARD_SURFACE,
+            padding: '48px 20px',
+            textAlign: 'center',
+            color: '#8a7a6e',
+            fontSize: '0.88rem',
+          }}
+        >
+          No se encontraron miembros en esta categoría.
+        </div>
+      ) : (
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(195px, 1fr))',
+            gap: '14px',
+          }}
+        >
+          {filteredItems.map((item) => {
+            const isConsejo = item.categoria === 'Consejo Local';
+            return (
+              <div
+                key={item.id}
+                style={{
+                  ...CARD_SURFACE,
+                  padding: '18px 14px 14px 14px',
+                  textAlign: 'center',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                }}
+              >
+                <div>
+                  <MemberAvatar
+                    fotoUrl={item.foto_url || item.fotoUrl}
+                    nombre={item.nombre}
+                  />
+
+                  <h3
+                    style={{
+                      margin: '0 0 3px 0',
+                      fontSize: '0.88rem',
+                      fontWeight: 700,
+                      color: '#1c140f',
+                      lineHeight: 1.3,
+                    }}
+                  >
+                    {item.nombre}
+                  </h3>
+
+                  <p
+                    style={{
+                      margin: '0 0 10px 0',
+                      fontSize: '0.77rem',
+                      fontWeight: 600,
+                      color: '#9a5b32',
+                      minHeight: '18px',
+                    }}
+                  >
+                    {item.rol || 'Hermano'}
+                  </p>
+
+                  <div style={{ marginBottom: '8px' }}>
+                    <span
+                      style={{
+                        display: 'inline-block',
+                        padding: '3px 10px',
+                        borderRadius: '6px',
+                        fontSize: '0.71rem',
+                        fontWeight: 600,
+                        backgroundColor: isConsejo ? '#eef6ff' : '#fff2eb',
+                        border: `1px solid ${isConsejo ? '#cde2fb' : '#f7d9c8'}`,
+                        color: isConsejo ? '#2c6ea3' : '#b4532a',
+                      }}
+                    >
                       {item.categoria}
                     </span>
                   </div>
-                  <p style={{ fontSize: '0.8rem', color: '#888', marginBottom: '15px' }}>Orden: {item.orden}</p>
-                  
-                  <div style={{ display: 'flex', gap: '10px', padding: '0 15px' }}>
-                    <button className="btn" style={{ flex: 1, background: '#f0ad4e', color: 'white', padding: '8px' }} onClick={() => handleOpenModal(item)}>Editar</button>
-                    <button className="btn" style={{ flex: 1, background: '#d9534f', color: 'white', padding: '8px' }} onClick={() => handleDelete(item.id)}>Eliminar</button>
-                  </div>
+
+                  <p
+                    style={{
+                      margin: '0 0 14px 0',
+                      fontSize: '0.73rem',
+                      color: '#9c8c80',
+                    }}
+                  >
+                    Orden: {item.orden ?? 0}
+                  </p>
+                </div>
+
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: '1fr 1fr',
+                    gap: '8px',
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => handleOpenModal(item)}
+                    style={{
+                      padding: '7px 10px',
+                      borderRadius: '8px',
+                      border: 'none',
+                      backgroundColor: '#d97706',
+                      color: '#ffffff',
+                      fontSize: '0.78rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Editar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(item)}
+                    style={{
+                      padding: '7px 10px',
+                      borderRadius: '8px',
+                      border: 'none',
+                      backgroundColor: '#b91c1c',
+                      color: '#ffffff',
+                      fontSize: '0.78rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Eliminar
+                  </button>
                 </div>
               </div>
-            ))}
-            {filteredItems.length === 0 && <p style={{ gridColumn: '1 / -1', textAlign: 'center', padding: '40px', color: '#666' }}>No se encontraron miembros en esta categoría.</p>}
-          </div>
-        )}
-      </div>
+            );
+          })}
+        </div>
+      )}
 
-      {isModalOpen && (
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '20px' }}>
-          <div style={{ background: 'white', padding: '30px', borderRadius: '15px', width: '100%', maxWidth: '500px', maxHeight: '90vh', overflowY: 'auto' }}>
-            <h2 style={{ marginBottom: '20px', color: '#333', borderBottom: '2px solid #eee', paddingBottom: '10px' }}>{isEditing ? 'Editar Miembro' : 'Nuevo Miembro'}</h2>
-            <form onSubmit={handleSubmit}>
-              
-              <div className="form-group" style={{ marginBottom: '15px' }}>
-                <label style={{ display: 'block', marginBottom: '5px', fontWeight: 'bold' }}>Nombre Completo</label>
-                <input type="text" name="nombre" value={formData.nombre} onChange={handleInputChange} required className="form-control" style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid #ddd' }} placeholder="Ej: Fray Ejemplo" />
-              </div>
+      {/* Modal Agregar / Editar Miembro */}
+      {modalOpen && (
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !saving) setModalOpen(false);
+          }}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(28, 20, 15, 0.55)',
+            backdropFilter: 'blur(3px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 1000,
+            padding: '20px',
+          }}
+        >
+          <div
+            style={{
+              width: '100%',
+              maxWidth: '470px',
+              maxHeight: '90vh',
+              overflowY: 'auto',
+              backgroundColor: '#ffffff',
+              borderRadius: '18px',
+              border: '1px solid #e8dfd6',
+              boxShadow: '0 24px 60px rgba(28, 20, 15, 0.28)',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '18px 24px',
+                borderBottom: '1px solid #f0e8df',
+              }}
+            >
+              <h2 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 700, color: '#1c140f' }}>
+                {isEditing ? 'Editar Miembro' : 'Agregar Miembro'}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setModalOpen(false)}
+                disabled={saving}
+                aria-label="Cerrar modal"
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  color: '#7c6f65',
+                  cursor: 'pointer',
+                  padding: '4px',
+                  display: 'flex',
+                }}
+              >
+                <X size={18} />
+              </button>
+            </div>
 
-              <div className="form-group" style={{ marginBottom: '15px' }}>
-                <label style={{ display: 'block', marginBottom: '5px', fontWeight: 'bold' }}>Rol / Cargo / Etapa</label>
-                <input type="text" name="rol" value={formData.rol} onChange={handleInputChange} className="form-control" style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid #ddd' }} placeholder="Ej: Ministro o Etapa de Iniciación" />
-              </div>
-
-              <div className="form-group" style={{ marginBottom: '15px' }}>
-                <label style={{ display: 'block', marginBottom: '5px', fontWeight: 'bold' }}>Descripción (Opcional)</label>
-                <textarea name="descripcion" value={formData.descripcion} onChange={handleInputChange} className="form-control" style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid #ddd', minHeight: '80px', resize: 'vertical' }} placeholder="Pequeña descripción, frase o reseña del hermano..." />
-              </div>
-
-              <div className="form-group" style={{ marginBottom: '15px' }}>
-                <label style={{ display: 'block', marginBottom: '5px', fontWeight: 'bold' }}>Categoría</label>
-                <select name="categoria" value={formData.categoria} onChange={handleInputChange} required className="form-control" style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid #ddd' }}>
-                  <option value="Consejo Local">Consejo Local</option>
-                  <option value="Hermanos">Hermanos</option>
-                </select>
-                <small style={{ color: '#666', marginTop: '5px', display: 'block' }}>Define en qué sección de la página se mostrará.</small>
-              </div>
-
-              <div className="form-group" style={{ marginBottom: '15px' }}>
-                <label style={{ display: 'block', marginBottom: '5px', fontWeight: 'bold' }}>Orden (Prioridad)</label>
-                <input type="number" name="orden" value={formData.orden} onChange={handleInputChange} className="form-control" style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid #ddd' }} />
-                <small style={{ color: '#666', marginTop: '5px', display: 'block' }}>Menor número = se muestra primero (ej: Ministro = 1, Viceministro = 2).</small>
-              </div>
-
-              <div className="form-group" style={{ marginBottom: '25px' }}>
-                <label style={{ display: 'block', marginBottom: '5px', fontWeight: 'bold' }}>Foto (Opcional)</label>
-                <input 
-                  type="file" 
-                  accept="image/*"
-                  onChange={(e) => setFormData(prev => ({ ...prev, foto: e.target.files[0] }))}
-                  className="form-control" 
-                  style={{ width: '100%', padding: '10px', border: '1px solid #ddd', borderRadius: '8px' }}
+            <form onSubmit={handleSubmit} style={{ padding: '20px 24px' }}>
+              <div style={{ marginBottom: '14px' }}>
+                <label style={FIELD_LABEL_STYLE}>Nombre Completo</label>
+                <input
+                  type="text"
+                  required
+                  value={formData.nombre}
+                  onChange={(e) => setFormData((p) => ({ ...p, nombre: e.target.value }))}
+                  placeholder="Ej. Marianella Herrera Sandoval"
+                  style={FIELD_INPUT_STYLE}
                 />
-                {isEditing && (formData.fotoUrl || formData.foto_url) && (
-                  <p style={{ fontSize: '0.8rem', color: '#666', marginTop: '5px' }}>Deja vacío para mantener la imagen actual.</p>
+              </div>
+
+              <div style={{ marginBottom: '14px' }}>
+                <label style={FIELD_LABEL_STYLE}>Rol / Cargo / Etapa</label>
+                <input
+                  type="text"
+                  value={formData.rol}
+                  onChange={(e) => setFormData((p) => ({ ...p, rol: e.target.value }))}
+                  placeholder="Ej. Aceptada, Coordinador, Secretaria..."
+                  style={FIELD_INPUT_STYLE}
+                />
+              </div>
+
+              <div style={{ marginBottom: '14px' }}>
+                <label style={FIELD_LABEL_STYLE}>Descripción (Opcional)</label>
+                <textarea
+                  rows={3}
+                  value={formData.descripcion}
+                  onChange={(e) => setFormData((p) => ({ ...p, descripcion: e.target.value }))}
+                  placeholder="Pequeña descripción, frase o reseña del hermano..."
+                  style={{ ...FIELD_INPUT_STYLE, resize: 'vertical', fontFamily: 'inherit' }}
+                />
+              </div>
+
+              <div style={{ marginBottom: '14px' }}>
+                <label style={FIELD_LABEL_STYLE}>Categoría</label>
+                <select
+                  value={formData.categoria}
+                  onChange={(e) => setFormData((p) => ({ ...p, categoria: e.target.value }))}
+                  style={FIELD_INPUT_STYLE}
+                >
+                  <option value="Hermanos">Hermanos</option>
+                  <option value="Consejo Local">Consejo Local</option>
+                </select>
+                <small style={{ display: 'block', marginTop: '5px', fontSize: '0.73rem', color: '#8a7a6e' }}>
+                  Define en qué sección de la página se mostrará.
+                </small>
+              </div>
+
+              <div style={{ marginBottom: '14px' }}>
+                <label style={FIELD_LABEL_STYLE}>Orden (Prioridad)</label>
+                <input
+                  type="number"
+                  value={formData.orden}
+                  onChange={(e) => setFormData((p) => ({ ...p, orden: e.target.value }))}
+                  style={FIELD_INPUT_STYLE}
+                />
+                <small style={{ display: 'block', marginTop: '5px', fontSize: '0.73rem', color: '#8a7a6e' }}>
+                  Menor número = se muestra primero (ej: Coordinador = 1, Vice coordinadora = 2).
+                </small>
+              </div>
+
+              <div style={{ marginBottom: '18px' }}>
+                <label style={FIELD_LABEL_STYLE}>Foto (Opcional)</label>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '12px',
+                    padding: '7px 10px',
+                    borderRadius: '10px',
+                    border: '1px solid #e2d7cc',
+                    backgroundColor: '#ffffff',
+                  }}
+                >
+                  <label
+                    style={{
+                      padding: '6px 12px',
+                      borderRadius: '7px',
+                      backgroundColor: '#f3ece4',
+                      border: '1px solid #e2d7cc',
+                      color: '#3c2e24',
+                      fontSize: '0.78rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    Seleccionar archivo
+                    <input
+                      type="file"
+                      accept="image/*"
+                      style={{ display: 'none' }}
+                      onChange={(e) =>
+                        setFormData((p) => ({ ...p, foto: e.target.files?.[0] || null }))
+                      }
+                    />
+                  </label>
+                  <span
+                    style={{
+                      fontSize: '0.79rem',
+                      color: '#8a7a6e',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {formData.foto ? formData.foto.name : 'Sin archivos seleccionados'}
+                  </span>
+                </div>
+                {isEditing && formData.fotoUrl && (
+                  <small style={{ display: 'block', marginTop: '5px', fontSize: '0.73rem', color: '#8a7a6e' }}>
+                    Deja vacío para mantener la imagen actual.
+                  </small>
                 )}
               </div>
 
-              <div style={{ display: 'flex', gap: '15px', justifyContent: 'flex-end', borderTop: '2px solid #eee', paddingTop: '20px' }}>
-                <button type="button" className="btn btn-secondary" onClick={() => setIsModalOpen(false)} style={{ padding: '10px 20px', borderRadius: '8px', background: '#f5f5f5', color: '#333', border: 'none' }}>Cancelar</button>
-                <button type="submit" className="btn btn-primary" style={{ padding: '10px 20px', borderRadius: '8px', background: '#8b5a2b', color: 'white', border: 'none' }}>Guardar</button>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'flex-end',
+                  gap: '10px',
+                  paddingTop: '14px',
+                  borderTop: '1px solid #f3ece4',
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => setModalOpen(false)}
+                  disabled={saving}
+                  style={{
+                    padding: '9px 16px',
+                    borderRadius: '9px',
+                    border: 'none',
+                    backgroundColor: '#f4eee8',
+                    color: '#5e5045',
+                    fontSize: '0.84rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  style={{
+                    padding: '9px 18px',
+                    borderRadius: '9px',
+                    border: 'none',
+                    backgroundColor: '#8c4a19',
+                    color: '#ffffff',
+                    fontSize: '0.84rem',
+                    fontWeight: 600,
+                    cursor: saving ? 'not-allowed' : 'pointer',
+                    opacity: saving ? 0.75 : 1,
+                  }}
+                >
+                  {saving ? 'Guardando...' : 'Guardar'}
+                </button>
               </div>
             </form>
           </div>
@@ -286,6 +771,4 @@ const QuienesSomosView = () => {
       )}
     </div>
   );
-};
-
-export default QuienesSomosView;
+}
