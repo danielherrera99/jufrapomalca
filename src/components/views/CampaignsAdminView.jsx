@@ -1,54 +1,119 @@
-import React, { useState, useEffect } from 'react';
-import api from '../../config/api';
-import MapPicker from '../MapPicker';
+import React, { useState, useEffect, useCallback } from 'react';
+import {
+  Flag,
+  Plus,
+  Pencil,
+  Trash2,
+  Calendar,
+  MapPin,
+  Clock,
+  Star,
+  ClipboardList,
+  Save,
+  X,
+} from 'lucide-react';
 import Swal from 'sweetalert2';
+import api from '../../config/api';
+import { useFraternidad } from '../../context/FraternidadContext';
+import MapPicker from '../MapPicker';
 
-/* ─────────────────────────────────────────────────────────
-   Estilos inline encapsulados (sin afectar otros módulos)
-───────────────────────────────────────────────────────── */
-const S = {
-    page: { padding: '0', fontFamily: "'Inter', sans-serif" },
-    header: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.75rem', flexWrap: 'wrap', gap: '1rem' },
-    title: { fontSize: '1.75rem', fontWeight: 700, color: 'var(--primary)', margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' },
-    btnPrimary: { background: 'linear-gradient(135deg, var(--primary), #7b4fcf)', color: '#fff', border: 'none', borderRadius: '10px', padding: '0.65rem 1.4rem', fontWeight: 600, fontSize: '0.95rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.4rem', boxShadow: '0 4px 14px rgba(106,67,201,0.35)', transition: 'transform 0.15s, box-shadow 0.15s' },
-    grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '1.25rem' },
-    card: { background: 'var(--card-bg, #fff)', border: '1px solid var(--border, #e5e7eb)', borderRadius: '16px', padding: '1.25rem 1.4rem', display: 'flex', flexDirection: 'column', gap: '0.55rem', boxShadow: '0 2px 12px rgba(0,0,0,0.07)', transition: 'transform 0.18s, box-shadow 0.18s', position: 'relative', overflow: 'hidden' },
-    cardActiveBorder: { borderTop: '3px solid var(--primary)' },
-    cardTitle: { margin: 0, fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-color, #1a1a2e)' },
-    badge: { display: 'inline-block', fontSize: '0.7rem', fontWeight: 700, background: 'linear-gradient(135deg,var(--primary),#a478f0)', color: '#fff', padding: '2px 10px', borderRadius: '20px', marginLeft: '6px', verticalAlign: 'middle', letterSpacing: '0.04em', textTransform: 'uppercase' },
-    cardMeta: { fontSize: '0.85rem', color: 'var(--text-muted, #6b7280)', display: 'flex', alignItems: 'center', gap: '0.4rem' },
-    cardDesc: { fontSize: '0.88rem', color: 'var(--text-color, #374151)', margin: 0, lineHeight: 1.5 },
-    cardActions: { display: 'flex', gap: '0.5rem', justifyContent: 'flex-end', marginTop: '0.5rem' },
-    iconBtn: { background: 'transparent', border: '1px solid var(--border, #e5e7eb)', borderRadius: '8px', padding: '0.35rem 0.7rem', cursor: 'pointer', fontSize: '1rem', transition: 'background 0.15s' },
-    iconBtnDanger: { borderColor: '#fca5a5', color: '#ef4444' },
-    overlay: { position: 'fixed', inset: 0, background: 'rgba(10,10,20,0.65)', backdropFilter: 'blur(4px)', zIndex: 1000, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '2rem 1rem', overflowY: 'auto' },
-    modal: { background: 'var(--card-bg, #fff)', borderRadius: '20px', padding: '2rem 2rem 1.5rem', width: '100%', maxWidth: '640px', boxShadow: '0 24px 80px rgba(0,0,0,0.28)', animation: 'scaleIn 0.22s ease', position: 'relative' },
-    modalHeader: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', paddingBottom: '1rem', borderBottom: '1px solid var(--border, #e5e7eb)' },
-    modalTitle: { margin: 0, fontSize: '1.3rem', fontWeight: 700, color: 'var(--primary)' },
-    closeBtn: { background: 'none', border: 'none', fontSize: '1.4rem', cursor: 'pointer', color: 'var(--text-muted, #6b7280)', lineHeight: 1, padding: '0.2rem' },
-    fieldGroup: { marginBottom: '1rem' },
-    label: { display: 'block', fontSize: '0.83rem', fontWeight: 600, color: 'var(--text-muted, #6b7280)', marginBottom: '0.35rem', textTransform: 'uppercase', letterSpacing: '0.05em' },
-    input: { width: '100%', padding: '0.6rem 0.85rem', border: '1.5px solid var(--border, #e5e7eb)', borderRadius: '9px', fontSize: '0.95rem', background: 'var(--input-bg, #f9fafb)', color: 'var(--text-color, #111827)', outline: 'none', transition: 'border-color 0.15s', boxSizing: 'border-box' },
-    textarea: { width: '100%', padding: '0.6rem 0.85rem', border: '1.5px solid var(--border, #e5e7eb)', borderRadius: '9px', fontSize: '0.95rem', background: 'var(--input-bg, #f9fafb)', color: 'var(--text-color, #111827)', outline: 'none', resize: 'vertical', fontFamily: 'inherit', boxSizing: 'border-box' },
-    grid2: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' },
-    divider: { border: 'none', borderTop: '1px solid var(--border, #e5e7eb)', margin: '1.4rem 0' },
-    sectionTitle: { fontSize: '1rem', fontWeight: 700, color: 'var(--text-color, #111827)', margin: '0 0 0.75rem' },
-    rowItem: { display: 'flex', alignItems: 'center', gap: '0.6rem', padding: '0.45rem 0.7rem', background: 'var(--input-bg, #f3f4f6)', borderRadius: '8px', marginBottom: '6px' },
-    addRow: { display: 'flex', gap: '0.5rem', marginTop: '0.6rem' },
-    checkboxRow: { display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '0.75rem 1rem', background: 'rgba(106,67,201,0.07)', borderRadius: '10px', marginBottom: '1rem' },
-    modalFooter: { display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '1.5rem', paddingTop: '1rem', borderTop: '1px solid var(--border, #e5e7eb)' },
-    btnSecondary: { background: 'transparent', color: 'var(--text-color, #374151)', border: '1.5px solid var(--border, #e5e7eb)', borderRadius: '10px', padding: '0.65rem 1.3rem', fontWeight: 600, fontSize: '0.92rem', cursor: 'pointer', transition: 'background 0.15s' },
+const CARD_SURFACE = {
+  backgroundColor: '#ffffff',
+  borderRadius: '16px',
+  border: '1px solid #e8dfd6',
 };
 
-const CampaignsAdminView = ({ ActivityIndicator }) => {
-    const [campaigns, setCampaigns] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState(null);
+const LABEL_UPPER_STYLE = {
+  display: 'block',
+  fontSize: '0.7rem',
+  fontWeight: 700,
+  letterSpacing: '0.04em',
+  textTransform: 'uppercase',
+  color: '#6b5c50',
+  marginBottom: '6px',
+};
 
-    // Modal state
-    const [isModalOpen, setIsModalOpen] = useState(false);
-    const [editingId, setEditingId] = useState(null);
-    const [formData, setFormData] = useState({
+const INPUT_STYLE = {
+  width: '100%',
+  padding: '10px 12px',
+  borderRadius: '10px',
+  border: '1px solid #e2d7cc',
+  fontSize: '0.86rem',
+  color: '#1c140f',
+  backgroundColor: '#ffffff',
+  outline: 'none',
+  boxSizing: 'border-box',
+};
+
+const QUICK_RULE_ICONS = ['🚩', '📌', '🕊️', '🙏', '🐾', '❤️', '⏰', '📋'];
+
+export default function CampaignsAdminView({ ActivityIndicator }) {
+  const { activeFraternidad } = useFraternidad();
+  const fratTitle = activeFraternidad?.nombre || 'JUFRA Pomalca';
+
+  const [campaigns, setCampaigns] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingId, setEditingId] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [showIconPicker, setShowIconPicker] = useState(false);
+
+  const [formData, setFormData] = useState({
+    titulo: '',
+    descripcion: '',
+    fechaHora: '',
+    ubicacionTexto: '',
+    latitud: '',
+    longitud: '',
+    isActive: false,
+    cronograma: [],
+    reglas: [],
+  });
+
+  const [newCronograma, setNewCronograma] = useState({ hora: '', actividad: '' });
+  const [newRegla, setNewRegla] = useState({ texto: '', icono: '🚩' });
+
+  const fetchCampaigns = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const { data } = await api.get('/campaigns');
+      setCampaigns(Array.isArray(data) ? data : []);
+    } catch (err) {
+      console.error('Error fetching campaigns:', err);
+      setError('Error al cargar las campañas.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchCampaigns();
+  }, [fetchCampaigns]);
+
+  const handleOpenModal = (campaign = null) => {
+    setShowIconPicker(false);
+    setNewCronograma({ hora: '', actividad: '' });
+    setNewRegla({ texto: '', icono: '🚩' });
+
+    if (campaign) {
+      setEditingId(campaign.id);
+      setFormData({
+        titulo: campaign.titulo || '',
+        descripcion: campaign.descripcion || '',
+        fechaHora: campaign.fechaHora || '',
+        ubicacionTexto: campaign.ubicacionTexto || '',
+        latitud: campaign.latitud ?? '',
+        longitud: campaign.longitud ?? '',
+        isActive: Boolean(campaign.isActive),
+        cronograma: Array.isArray(campaign.cronograma) ? campaign.cronograma : [],
+        reglas: Array.isArray(campaign.reglas) ? campaign.reglas : [],
+      });
+    } else {
+      setEditingId(null);
+      setFormData({
         titulo: '',
         descripcion: '',
         fechaHora: '',
@@ -57,292 +122,969 @@ const CampaignsAdminView = ({ ActivityIndicator }) => {
         longitud: '',
         isActive: false,
         cronograma: [],
-        reglas: []
+        reglas: [],
+      });
+    }
+    setIsModalOpen(true);
+  };
+
+  const handleCloseModal = () => {
+    if (saving) return;
+    setIsModalOpen(false);
+    setEditingId(null);
+    setShowIconPicker(false);
+  };
+
+  const handleSave = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      if (editingId) {
+        await api.put(`/campaigns/${editingId}`, formData);
+      } else {
+        await api.post('/campaigns', formData);
+      }
+      setIsModalOpen(false);
+      setEditingId(null);
+      await fetchCampaigns();
+      Swal.fire({
+        icon: 'success',
+        title: '¡Guardado!',
+        text: 'Campaña guardada correctamente.',
+        timer: 1700,
+        showConfirmButton: false,
+      });
+    } catch (err) {
+      console.error('Error saving campaign:', err);
+      Swal.fire({
+        icon: 'error',
+        title: 'Error',
+        text: 'No se pudo guardar la campaña.',
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async (id) => {
+    const result = await Swal.fire({
+      title: '¿Eliminar campaña?',
+      text: 'Esta acción no se puede deshacer.',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#b91c1c',
+      cancelButtonColor: '#6b5e53',
+      confirmButtonText: 'Sí, eliminar',
+      cancelButtonText: 'Cancelar',
     });
 
-    const [newCronograma, setNewCronograma] = useState({ hora: '', actividad: '' });
-    const [newRegla, setNewRegla] = useState({ texto: '', icono: '📌' });
+    if (!result.isConfirmed) return;
 
-    useEffect(() => {
-        fetchCampaigns();
-    }, []);
+    try {
+      await api.delete(`/campaigns/${id}`);
+      await fetchCampaigns();
+      Swal.fire({
+        icon: 'success',
+        title: 'Eliminada',
+        timer: 1400,
+        showConfirmButton: false,
+      });
+    } catch (err) {
+      console.error('Error deleting campaign:', err);
+      Swal.fire({ icon: 'error', title: 'Error', text: 'No se pudo eliminar la campaña.' });
+    }
+  };
 
-    const fetchCampaigns = async () => {
-        try {
-            setLoading(true);
-            const { data } = await api.get('/campaigns');
-            setCampaigns(data);
-        } catch (err) {
-            setError('Error al cargar las campañas.');
-        } finally {
-            setLoading(false);
-        }
-    };
+  const addCronograma = () => {
+    if (!newCronograma.hora.trim() || !newCronograma.actividad.trim()) return;
+    setFormData((prev) => ({
+      ...prev,
+      cronograma: [
+        ...prev.cronograma,
+        { hora: newCronograma.hora.trim(), actividad: newCronograma.actividad.trim() },
+      ],
+    }));
+    setNewCronograma({ hora: '', actividad: '' });
+  };
 
-    const handleOpenModal = (campaign = null) => {
-        if (campaign) {
-            setEditingId(campaign.id);
-            setFormData({
-                titulo: campaign.titulo || '',
-                descripcion: campaign.descripcion || '',
-                fechaHora: campaign.fechaHora || '',
-                ubicacionTexto: campaign.ubicacionTexto || '',
-                latitud: campaign.latitud || '',
-                longitud: campaign.longitud || '',
-                isActive: campaign.isActive || false,
-                cronograma: Array.isArray(campaign.cronograma) ? campaign.cronograma : [],
-                reglas: Array.isArray(campaign.reglas) ? campaign.reglas : []
-            });
-        } else {
-            setEditingId(null);
-            setFormData({
-                titulo: '',
-                descripcion: '',
-                fechaHora: '',
-                ubicacionTexto: '',
-                latitud: '',
-                longitud: '',
-                isActive: false,
-                cronograma: [],
-                reglas: []
-            });
-        }
-        setIsModalOpen(true);
-    };
+  const removeCronograma = (idx) => {
+    setFormData((prev) => ({
+      ...prev,
+      cronograma: prev.cronograma.filter((_, i) => i !== idx),
+    }));
+  };
 
-    const handleCloseModal = () => {
-        setIsModalOpen(false);
-        setEditingId(null);
-    };
+  const addRegla = () => {
+    if (!newRegla.texto.trim()) return;
+    setFormData((prev) => ({
+      ...prev,
+      reglas: [
+        ...prev.reglas,
+        { icono: newRegla.icono || '🚩', texto: newRegla.texto.trim() },
+      ],
+    }));
+    setNewRegla({ texto: '', icono: '🚩' });
+  };
 
-    const [saving, setSaving] = useState(false);
+  const removeRegla = (idx) => {
+    setFormData((prev) => ({
+      ...prev,
+      reglas: prev.reglas.filter((_, i) => i !== idx),
+    }));
+  };
 
-    const handleSave = async (e) => {
-        e.preventDefault();
-        setSaving(true);
-        try {
-            if (editingId) {
-                await api.put(`/campaigns/${editingId}`, formData);
-            } else {
-                await api.post('/campaigns', formData);
-            }
-            handleCloseModal();
-            fetchCampaigns();
-            Swal.fire({ icon: 'success', title: '¡Guardado!', text: 'Campaña guardada correctamente.', timer: 1800, showConfirmButton: false });
-        } catch {
-            Swal.fire({ icon: 'error', title: 'Error', text: 'No se pudo guardar la campaña.' });
-        } finally {
-            setSaving(false);
-        }
-    };
-
-    const handleDelete = async (id) => {
-        const result = await Swal.fire({
-            title: '¿Eliminar campaña?',
-            text: 'Esta acción no se puede deshacer.',
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonColor: '#ef4444',
-            cancelButtonColor: '#6b7280',
-            confirmButtonText: 'Sí, eliminar',
-            cancelButtonText: 'Cancelar',
-        });
-        if (result.isConfirmed) {
-            try {
-                await api.delete(`/campaigns/${id}`);
-                fetchCampaigns();
-                Swal.fire({ icon: 'success', title: 'Eliminada', timer: 1500, showConfirmButton: false });
-            } catch {
-                Swal.fire({ icon: 'error', title: 'Error', text: 'No se pudo eliminar.' });
-            }
-        }
-    };
-
-    // Agregar/quitar Cronograma
-    const addCronograma = () => {
-        if (!newCronograma.hora || !newCronograma.actividad) return;
-        setFormData({ ...formData, cronograma: [...formData.cronograma, newCronograma] });
-        setNewCronograma({ hora: '', actividad: '' });
-    };
-    const removeCronograma = (idx) => {
-        const arr = [...formData.cronograma];
-        arr.splice(idx, 1);
-        setFormData({ ...formData, cronograma: arr });
-    };
-
-    // Agregar/quitar Reglas
-    const addRegla = () => {
-        if (!newRegla.texto) return;
-        setFormData({ ...formData, reglas: [...formData.reglas, newRegla] });
-        setNewRegla({ texto: '', icono: '📌' });
-    };
-    const removeRegla = (idx) => {
-        const arr = [...formData.reglas];
-        arr.splice(idx, 1);
-        setFormData({ ...formData, reglas: arr });
-    };
-
-    if (loading) return <ActivityIndicator />;
-
-    return (
-        <div style={S.page}>
-            {/* Keyframes animation */}
-            <style>{`
-                @keyframes scaleIn { from { opacity:0; transform:scale(0.94) translateY(-10px); } to { opacity:1; transform:scale(1) translateY(0); } }
-                .camp-card:hover { transform: translateY(-3px) !important; box-shadow: 0 8px 28px rgba(0,0,0,0.13) !important; }
-                .camp-btn-edit:hover { background: rgba(106,67,201,0.1) !important; }
-                .camp-btn-del:hover  { background: rgba(239,68,68,0.1) !important; }
-                .camp-btn-prim:hover { transform: translateY(-1px) !important; box-shadow: 0 6px 20px rgba(106,67,201,0.45) !important; }
-                .camp-input:focus { border-color: var(--primary) !important; box-shadow: 0 0 0 3px rgba(106,67,201,0.12) !important; }
-            `}</style>
-
-            {/* Header */}
-            <div style={S.header}>
-                <h2 style={S.title}><span>⛪</span> Gestor de Campañas</h2>
-                <button className="camp-btn-prim" style={S.btnPrimary} onClick={() => handleOpenModal()}>
-                    + Nueva Campaña
-                </button>
-            </div>
-
-            {error && (
-                <div style={{ background: '#fef2f2', border: '1px solid #fca5a5', color: '#dc2626', padding: '0.75rem 1rem', borderRadius: '10px', marginBottom: '1rem' }}>
-                    ⚠️ {error}
-                </div>
-            )}
-
-            {/* Cards */}
-            <div style={S.grid}>
-                {campaigns.map(camp => (
-                    <div key={camp.id} className="camp-card" style={{ ...S.card, ...(camp.isActive ? S.cardActiveBorder : {}) }}>
-                        {camp.isActive && (
-                            <div style={{ position: 'absolute', top: 0, right: 0, width: '80px', height: '80px', background: 'radial-gradient(circle at top right, rgba(106,67,201,0.12), transparent 70%)', borderRadius: '0 16px 0 0' }} />
-                        )}
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem' }}>
-                            <h3 style={S.cardTitle}>
-                                {camp.titulo}
-                                {camp.isActive && <span style={S.badge}>Activa</span>}
-                            </h3>
-                            <div style={{ display: 'flex', gap: '0.4rem', flexShrink: 0 }}>
-                                <button className="camp-btn-edit" style={S.iconBtn} onClick={() => handleOpenModal(camp)} title="Editar">✏️</button>
-                                <button className="camp-btn-del" style={{ ...S.iconBtn, ...S.iconBtnDanger }} onClick={() => handleDelete(camp.id)} title="Eliminar">🗑️</button>
-                            </div>
-                        </div>
-                        <div style={S.cardMeta}><span>📅</span><span>{camp.fechaHora}</span></div>
-                        {camp.ubicacionTexto && <div style={S.cardMeta}><span>📍</span><span>{camp.ubicacionTexto}</span></div>}
-                        {camp.descripcion && <p style={S.cardDesc}>{camp.descripcion}</p>}
-                        {Array.isArray(camp.cronograma) && camp.cronograma.length > 0 && (
-                            <div style={{ ...S.cardMeta, marginTop: '0.25rem' }}><span>🕐</span><span>{camp.cronograma.length} actividad{camp.cronograma.length !== 1 ? 'es' : ''}</span></div>
-                        )}
-                    </div>
-                ))}
-                {campaigns.length === 0 && (
-                    <div style={{ gridColumn: '1 / -1', textAlign: 'center', padding: '3rem', color: 'var(--text-muted, #6b7280)', background: 'var(--card-bg, #fff)', borderRadius: '16px', border: '2px dashed var(--border, #e5e7eb)' }}>
-                        <div style={{ fontSize: '3rem', marginBottom: '0.75rem' }}>⛪</div>
-                        <p style={{ margin: 0, fontWeight: 600 }}>No hay campañas creadas</p>
-                        <p style={{ margin: '0.4rem 0 0', fontSize: '0.88rem' }}>Haz clic en «+ Nueva Campaña» para comenzar.</p>
-                    </div>
-                )}
-            </div>
-
-            {/* ─── MODAL ─── */}
-            {isModalOpen && (
-                <div style={S.overlay} onClick={e => { if (e.target === e.currentTarget) handleCloseModal(); }}>
-                    <div style={S.modal}>
-                        {/* Modal Header */}
-                        <div style={S.modalHeader}>
-                            <h3 style={S.modalTitle}>{editingId ? '✏️ Editar Campaña' : '🆕 Nueva Campaña'}</h3>
-                            <button style={S.closeBtn} onClick={handleCloseModal} title="Cerrar">✕</button>
-                        </div>
-
-                        <form onSubmit={handleSave}>
-                            {/* Título */}
-                            <div style={S.fieldGroup}>
-                                <label style={S.label}>Título de la Campaña</label>
-                                <input className="camp-input" style={S.input} type="text" value={formData.titulo} onChange={e => setFormData({...formData, titulo: e.target.value})} required placeholder="Ej: Bendición de Mascotas" />
-                            </div>
-
-                            {/* Descripción */}
-                            <div style={S.fieldGroup}>
-                                <label style={S.label}>Descripción breve</label>
-                                <textarea className="camp-input" style={S.textarea} value={formData.descripcion} onChange={e => setFormData({...formData, descripcion: e.target.value})} rows={3} placeholder="Describe brevemente la campaña..." />
-                            </div>
-
-                            {/* Fecha + Ubicación */}
-                            <div style={S.grid2}>
-                                <div style={S.fieldGroup}>
-                                    <label style={S.label}>Fecha y Hora</label>
-                                    <input className="camp-input" style={S.input} type="text" value={formData.fechaHora} onChange={e => setFormData({...formData, fechaHora: e.target.value})} required placeholder="Ej: 11 de Oct, 10:00 AM" />
-                                </div>
-                                <div style={S.fieldGroup}>
-                                    <label style={S.label}>Ubicación (texto)</label>
-                                    <input className="camp-input" style={S.input} type="text" value={formData.ubicacionTexto} onChange={e => setFormData({...formData, ubicacionTexto: e.target.value})} placeholder="Ej: Parroquia San Francisco" />
-                                </div>
-                            </div>
-
-                            {/* Mapa */}
-                            <div style={S.fieldGroup}>
-                                <label style={S.label}>📍 Ubicación en el Mapa (Opcional)</label>
-                                <MapPicker lat={formData.latitud} lng={formData.longitud} onChange={(lat, lng) => setFormData({...formData, latitud: lat, longitud: lng})} />
-                                <small style={{ color: 'var(--text-muted)', fontSize: '0.78rem', marginTop: '4px', display: 'block' }}>Haz clic en el mapa para establecer la ubicación exacta.</small>
-                            </div>
-
-                            {/* Activa */}
-                            <div style={S.checkboxRow}>
-                                <input type="checkbox" id="isActive" checked={formData.isActive} onChange={e => setFormData({...formData, isActive: e.target.checked})} style={{ width: '18px', height: '18px', accentColor: 'var(--primary)', cursor: 'pointer' }} />
-                                <label htmlFor="isActive" style={{ margin: 0, fontWeight: 600, cursor: 'pointer', color: 'var(--text-color)' }}>⭐ Marcar como Campaña Activa / Destacada</label>
-                            </div>
-
-                            <hr style={S.divider} />
-
-                            {/* Cronograma */}
-                            <div style={S.fieldGroup}>
-                                <p style={S.sectionTitle}>🕐 Cronograma de Actividades</p>
-                                {(Array.isArray(formData.cronograma) ? formData.cronograma : []).map((item, idx) => (
-                                    <div key={idx} style={S.rowItem}>
-                                        <span style={{ fontWeight: 700, minWidth: '75px', fontSize: '0.88rem', color: 'var(--primary)' }}>{item.hora}</span>
-                                        <span style={{ flex: 1, fontSize: '0.9rem' }}>{item.actividad}</span>
-                                        <button type="button" style={{ ...S.iconBtn, ...S.iconBtnDanger, padding: '2px 6px', fontSize: '0.8rem' }} onClick={() => removeCronograma(idx)}>✕</button>
-                                    </div>
-                                ))}
-                                <div style={S.addRow}>
-                                    <input className="camp-input" style={{ ...S.input, flex: '0 0 110px' }} type="text" placeholder="Hora" value={newCronograma.hora} onChange={e => setNewCronograma({...newCronograma, hora: e.target.value})} />
-                                    <input className="camp-input" style={{ ...S.input, flex: 1 }} type="text" placeholder="Actividad" value={newCronograma.actividad} onChange={e => setNewCronograma({...newCronograma, actividad: e.target.value})} />
-                                    <button type="button" style={{ ...S.btnSecondary, whiteSpace: 'nowrap' }} onClick={addCronograma}>+ Añadir</button>
-                                </div>
-                            </div>
-
-                            <hr style={S.divider} />
-
-                            {/* Reglas */}
-                            <div style={S.fieldGroup}>
-                                <p style={S.sectionTitle}>📋 Reglas / Indicaciones</p>
-                                {(Array.isArray(formData.reglas) ? formData.reglas : []).map((item, idx) => (
-                                    <div key={idx} style={S.rowItem}>
-                                        <span style={{ fontSize: '1.2rem' }}>{item.icono}</span>
-                                        <span style={{ flex: 1, fontSize: '0.9rem' }}>{item.texto}</span>
-                                        <button type="button" style={{ ...S.iconBtn, ...S.iconBtnDanger, padding: '2px 6px', fontSize: '0.8rem' }} onClick={() => removeRegla(idx)}>✕</button>
-                                    </div>
-                                ))}
-                                <div style={S.addRow}>
-                                    <input className="camp-input" style={{ ...S.input, flex: '0 0 70px', textAlign: 'center', fontSize: '1.2rem' }} type="text" placeholder="🐕" value={newRegla.icono} onChange={e => setNewRegla({...newRegla, icono: e.target.value})} />
-                                    <input className="camp-input" style={{ ...S.input, flex: 1 }} type="text" placeholder="Texto de la regla" value={newRegla.texto} onChange={e => setNewRegla({...newRegla, texto: e.target.value})} />
-                                    <button type="button" style={{ ...S.btnSecondary, whiteSpace: 'nowrap' }} onClick={addRegla}>+ Añadir</button>
-                                </div>
-                            </div>
-
-                            {/* Footer */}
-                            <div style={S.modalFooter}>
-                                <button type="button" style={S.btnSecondary} onClick={handleCloseModal}>Cancelar</button>
-                                <button type="submit" className="camp-btn-prim" style={{ ...S.btnPrimary, opacity: saving ? 0.7 : 1 }} disabled={saving}>
-                                    {saving ? '⏳ Guardando...' : '💾 Guardar Campaña'}
-                                </button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            )}
-        </div>
+  if (loading) {
+    return ActivityIndicator ? (
+      <ActivityIndicator />
+    ) : (
+      <div style={{ padding: '40px', textAlign: 'center', color: '#8a7a6e' }}>
+        Cargando campañas...
+      </div>
     );
-};
+  }
 
-export default CampaignsAdminView;
+  const hasValidCoords =
+    formData.latitud !== '' &&
+    formData.latitud !== null &&
+    formData.longitud !== '' &&
+    formData.longitud !== null &&
+    !Number.isNaN(Number(formData.latitud)) &&
+    !Number.isNaN(Number(formData.longitud));
+
+  const coordsDisplay = hasValidCoords
+    ? `${Number(formData.latitud).toFixed(4)}, ${Number(formData.longitud).toFixed(4)}`
+    : '-6.7714, -79.7728';
+
+  return (
+    <div style={{ padding: '4px 2px 32px 2px', color: '#1c140f' }}>
+      {/* Header */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'flex-start',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '16px',
+          marginBottom: '22px',
+        }}
+      >
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '4px' }}>
+            <div
+              style={{
+                width: '32px',
+                height: '32px',
+                borderRadius: '9px',
+                backgroundColor: '#fbece6',
+                color: '#c2410c',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+              }}
+            >
+              <Flag size={16} />
+            </div>
+            <h1
+              style={{
+                margin: 0,
+                fontSize: '1.52rem',
+                fontWeight: 700,
+                color: '#1c140f',
+                letterSpacing: '-0.02em',
+              }}
+            >
+              Gestor de Campañas
+            </h1>
+          </div>
+          <p style={{ margin: 0, fontSize: '0.86rem', color: '#7a6c60' }}>
+            Campañas solidarias, bendiciones y jornadas especiales de {fratTitle}.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => handleOpenModal(null)}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '8px',
+            backgroundColor: '#c2410c',
+            color: '#ffffff',
+            border: 'none',
+            borderRadius: '10px',
+            padding: '10px 18px',
+            fontSize: '0.86rem',
+            fontWeight: 600,
+            cursor: 'pointer',
+            boxShadow: '0 2px 8px rgba(194, 65, 12, 0.24)',
+          }}
+        >
+          <Plus size={16} /> Nueva Campaña
+        </button>
+      </div>
+
+      {error && (
+        <div
+          style={{
+            backgroundColor: '#fef2f2',
+            border: '1px solid #fecaca',
+            color: '#b91c1c',
+            padding: '10px 14px',
+            borderRadius: '10px',
+            fontSize: '0.85rem',
+            marginBottom: '18px',
+          }}
+        >
+          {error}
+        </div>
+      )}
+
+      {/* Campaigns Grid */}
+      {campaigns.length === 0 ? (
+        <div
+          style={{
+            ...CARD_SURFACE,
+            padding: '48px 20px',
+            textAlign: 'center',
+            color: '#8a7a6e',
+            borderStyle: 'dashed',
+          }}
+        >
+          <div
+            style={{
+              width: '48px',
+              height: '48px',
+              borderRadius: '14px',
+              backgroundColor: '#fbece6',
+              color: '#c2410c',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginBottom: '10px',
+            }}
+          >
+            <Flag size={22} />
+          </div>
+          <p style={{ margin: '0 0 4px 0', fontWeight: 700, color: '#1c140f' }}>
+            No hay campañas creadas
+          </p>
+          <p style={{ margin: 0, fontSize: '0.84rem' }}>
+            Haz clic en &quot;+ Nueva Campaña&quot; para comenzar.
+          </p>
+        </div>
+      ) : (
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(310px, 1fr))',
+            gap: '18px',
+          }}
+        >
+          {campaigns.map((camp) => {
+            const cronCount = Array.isArray(camp.cronograma) ? camp.cronograma.length : 0;
+            return (
+              <div
+                key={camp.id}
+                style={{
+                  ...CARD_SURFACE,
+                  padding: '18px 20px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  gap: '12px',
+                }}
+              >
+                <div>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      justifyContent: 'space-between',
+                      gap: '10px',
+                      marginBottom: '8px',
+                    }}
+                  >
+                    <h3
+                      style={{
+                        margin: 0,
+                        fontSize: '0.98rem',
+                        fontWeight: 700,
+                        color: '#1c140f',
+                        lineHeight: 1.35,
+                      }}
+                    >
+                      {camp.titulo}
+                    </h3>
+
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenModal(camp)}
+                        title="Editar campaña"
+                        style={{
+                          width: '32px',
+                          height: '32px',
+                          borderRadius: '8px',
+                          border: '1px solid #eadfd5',
+                          backgroundColor: '#ffffff',
+                          color: '#9c5633',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <Pencil size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(camp.id)}
+                        title="Eliminar campaña"
+                        style={{
+                          width: '32px',
+                          height: '32px',
+                          borderRadius: '8px',
+                          border: '1px solid #eadfd5',
+                          backgroundColor: '#ffffff',
+                          color: '#b91c1c',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  </div>
+
+                  {camp.isActive && (
+                    <div style={{ marginBottom: '10px' }}>
+                      <span
+                        style={{
+                          display: 'inline-block',
+                          backgroundColor: '#c2410c',
+                          color: '#ffffff',
+                          fontSize: '0.68rem',
+                          fontWeight: 700,
+                          letterSpacing: '0.04em',
+                          padding: '3px 9px',
+                          borderRadius: '999px',
+                          textTransform: 'uppercase',
+                        }}
+                      >
+                        ACTIVA
+                      </span>
+                    </div>
+                  )}
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '10px' }}>
+                    {camp.fechaHora && (
+                      <div
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '7px',
+                          fontSize: '0.8rem',
+                          color: '#6b5e53',
+                        }}
+                      >
+                        <Calendar size={14} color="#0284c7" style={{ flexShrink: 0 }} />
+                        <span>{camp.fechaHora}</span>
+                      </div>
+                    )}
+
+                    {camp.ubicacionTexto && (
+                      <div
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '7px',
+                          fontSize: '0.8rem',
+                          color: '#6b5e53',
+                        }}
+                      >
+                        <MapPin size={14} color="#c2410c" style={{ flexShrink: 0 }} />
+                        <span>{camp.ubicacionTexto}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  {camp.descripcion && (
+                    <p
+                      style={{
+                        margin: 0,
+                        fontSize: '0.82rem',
+                        color: '#4a3b30',
+                        lineHeight: 1.48,
+                      }}
+                    >
+                      {camp.descripcion}
+                    </p>
+                  )}
+                </div>
+
+                {cronCount > 0 && (
+                  <div
+                    style={{
+                      paddingTop: '10px',
+                      borderTop: '1px solid #f2ebe3',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      fontSize: '0.78rem',
+                      color: '#8a7a6e',
+                    }}
+                  >
+                    <Clock size={14} color="#8a7a6e" />
+                    <span>
+                      {cronCount} actividad{cronCount !== 1 ? 'es' : ''}
+                    </span>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Modal Nueva / Editar Campaña */}
+      {isModalOpen && (
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) handleCloseModal();
+          }}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(28, 20, 15, 0.55)',
+            backdropFilter: 'blur(3px)',
+            display: 'flex',
+            alignItems: 'flex-start',
+            justifyContent: 'center',
+            zIndex: 1000,
+            padding: '24px 16px',
+            overflowY: 'auto',
+          }}
+        >
+          <div
+            style={{
+              width: '100%',
+              maxWidth: '580px',
+              backgroundColor: '#ffffff',
+              borderRadius: '18px',
+              border: '1px solid #e8dfd6',
+              boxShadow: '0 24px 60px rgba(28, 20, 15, 0.28)',
+              overflow: 'hidden',
+              margin: 'auto 0',
+            }}
+          >
+            {/* Modal Header */}
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '18px 24px',
+                borderBottom: '1px solid #f0e8df',
+              }}
+            >
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '10px' }}>
+                <div
+                  style={{
+                    width: '30px',
+                    height: '30px',
+                    borderRadius: '50%',
+                    backgroundColor: '#fbece6',
+                    color: '#c2410c',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  {editingId ? <Pencil size={14} /> : <Flag size={14} />}
+                </div>
+                <h2 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 700, color: '#1c140f' }}>
+                  {editingId ? 'Editar Campaña' : 'Nueva Campaña'}
+                </h2>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleCloseModal}
+                disabled={saving}
+                aria-label="Cerrar modal"
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  color: '#7c6f65',
+                  cursor: 'pointer',
+                  padding: '4px',
+                  display: 'flex',
+                }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSave} style={{ padding: '20px 24px' }}>
+              {/* Título */}
+              <div style={{ marginBottom: '14px' }}>
+                <label style={LABEL_UPPER_STYLE}>Título de la Campaña</label>
+                <input
+                  type="text"
+                  required
+                  value={formData.titulo}
+                  onChange={(e) => setFormData((p) => ({ ...p, titulo: e.target.value }))}
+                  placeholder="Ej: Bendición de Mascotas"
+                  style={INPUT_STYLE}
+                />
+              </div>
+
+              {/* Descripción */}
+              <div style={{ marginBottom: '14px' }}>
+                <label style={LABEL_UPPER_STYLE}>Descripción breve</label>
+                <textarea
+                  rows={3}
+                  value={formData.descripcion}
+                  onChange={(e) => setFormData((p) => ({ ...p, descripcion: e.target.value }))}
+                  placeholder="Describe brevemente la campaña..."
+                  style={{ ...INPUT_STYLE, resize: 'vertical', fontFamily: 'inherit' }}
+                />
+              </div>
+
+              {/* Fecha y Ubicación */}
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+                  gap: '12px',
+                  marginBottom: '16px',
+                }}
+              >
+                <div>
+                  <label style={LABEL_UPPER_STYLE}>Fecha y Hora</label>
+                  <input
+                    type="text"
+                    required
+                    value={formData.fechaHora}
+                    onChange={(e) => setFormData((p) => ({ ...p, fechaHora: e.target.value }))}
+                    placeholder="Ej: 11 de Oct, 10:00 AM"
+                    style={INPUT_STYLE}
+                  />
+                </div>
+                <div>
+                  <label style={LABEL_UPPER_STYLE}>Ubicación (texto)</label>
+                  <input
+                    type="text"
+                    value={formData.ubicacionTexto}
+                    onChange={(e) =>
+                      setFormData((p) => ({ ...p, ubicacionTexto: e.target.value }))
+                    }
+                    placeholder="Ej: Parroquia San Francisco"
+                    style={INPUT_STYLE}
+                  />
+                </div>
+              </div>
+
+              {/* Ubicación en el mapa */}
+              <div style={{ marginBottom: '16px' }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '8px',
+                    marginBottom: '4px',
+                  }}
+                >
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      fontSize: '0.7rem',
+                      fontWeight: 700,
+                      letterSpacing: '0.04em',
+                      textTransform: 'uppercase',
+                      color: '#6b5c50',
+                    }}
+                  >
+                    <MapPin size={13} color="#c2410c" /> Ubicación en el Mapa (Opcional)
+                  </span>
+                  <span style={{ fontSize: '0.74rem', color: '#8a7a6e', fontFamily: 'monospace' }}>
+                    {coordsDisplay}
+                  </span>
+                </div>
+
+                <MapPicker
+                  lat={formData.latitud}
+                  lng={formData.longitud}
+                  height="190px"
+                  onChange={(lat, lng) =>
+                    setFormData((p) => ({ ...p, latitud: lat, longitud: lng }))
+                  }
+                />
+                <small style={{ display: 'block', marginTop: '5px', fontSize: '0.74rem', color: '#8a7a6e' }}>
+                  Haz clic en el mapa para establecer la ubicación exacta.
+                </small>
+              </div>
+
+              {/* Destacada */}
+              <label
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '10px',
+                  padding: '11px 14px',
+                  borderRadius: '10px',
+                  backgroundColor: '#faf6f1',
+                  border: '1px solid #e8dfd6',
+                  cursor: 'pointer',
+                  marginBottom: '18px',
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={formData.isActive}
+                  onChange={(e) => setFormData((p) => ({ ...p, isActive: e.target.checked }))}
+                  style={{ width: '16px', height: '16px', accentColor: '#2563eb', cursor: 'pointer' }}
+                />
+                <Star size={16} color="#d97706" />
+                <span style={{ fontSize: '0.84rem', fontWeight: 600, color: '#1c140f' }}>
+                  Marcar como Campaña Activa / Destacada
+                </span>
+              </label>
+
+              {/* Cronograma de Actividades */}
+              <div
+                style={{
+                  paddingTop: '14px',
+                  borderTop: '1px solid #f0e8df',
+                  marginBottom: '18px',
+                }}
+              >
+                <div
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '7px',
+                    fontSize: '0.86rem',
+                    fontWeight: 700,
+                    color: '#1c140f',
+                    marginBottom: '10px',
+                  }}
+                >
+                  <Clock size={15} color="#5c4d42" />
+                  <span>Cronograma de Actividades</span>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '10px' }}>
+                  {(Array.isArray(formData.cronograma) ? formData.cronograma : []).map(
+                    (item, idx) => (
+                      <div
+                        key={idx}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '12px',
+                          padding: '9px 12px',
+                          borderRadius: '10px',
+                          border: '1px solid #e8dfd6',
+                          backgroundColor: '#ffffff',
+                        }}
+                      >
+                        <span
+                          style={{
+                            minWidth: '72px',
+                            fontSize: '0.8rem',
+                            fontWeight: 700,
+                            color: '#9a4d18',
+                          }}
+                        >
+                          {item.hora}
+                        </span>
+                        <span style={{ flex: 1, fontSize: '0.83rem', color: '#1c140f' }}>
+                          {item.actividad}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => removeCronograma(idx)}
+                          title="Quitar actividad"
+                          style={{
+                            width: '26px',
+                            height: '26px',
+                            borderRadius: '7px',
+                            border: '1px solid #fecaca',
+                            backgroundColor: '#fef2f2',
+                            color: '#dc2626',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <X size={13} />
+                        </button>
+                      </div>
+                    )
+                  )}
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <input
+                    type="text"
+                    placeholder="Hora"
+                    value={newCronograma.hora}
+                    onChange={(e) =>
+                      setNewCronograma((p) => ({ ...p, hora: e.target.value }))
+                    }
+                    style={{ ...INPUT_STYLE, flex: '0 0 105px' }}
+                  />
+                  <input
+                    type="text"
+                    placeholder="Actividad"
+                    value={newCronograma.actividad}
+                    onChange={(e) =>
+                      setNewCronograma((p) => ({ ...p, actividad: e.target.value }))
+                    }
+                    style={{ ...INPUT_STYLE, flex: 1 }}
+                  />
+                  <button
+                    type="button"
+                    onClick={addCronograma}
+                    style={{
+                      padding: '10px 14px',
+                      borderRadius: '10px',
+                      border: '1px solid #e2d7cc',
+                      backgroundColor: '#f3ede6',
+                      color: '#3c2e24',
+                      fontSize: '0.82rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    + Añadir
+                  </button>
+                </div>
+              </div>
+
+              {/* Reglas / Indicaciones */}
+              <div
+                style={{
+                  paddingTop: '14px',
+                  borderTop: '1px solid #f0e8df',
+                  marginBottom: '18px',
+                }}
+              >
+                <div
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '7px',
+                    fontSize: '0.86rem',
+                    fontWeight: 700,
+                    color: '#1c140f',
+                    marginBottom: '10px',
+                  }}
+                >
+                  <ClipboardList size={15} color="#5c4d42" />
+                  <span>Reglas / Indicaciones</span>
+                </div>
+
+                {(Array.isArray(formData.reglas) ? formData.reglas : []).length > 0 && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '10px' }}>
+                    {formData.reglas.map((item, idx) => (
+                      <div
+                        key={idx}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '10px',
+                          padding: '9px 12px',
+                          borderRadius: '10px',
+                          border: '1px solid #e8dfd6',
+                          backgroundColor: '#ffffff',
+                        }}
+                      >
+                        <span style={{ fontSize: '1rem' }}>{item.icono || '🚩'}</span>
+                        <span style={{ flex: 1, fontSize: '0.83rem', color: '#1c140f' }}>
+                          {item.texto}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => removeRegla(idx)}
+                          title="Quitar regla"
+                          style={{
+                            width: '26px',
+                            height: '26px',
+                            borderRadius: '7px',
+                            border: '1px solid #fecaca',
+                            backgroundColor: '#fef2f2',
+                            color: '#dc2626',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <X size={13} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <button
+                    type="button"
+                    onClick={() => setShowIconPicker((v) => !v)}
+                    title="Elegir ícono de la regla"
+                    style={{
+                      width: '40px',
+                      height: '40px',
+                      borderRadius: '10px',
+                      border: '1px solid #e2d7cc',
+                      backgroundColor: '#ffffff',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      cursor: 'pointer',
+                      flexShrink: 0,
+                      fontSize: '1rem',
+                    }}
+                  >
+                    {newRegla.icono === '🚩' ? (
+                      <Flag size={15} color="#c2410c" />
+                    ) : (
+                      <span>{newRegla.icono}</span>
+                    )}
+                  </button>
+
+                  {showIconPicker && (
+                    <div
+                      style={{
+                        position: 'absolute',
+                        bottom: '46px',
+                        left: 0,
+                        backgroundColor: '#ffffff',
+                        border: '1px solid #e2d7cc',
+                        borderRadius: '10px',
+                        padding: '6px',
+                        display: 'flex',
+                        gap: '4px',
+                        boxShadow: '0 8px 24px rgba(28, 20, 15, 0.14)',
+                        zIndex: 20,
+                      }}
+                    >
+                      {QUICK_RULE_ICONS.map((iconChar) => (
+                        <button
+                          key={iconChar}
+                          type="button"
+                          onClick={() => {
+                            setNewRegla((p) => ({ ...p, icono: iconChar }));
+                            setShowIconPicker(false);
+                          }}
+                          style={{
+                            width: '30px',
+                            height: '30px',
+                            borderRadius: '7px',
+                            border: 'none',
+                            backgroundColor:
+                              newRegla.icono === iconChar ? '#fbece6' : 'transparent',
+                            cursor: 'pointer',
+                            fontSize: '0.95rem',
+                          }}
+                        >
+                          {iconChar}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  <input
+                    type="text"
+                    placeholder="Texto de la regla"
+                    value={newRegla.texto}
+                    onChange={(e) => setNewRegla((p) => ({ ...p, texto: e.target.value }))}
+                    style={{ ...INPUT_STYLE, flex: 1 }}
+                  />
+                  <button
+                    type="button"
+                    onClick={addRegla}
+                    style={{
+                      padding: '10px 14px',
+                      borderRadius: '10px',
+                      border: '1px solid #e2d7cc',
+                      backgroundColor: '#f3ede6',
+                      color: '#3c2e24',
+                      fontSize: '0.82rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    + Añadir
+                  </button>
+                </div>
+              </div>
+
+              {/* Footer */}
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'flex-end',
+                  gap: '10px',
+                  paddingTop: '14px',
+                  borderTop: '1px solid #f0e8df',
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={handleCloseModal}
+                  disabled={saving}
+                  style={{
+                    padding: '9px 18px',
+                    borderRadius: '10px',
+                    border: '1px solid #e2d7cc',
+                    backgroundColor: '#ffffff',
+                    color: '#3c2e24',
+                    fontSize: '0.85rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '7px',
+                    padding: '9px 18px',
+                    borderRadius: '10px',
+                    border: 'none',
+                    backgroundColor: '#c2410c',
+                    color: '#ffffff',
+                    fontSize: '0.85rem',
+                    fontWeight: 600,
+                    cursor: saving ? 'not-allowed' : 'pointer',
+                    opacity: saving ? 0.75 : 1,
+                  }}
+                >
+                  <Save size={15} />
+                  {saving ? 'Guardando...' : 'Guardar Campaña'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
