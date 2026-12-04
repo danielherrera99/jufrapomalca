@@ -1,106 +1,200 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import Swal from 'sweetalert2';
+import {
+  CheckCircle2,
+  Clock,
+  Download,
+  FileText,
+  Inbox,
+  MessageCircle,
+  Search,
+  Trash2,
+} from 'lucide-react';
 import api from '../../config/api';
+import { useFraternidad, POMALCA_ID } from '../../context/FraternidadContext';
+
+const STATUS_META = {
+  pendiente: {
+    label: 'PENDIENTE',
+    topBorder: '#d97706',
+    pillBg: '#fff7ed',
+    pillBorder: '#fed7aa',
+    pillText: '#c2410c',
+  },
+  contactado: {
+    label: 'CONTACTADO',
+    topBorder: '#16a34a',
+    pillBg: '#ecfdf5',
+    pillBorder: '#bbf7d0',
+    pillText: '#15803d',
+  },
+  descartado: {
+    label: 'DESCARTADO',
+    topBorder: '#b91c1c',
+    pillBg: '#fef2f2',
+    pillBorder: '#fecaca',
+    pillText: '#b91c1c',
+  },
+};
+
+function formatShortDateTime(raw) {
+  if (!raw) return 'Sin fecha';
+  const d = new Date(raw);
+  if (isNaN(d.getTime())) return 'Sin fecha';
+  const datePart = d
+    .toLocaleDateString('es-PE', { day: 'numeric', month: 'short', year: 'numeric' })
+    .replace(/\./g, '');
+  const timePart = d.toLocaleTimeString('es-PE', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+  return `${datePart}, ${timePart}`;
+}
 
 const SolicitudesView = () => {
+  const storedUser = useMemo(() => {
+    try {
+      return JSON.parse(localStorage.getItem('user') || 'null');
+    } catch {
+      return null;
+    }
+  }, []);
+
+  const { selectedFraternidadId, activeFraternidad, fraternidades } = useFraternidad();
+
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
   const [statusFilter, setStatusFilter] = useState('todas');
   const [localSearch, setLocalSearch] = useState('');
 
-  const fetchData = async () => {
+  const headerFratTitle = useMemo(() => {
+    if (selectedFraternidadId === 'all-peru' || selectedFraternidadId === 'all') {
+      return 'Todo el Perú';
+    }
+    if (activeFraternidad?.nombre) return activeFraternidad.nombre;
+    const found = (fraternidades || []).find(
+      (f) => f.id === (selectedFraternidadId || storedUser?.fraternidadId)
+    );
+    return found?.nombre || (selectedFraternidadId === POMALCA_ID ? 'JUFRA Pomalca' : 'JUFRA');
+  }, [selectedFraternidadId, activeFraternidad, fraternidades, storedUser]);
+
+  const fetchData = useCallback(async () => {
     setLoading(true);
     try {
       const response = await api.get('/solicitudes');
       const resData = response.data;
-      setData(resData.solicitudes || (Array.isArray(resData) ? resData : []));
+      setData(resData?.solicitudes || (Array.isArray(resData) ? resData : []));
     } catch (err) {
       console.error('Error fetching solicitudes:', err);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchData();
-  }, []);
+  }, [fetchData, selectedFraternidadId]);
 
-  const rawSolicitudes = data || [];
+  useEffect(() => {
+    const onFratChange = () => fetchData();
+    window.addEventListener('fraternidad_changed', onFratChange);
+    return () => window.removeEventListener('fraternidad_changed', onFratChange);
+  }, [fetchData]);
 
-  // Calcular KPIs en base a todos los datos sin filtrar
-  const stats = useMemo(() => {
-    return {
-      total: rawSolicitudes.length,
-      pendiente: rawSolicitudes.filter(s => s.estado === 'pendiente').length,
-      contactado: rawSolicitudes.filter(s => s.estado === 'contactado').length,
-      descartado: rawSolicitudes.filter(s => s.estado === 'descartado').length,
-    };
-  }, [rawSolicitudes]);
+  const stats = useMemo(
+    () => ({
+      total: data.length,
+      pendiente: data.filter((s) => s.estado === 'pendiente').length,
+      contactado: data.filter((s) => s.estado === 'contactado').length,
+      descartado: data.filter((s) => s.estado === 'descartado').length,
+    }),
+    [data]
+  );
 
-  // Filtrar solicitudes locales por estado y búsqueda
   const displayedSolicitudes = useMemo(() => {
-    return rawSolicitudes.filter(s => {
-      // 1. Filtro de estado
-      if (statusFilter !== 'todas' && s.estado !== statusFilter) {
-        return false;
-      }
-      // 2. Filtro de búsqueda por texto
-      if (localSearch.trim() !== '') {
-        const query = localSearch.toLowerCase().trim();
-        const nombreMatch = s.nombre ? s.nombre.toLowerCase().includes(query) : false;
-        const telefonoMatch = s.telefono ? s.telefono.toLowerCase().includes(query) : false;
-        const edadMatch = s.edad ? String(s.edad).includes(query) : false;
-        const mensajeMatch = s.mensaje ? s.mensaje.toLowerCase().includes(query) : false;
-        return nombreMatch || telefonoMatch || edadMatch || mensajeMatch;
-      }
-      return true;
+    const query = localSearch.toLowerCase().trim();
+    return data.filter((s) => {
+      if (!s) return false;
+      if (statusFilter !== 'todas' && s.estado !== statusFilter) return false;
+      if (!query) return true;
+      const haystack = `${s.nombre || ''} ${s.telefono || ''} ${s.edad || ''} ${s.mensaje || ''}`.toLowerCase();
+      return haystack.includes(query);
     });
-  }, [rawSolicitudes, statusFilter, localSearch]);
+  }, [data, statusFilter, localSearch]);
 
   const handleEstadoChange = async (id, nuevoEstado) => {
     setUpdating(true);
     try {
       await api.put(`/solicitudes/${id}`, { estado: nuevoEstado });
-      fetchData();
+      await fetchData();
     } catch (error) {
-      alert('Error al actualizar el estado de la solicitud.');
+      Swal.fire({
+        icon: 'error',
+        title: 'Error al actualizar estado',
+        text: error.response?.data?.message || error.message,
+        confirmButtonColor: '#c2410c',
+      });
     } finally {
       setUpdating(false);
     }
   };
 
-  const handleDelete = async (id) => {
-    if (!window.confirm('¿Estás totalmente seguro de que deseas eliminar permanentemente esta solicitud de la base de datos?')) return;
-    
+  const handleDelete = async (solicitud) => {
+    const res = await Swal.fire({
+      title: '¿Eliminar solicitud?',
+      text: `Se eliminará el registro de "${solicitud.nombre}" de la base de datos.`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#b91c1c',
+      cancelButtonColor: '#6b5e54',
+      confirmButtonText: 'Sí, eliminar',
+      cancelButtonText: 'Cancelar',
+    });
+    if (!res.isConfirmed) return;
+
     setUpdating(true);
     try {
-      await api.delete(`/solicitudes/${id}`);
-      fetchData();
+      await api.delete(`/solicitudes/${solicitud._id || solicitud.id}`);
+      await fetchData();
+      Swal.fire({
+        icon: 'success',
+        title: 'Solicitud eliminada',
+        timer: 1400,
+        showConfirmButton: false,
+      });
     } catch (error) {
-      alert('Error al eliminar la solicitud.');
+      Swal.fire({
+        icon: 'error',
+        title: 'Error al eliminar',
+        text: error.response?.data?.message || error.message,
+        confirmButtonColor: '#c2410c',
+      });
     } finally {
       setUpdating(false);
     }
   };
 
-  // Limpiar y formatear número de teléfono para WhatsApp
   const getWhatsAppLink = (solicitud) => {
-    const cleanNumber = solicitud.telefono.replace(/\D/g, ''); // Deja solo dígitos
-    // Si tiene 9 dígitos (celular estándar peruano), asumimos código de país +51
+    const cleanNumber = String(solicitud.telefono || '').replace(/\D/g, '');
     const finalNumber = cleanNumber.length === 9 ? `51${cleanNumber}` : cleanNumber;
-    
-    const message = `¡Hola ${solicitud.nombre}! Te saludamos de la Juventud Franciscana (JUFRA) Pomalca. 🕊️ Recibimos tu registro de interés en nuestra web y nos alegra mucho. ¿Cómo estás?`;
+    const message = `¡Hola ${solicitud.nombre}! Te saludamos de la Juventud Franciscana (${headerFratTitle}). 🕊️ Recibimos tu registro de interés en nuestra web y nos alegra mucho. ¿Cómo estás?`;
     return `https://wa.me/${finalNumber}?text=${encodeURIComponent(message)}`;
   };
 
-  // Exportar solicitudes filtradas a Excel estilizado
   const handleExportExcel = () => {
-    try {
-      if (displayedSolicitudes.length === 0) {
-        alert("No hay registros en la lista actual para exportar.");
-        return;
-      }
+    if (displayedSolicitudes.length === 0) {
+      Swal.fire({
+        icon: 'info',
+        title: 'Sin registros',
+        text: 'No hay registros en la lista actual para exportar.',
+        confirmButtonColor: '#c2410c',
+      });
+      return;
+    }
 
+    try {
       const excelStyle = `
         <style>
           table { border-collapse: collapse; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
@@ -124,22 +218,33 @@ const SolicitudesView = () => {
         </tr>
       `;
 
-      const rows = displayedSolicitudes.map(s => {
-        const fechaStr = new Date(s.createdAt).toLocaleDateString('es-ES', {
-          day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'
-        });
-        const estadoLabel = s.estado === 'pendiente' ? 'Pendiente' : s.estado === 'contactado' ? 'Contactado' : 'Descartado';
-        return `
-          <tr>
-            <td>${fechaStr}</td>
-            <td>${s.nombre}</td>
-            <td>${s.edad}</td>
-            <td>'${s.telefono}</td>
-            <td>${s.mensaje || ''}</td>
-            <td class="${s.estado}">${estadoLabel}</td>
-          </tr>
-        `;
-      }).join("");
+      const rows = displayedSolicitudes
+        .map((s) => {
+          const fechaStr = new Date(s.createdAt || s.created_at).toLocaleDateString('es-ES', {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+          });
+          const estadoLabel =
+            s.estado === 'pendiente'
+              ? 'Pendiente'
+              : s.estado === 'contactado'
+                ? 'Contactado'
+                : 'Descartado';
+          return `
+            <tr>
+              <td>${fechaStr}</td>
+              <td>${s.nombre}</td>
+              <td>${s.edad}</td>
+              <td>'${s.telefono}</td>
+              <td>${s.mensaje || ''}</td>
+              <td class="${s.estado}">${estadoLabel}</td>
+            </tr>
+          `;
+        })
+        .join('');
 
       const template = `
         <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
@@ -148,7 +253,7 @@ const SolicitudesView = () => {
           ${excelStyle}
         </head>
         <body>
-          <h2>Reporte de Solicitudes Web - JUFRA Pomalca</h2>
+          <h2>Reporte de Solicitudes Web - ${headerFratTitle}</h2>
           <p>Filtro aplicado: <strong>${statusFilter.toUpperCase()}</strong></p>
           <p>Generado el: ${new Date().toLocaleDateString('es-ES')} a las ${new Date().toLocaleTimeString('es-ES')}</p>
           <table>
@@ -163,280 +268,470 @@ const SolicitudesView = () => {
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.setAttribute('download', `Reporte_Solicitudes_${statusFilter}_${new Date().toISOString().split('T')[0]}.xls`);
+      link.setAttribute(
+        'download',
+        `Reporte_Solicitudes_${statusFilter}_${new Date().toISOString().split('T')[0]}.xls`
+      );
       document.body.appendChild(link);
       link.click();
       link.remove();
       URL.revokeObjectURL(url);
     } catch (error) {
       console.error(error);
-      alert('Error al generar el reporte de solicitudes.');
+      Swal.fire({
+        icon: 'error',
+        title: 'Error al exportar',
+        text: 'No se pudo generar el reporte de solicitudes.',
+        confirmButtonColor: '#c2410c',
+      });
     }
   };
 
   if (loading) {
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '300px' }}>
-        <div className="spinner" style={{ marginBottom: '1rem' }}></div>
-        <p style={{ color: 'var(--text-muted)' }}>Cargando solicitudes de prospectos...</p>
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '280px', color: '#6b5e54' }}>
+        <div className="spinner" style={{ marginBottom: '1rem' }} />
+        <p style={{ margin: 0 }}>Cargando solicitudes web...</p>
       </div>
     );
   }
 
   return (
-    <div className="animate-fade">
-      {/* 1. KPIs Section */}
-      <div className="responsive-grid" style={{ '--grid-min': '180px', gap: '1.5rem', marginBottom: '2rem' }}>
-        {/* KPI Total */}
-        <div className="glass-card" style={{ padding: '1.25rem', textAlign: 'center', display: 'flex', flexDirection: 'column', gap: '0.25rem', borderLeft: '4px solid var(--primary)', cursor: 'pointer' }} onClick={() => setStatusFilter('todas')}>
-          <span style={{ fontSize: '1.8rem' }}>📝</span>
-          <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 'bold', textTransform: 'uppercase' }}>Total</span>
-          <span style={{ fontSize: '1.8rem', fontWeight: '800', color: 'var(--primary)' }}>{stats.total}</span>
+    <div
+      style={{
+        width: '100%',
+        maxWidth: '1280px',
+        margin: '0 auto',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '18px',
+      }}
+    >
+      {/* ── CABECERA ── */}
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          justifyContent: 'space-between',
+          alignItems: 'flex-start',
+          gap: '14px',
+        }}
+      >
+        <div>
+          <h1
+            style={{
+              margin: 0,
+              fontSize: '1.55rem',
+              fontWeight: 800,
+              color: '#1c140f',
+              letterSpacing: '-0.02em',
+            }}
+          >
+            Solicitudes Web · {headerFratTitle}
+          </h1>
+          <p style={{ margin: '4px 0 0', fontSize: '0.86rem', color: '#6b5e54' }}>
+            Jóvenes interesados en conocer o integrarse a la fraternidad desde el portal público.
+          </p>
         </div>
-        {/* KPI Pendientes */}
-        <div className="glass-card" style={{ padding: '1.25rem', textAlign: 'center', display: 'flex', flexDirection: 'column', gap: '0.25rem', borderLeft: '4px solid #FF9800', cursor: 'pointer' }} onClick={() => setStatusFilter('pendiente')}>
-          <span style={{ fontSize: '1.8rem' }}>⏳</span>
-          <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 'bold', textTransform: 'uppercase' }}>Pendientes</span>
-          <span style={{ fontSize: '1.8rem', fontWeight: '800', color: '#E65100' }}>{stats.pendiente}</span>
-        </div>
-        {/* KPI Contactados */}
-        <div className="glass-card" style={{ padding: '1.25rem', textAlign: 'center', display: 'flex', flexDirection: 'column', gap: '0.25rem', borderLeft: '4px solid #4CAF50', cursor: 'pointer' }} onClick={() => setStatusFilter('contactado')}>
-          <span style={{ fontSize: '1.8rem' }}>✓</span>
-          <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 'bold', textTransform: 'uppercase' }}>Contactados</span>
-          <span style={{ fontSize: '1.8rem', fontWeight: '800', color: '#2E7D32' }}>{stats.contactado}</span>
-        </div>
-        {/* KPI Descartados */}
-        <div className="glass-card" style={{ padding: '1.25rem', textAlign: 'center', display: 'flex', flexDirection: 'column', gap: '0.25rem', borderLeft: '4px solid #F44336', cursor: 'pointer' }} onClick={() => setStatusFilter('descartado')}>
-          <span style={{ fontSize: '1.8rem' }}>🗑️</span>
-          <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 'bold', textTransform: 'uppercase' }}>Descartados</span>
-          <span style={{ fontSize: '1.8rem', fontWeight: '800', color: '#C62828' }}>{stats.descartado}</span>
-        </div>
+
+        <button
+          type="button"
+          onClick={handleExportExcel}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '8px',
+            padding: '10px 18px',
+            borderRadius: '10px',
+            border: 'none',
+            backgroundColor: '#c2410c',
+            color: '#ffffff',
+            fontSize: '0.84rem',
+            fontWeight: 600,
+            cursor: 'pointer',
+          }}
+        >
+          <Download size={15} />
+          <span>Exportar a Excel</span>
+        </button>
       </div>
 
-      {/* 2. Toolbar & Filters */}
-      <div className="glass-card" style={{ padding: '1.5rem', marginBottom: '2rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', justifyContent: 'space-between', alignItems: 'center' }}>
-          
-          {/* Tabs selector */}
-          <div style={{ display: 'flex', background: '#F3F4F6', borderRadius: '12px', padding: '4px', gap: '4px', flexWrap: 'wrap' }}>
-            {[
-              { id: 'todas', label: 'Todas', count: stats.total },
-              { id: 'pendiente', label: '⏳ Pendientes', count: stats.pendiente },
-              { id: 'contactado', label: '✓ Contactados', count: stats.contactado },
-              { id: 'descartado', label: '🗑️ Descartados', count: stats.descartado },
-            ].map(tab => (
+      {/* ── 4 TARJETAS KPI ── */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+          gap: '14px',
+        }}
+      >
+        {[
+          {
+            id: 'todas',
+            label: 'TOTAL',
+            value: stats.total,
+            numColor: '#1c140f',
+            leftBorder: '#1c140f',
+            iconBg: '#f6f2ed',
+            icon: <Inbox size={17} color="#4a3d33" />,
+          },
+          {
+            id: 'pendiente',
+            label: 'PENDIENTES',
+            value: stats.pendiente,
+            numColor: '#c2410c',
+            leftBorder: '#d97706',
+            iconBg: '#fff7ed',
+            icon: <Clock size={17} color="#d97706" />,
+          },
+          {
+            id: 'contactado',
+            label: 'CONTACTADOS',
+            value: stats.contactado,
+            numColor: '#15803d',
+            leftBorder: '#16a34a',
+            iconBg: '#ecfdf5',
+            icon: <CheckCircle2 size={17} color="#16a34a" />,
+          },
+          {
+            id: 'descartado',
+            label: 'DESCARTADOS',
+            value: stats.descartado,
+            numColor: '#b91c1c',
+            leftBorder: '#9a3412',
+            iconBg: '#fef2f2',
+            icon: <Trash2 size={17} color="#b91c1c" />,
+          },
+        ].map((kpi) => (
+          <div
+            key={kpi.id}
+            onClick={() => setStatusFilter(kpi.id)}
+            style={{
+              backgroundColor: '#ffffff',
+              border: '1px solid #e8dfd6',
+              borderLeft: `3.5px solid ${kpi.leftBorder}`,
+              borderRadius: '13px',
+              padding: '15px 18px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '12px',
+              cursor: 'pointer',
+              transition: 'transform 0.14s ease, box-shadow 0.14s ease',
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.transform = 'translateY(-1px)';
+              e.currentTarget.style.boxShadow = '0 6px 16px rgba(44, 30, 22, 0.05)';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.transform = 'none';
+              e.currentTarget.style.boxShadow = 'none';
+            }}
+          >
+            <div>
+              <div
+                style={{
+                  fontSize: '0.7rem',
+                  fontWeight: 700,
+                  letterSpacing: '0.06em',
+                  color: '#6b5e54',
+                }}
+              >
+                {kpi.label}
+              </div>
+              <div
+                style={{
+                  fontSize: '1.6rem',
+                  fontWeight: 800,
+                  color: kpi.numColor,
+                  lineHeight: 1.2,
+                  marginTop: '3px',
+                }}
+              >
+                {kpi.value}
+              </div>
+            </div>
+
+            <div
+              style={{
+                width: '36px',
+                height: '36px',
+                borderRadius: '10px',
+                backgroundColor: kpi.iconBg,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+              }}
+            >
+              {kpi.icon}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* ── PESTAÑAS Y BUSCADOR ── */}
+      <div
+        style={{
+          backgroundColor: '#ffffff',
+          border: '1px solid #e8dfd6',
+          borderRadius: '14px',
+          padding: '12px 14px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '10px',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+          {[
+            { id: 'todas', label: `Todas (${stats.total})` },
+            { id: 'pendiente', label: `Pendientes (${stats.pendiente})` },
+            { id: 'contactado', label: `Contactados (${stats.contactado})` },
+            { id: 'descartado', label: `Descartados (${stats.descartado})` },
+          ].map((tab) => {
+            const active = statusFilter === tab.id;
+            return (
               <button
                 key={tab.id}
+                type="button"
                 onClick={() => setStatusFilter(tab.id)}
                 style={{
                   border: 'none',
-                  outline: 'none',
-                  padding: '8px 16px',
+                  padding: '6px 13px',
                   borderRadius: '8px',
-                  fontSize: '0.85rem',
-                  fontWeight: 'bold',
+                  fontSize: '0.8rem',
+                  fontWeight: active ? 700 : 500,
+                  backgroundColor: active ? '#5c2d16' : 'transparent',
+                  color: active ? '#ffffff' : '#5a4d43',
                   cursor: 'pointer',
-                  backgroundColor: statusFilter === tab.id ? 'var(--primary)' : 'transparent',
-                  color: statusFilter === tab.id ? 'white' : 'var(--text-muted)',
-                  transition: 'all 0.2s ease',
+                  transition: 'all 0.15s ease',
+                  whiteSpace: 'nowrap',
                 }}
               >
-                {tab.label} ({tab.count})
+                {tab.label}
               </button>
-            ))}
-          </div>
-
-          {/* Export button */}
-          <button
-            className="btn zoom-hover btn-primary"
-            onClick={handleExportExcel}
-            style={{ padding: '0.6rem 1.2rem', display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.85rem', border: 'none' }}
-          >
-            📊 Exportar a Excel
-          </button>
+            );
+          })}
         </div>
 
-        {/* Local Search Input */}
-        <div style={{ position: 'relative', width: '100%' }}>
-          <span style={{ position: 'absolute', left: '16px', top: '50%', transform: 'translateY(-50%)', opacity: 0.6 }}>🔍</span>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '9px',
+            padding: '8px 13px',
+            borderRadius: '10px',
+            border: '1px solid #ece3da',
+            backgroundColor: '#fcfaf8',
+          }}
+        >
+          <Search size={15} color="#8a7c70" style={{ flexShrink: 0 }} />
           <input
             type="text"
-            placeholder="Buscar por nombre, teléfono o edad en esta lista..."
             value={localSearch}
             onChange={(e) => setLocalSearch(e.target.value)}
+            placeholder="Buscar por nombre, teléfono o edad en esta lista..."
             style={{
-              paddingLeft: '45px',
-              borderRadius: '12px',
-              border: '1px solid var(--border)',
-              backgroundColor: '#fff',
-              fontSize: '0.9rem',
-              width: '100%'
+              border: 'none',
+              outline: 'none',
+              background: 'transparent',
+              width: '100%',
+              fontSize: '0.84rem',
+              color: '#1c140f',
             }}
           />
-          {localSearch && (
-            <button 
-              onClick={() => setLocalSearch('')}
-              style={{ position: 'absolute', right: '16px', top: '50%', transform: 'translateY(-50%)', border: 'none', background: 'none', cursor: 'pointer', fontSize: '1rem', opacity: 0.5 }}
-            >
-              ✕
-            </button>
-          )}
         </div>
       </div>
 
-      {/* 3. Cards Grid */}
+      {/* ── GRID DE TARJETAS ── */}
       {displayedSolicitudes.length === 0 ? (
-        <div className="glass-card" style={{ textAlign: 'center', padding: '5rem 2rem' }}>
-          <div style={{ fontSize: '4rem', marginBottom: '1.5rem', opacity: 0.2 }}>📝</div>
-          <h3 style={{ color: 'var(--primary)', marginBottom: '0.5rem' }}>No hay solicitudes encontradas</h3>
-          <p style={{ color: 'var(--text-muted)' }}>Ninguna solicitud coincide con los filtros aplicados en este momento.</p>
+        <div
+          style={{
+            backgroundColor: '#ffffff',
+            border: '1px solid #e8dfd6',
+            borderRadius: '14px',
+            padding: '52px 24px',
+            textAlign: 'center',
+          }}
+        >
+          <p style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#1c140f' }}>
+            {data.length === 0
+              ? 'Aún no hay solicitudes web recibidas'
+              : 'No se encontraron solicitudes en esta categoría'}
+          </p>
+          <p style={{ margin: '6px 0 0', fontSize: '0.84rem', color: '#6b5e54' }}>
+            Cuando un joven se registre desde el portal público aparecerá aquí para seguimiento.
+          </p>
         </div>
       ) : (
-        <div className="responsive-grid" style={{ '--grid-min': '320px', gap: '1.5rem' }}>
-          {displayedSolicitudes.map(solicitud => (
-            <div 
-              key={solicitud._id} 
-              className="glass-card zoom-hover animate-fade" 
-              style={{ 
-                position: 'relative', 
-                padding: '1.5rem', 
-                borderTop: `4px solid ${
-                  solicitud.estado === 'contactado' ? '#4CAF50' : 
-                  solicitud.estado === 'descartado' ? '#F44336' : '#FF9800'
-                }`,
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'space-between',
-                minHeight: '260px'
-              }}
-            >
-              {/* Card Header */}
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.75rem' }}>
-                  <div>
-                    <h3 style={{ margin: 0, color: 'var(--primary)', fontSize: '1.2rem', fontWeight: 'bold' }}>
-                      {solicitud.nombre}
-                    </h3>
-                    <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                      📝 {new Date(solicitud.createdAt).toLocaleDateString('es-ES', { 
-                        day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' 
-                      })}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 440px), 1fr))',
+            gap: '16px',
+            paddingBottom: '1rem',
+          }}
+        >
+          {displayedSolicitudes.map((s) => {
+            const id = s._id || s.id;
+            const meta = STATUS_META[s.estado] || STATUS_META.pendiente;
+
+            return (
+              <article
+                key={id}
+                style={{
+                  backgroundColor: '#ffffff',
+                  border: '1px solid #e8dfd6',
+                  borderTop: `3.5px solid ${meta.topBorder}`,
+                  borderRadius: '14px',
+                  padding: '18px 20px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  gap: '12px',
+                }}
+              >
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  {/* Cabecera */}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '10px' }}>
+                    <div>
+                      <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: '#1c140f' }}>
+                        {s.nombre}
+                      </h3>
+                      <div
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '5px',
+                          fontSize: '0.75rem',
+                          color: '#78716c',
+                          marginTop: '3px',
+                        }}
+                      >
+                        <FileText size={12} />
+                        <span>{formatShortDateTime(s.createdAt || s.created_at)}</span>
+                      </div>
+                    </div>
+
+                    <span
+                      style={{
+                        padding: '3px 9px',
+                        borderRadius: '7px',
+                        backgroundColor: meta.pillBg,
+                        border: `1px solid ${meta.pillBorder}`,
+                        color: meta.pillText,
+                        fontSize: '0.68rem',
+                        fontWeight: 700,
+                        letterSpacing: '0.04em',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {meta.label}
                     </span>
                   </div>
-                  
-                  {/* Status Badge */}
-                  <span style={{ 
-                    padding: '4px 10px', 
-                    borderRadius: '12px', 
-                    fontSize: '0.7rem', 
-                    fontWeight: 'bold',
-                    textTransform: 'uppercase',
-                    backgroundColor: 
-                      solicitud.estado === 'contactado' ? '#E8F5E9' : 
-                      solicitud.estado === 'descartado' ? '#FFEBEE' : '#FFF3E0',
-                    color: 
-                      solicitud.estado === 'contactado' ? '#2E7D32' : 
-                      solicitud.estado === 'descartado' ? '#C62828' : '#E65100'
-                  }}>
-                    {solicitud.estado === 'contactado' ? '✓ Contactado' : 
-                     solicitud.estado === 'descartado' ? '🗑️ Descartado' : '⏳ Pendiente'}
-                  </span>
-                </div>
-                
-                {/* Prospect Details */}
-                <div style={{ marginBottom: '1.25rem', fontSize: '0.9rem', display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-                  <p style={{ margin: 0 }}>
-                    <strong>Edad:</strong> {solicitud.edad} años
-                  </p>
-                  <p style={{ margin: 0 }}>
-                    <strong>Teléfono:</strong> <span style={{ fontFamily: 'var(--mono)', color: 'var(--text-main)', letterSpacing: '0.5px' }}>{solicitud.telefono}</span>
-                  </p>
-                  {solicitud.mensaje && (
-                    <p style={{ margin: 0, padding: '0.5rem', background: 'rgba(0,0,0,0.03)', borderRadius: '6px', fontSize: '0.85rem', fontStyle: 'italic', color: 'var(--text-muted)' }}>
-                      "{solicitud.mensaje}"
-                    </p>
-                  )}
-                </div>
-              </div>
 
-              {/* Action Buttons */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                
-                {/* Main WhatsApp integration */}
-                <a 
-                  href={getWhatsAppLink(solicitud)} 
-                  target="_blank" 
-                  rel="noreferrer" 
-                  className="btn zoom-hover"
-                  style={{ 
-                    backgroundColor: '#25D366', 
-                    color: 'white', 
-                    textDecoration: 'none', 
-                    fontSize: '0.85rem', 
-                    fontWeight: 'bold', 
-                    padding: '0.55rem', 
-                    borderRadius: '8px',
-                    textAlign: 'center',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '6px'
-                  }}
-                >
-                  <span>💬</span> Contactar WhatsApp
-                </a>
+                  {/* Datos */}
+                  <div style={{ fontSize: '0.84rem', color: '#4a3d33', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    <div>
+                      Edad: <strong style={{ color: '#1c140f' }}>{s.edad} años</strong>
+                    </div>
+                    <div>
+                      Teléfono / Contacto: <strong style={{ color: '#1c140f' }}>{s.telefono}</strong>
+                    </div>
+                  </div>
 
-                {/* Status Switcher & Delete Row */}
-                <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-                  
-                  {/* Selector de estado */}
-                  <select
-                    value={solicitud.estado}
-                    disabled={updating}
-                    onChange={(e) => handleEstadoChange(solicitud._id, e.target.value)}
+                  {/* Mensaje en caja suave */}
+                  <div
                     style={{
-                      flex: 1,
-                      padding: '0.4rem 0.5rem',
-                      borderRadius: '8px',
-                      fontSize: '0.8rem',
-                      fontWeight: 'bold',
-                      border: '1px solid var(--border)',
-                      backgroundColor: 'white',
-                      cursor: 'pointer',
-                      height: '35px'
+                      padding: '11px 14px',
+                      borderRadius: '10px',
+                      backgroundColor: '#faf7f4',
+                      border: '1px solid #efe7de',
+                      fontSize: '0.82rem',
+                      fontStyle: 'italic',
+                      color: '#4a3d33',
+                      lineHeight: 1.48,
                     }}
                   >
-                    <option value="pendiente">⏳ Pendiente</option>
-                    <option value="contactado">✓ Contactado</option>
-                    <option value="descartado">🗑️ Descartado</option>
-                  </select>
-
-                  {/* Botón de eliminación definitiva */}
-                  <button 
-                    className="btn zoom-hover" 
-                    onClick={() => handleDelete(solicitud._id)}
-                    disabled={updating}
-                    title="Eliminar registro"
-                    style={{ 
-                      backgroundColor: 'rgba(239, 68, 68, 0.1)', 
-                      color: 'var(--danger)', 
-                      border: '1px solid rgba(239, 68, 68, 0.2)',
-                      padding: '0.5rem', 
-                      height: '35px',
-                      width: '35px',
-                      borderRadius: '8px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center'
-                    }}
-                  >
-                    🗑️
-                  </button>
+                    &ldquo;{s.mensaje || 'Sin mensaje adicional.'}&rdquo;
+                  </div>
                 </div>
 
-              </div>
-            </div>
-          ))}
+                {/* Acciones */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  <a
+                    href={getWhatsAppLink(s)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{
+                      width: '100%',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '8px',
+                      padding: '10px 14px',
+                      borderRadius: '10px',
+                      backgroundColor: '#167c3c',
+                      color: '#ffffff',
+                      fontSize: '0.83rem',
+                      fontWeight: 600,
+                      textDecoration: 'none',
+                      boxSizing: 'border-box',
+                    }}
+                  >
+                    <MessageCircle size={16} />
+                    <span>Contactar WhatsApp</span>
+                  </a>
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <select
+                      value={s.estado || 'pendiente'}
+                      onChange={(e) => handleEstadoChange(id, e.target.value)}
+                      disabled={updating}
+                      style={{
+                        flex: 1,
+                        padding: '9px 12px',
+                        borderRadius: '9px',
+                        border: '1px solid #e4dbd2',
+                        backgroundColor: '#ffffff',
+                        color: '#1c140f',
+                        fontSize: '0.82rem',
+                        fontWeight: 500,
+                        outline: 'none',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <option value="pendiente">Pendiente</option>
+                      <option value="contactado">Contactado</option>
+                      <option value="descartado">Descartado</option>
+                    </select>
+
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(s)}
+                      disabled={updating}
+                      title="Eliminar solicitud"
+                      aria-label="Eliminar solicitud"
+                      style={{
+                        width: '38px',
+                        height: '38px',
+                        borderRadius: '9px',
+                        border: '1px solid #f4cec2',
+                        backgroundColor: '#fff5f2',
+                        color: '#b91c1c',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        cursor: 'pointer',
+                        flexShrink: 0,
+                      }}
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
         </div>
       )}
     </div>
