@@ -1,72 +1,176 @@
-import { getImageUrl } from '../../config/api';
-import React, { useState, useEffect } from 'react';
-import api from '../../config/api';
+import React, { useState, useEffect, useCallback } from 'react';
+import Swal from 'sweetalert2';
+import {
+  Calendar,
+  Camera,
+  CheckCircle2,
+  Download,
+  Eye,
+  EyeOff,
+  HeartPulse,
+  Mail,
+  Pencil,
+  Phone,
+  QrCode,
+  Shield,
+  Smartphone,
+  X,
+} from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
+import api, { getImageUrl } from '../../config/api';
+
+function getInitials(user) {
+  const n = String(user?.nombre || '').trim();
+  const a = String(user?.apellido || '').trim();
+  if (n && a) return `${n[0]}${a[0]}`.toUpperCase();
+  const parts = n.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return 'JF';
+}
+
+function toDateInput(raw) {
+  if (!raw) return '';
+  const match = String(raw).match(/^(\d{4}-\d{2}-\d{2})/);
+  if (match) return match[1];
+  try {
+    const d = new Date(raw);
+    return isNaN(d.getTime()) ? '' : d.toISOString().split('T')[0];
+  } catch {
+    return '';
+  }
+}
+
+function toDatePayload(raw) {
+  if (!raw) return null;
+  const str = String(raw);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+    return new Date(`${str}T12:00:00`).toISOString();
+  }
+  const d = new Date(str);
+  return isNaN(d.getTime()) ? null : d.toISOString();
+}
 
 const PerfilView = ({ ActivityIndicator, SafeImage }) => {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [isProfileEditing, setIsProfileEditing] = useState(false);
   const [profileData, setProfileData] = useState({});
+  const [showPassword, setShowPassword] = useState(false);
+  const [avatarPreview, setAvatarPreview] = useState('');
   const [walletLoading, setWalletLoading] = useState(false);
   const [walletModalOpen, setWalletModalOpen] = useState(false);
   const [walletData, setWalletData] = useState(null);
 
-  const formatSafeDate = (dateStr, fmt = 'dd MMM yyyy') => {
-    if (!dateStr) return 'Sin fecha';
+  const formatSafeDate = (dateStr, fmt = 'd MMMM yyyy') => {
+    if (!dateStr) return 'Sin registrar';
     try {
-      let parsed = typeof dateStr === 'string' ? (dateStr.includes('T') ? parseISO(dateStr) : new Date(dateStr)) : dateStr;
-      if (isNaN(parsed)) return 'Fecha inválida';
+      const ymd = toDateInput(dateStr);
+      const parsed = ymd
+        ? new Date(`${ymd}T12:00:00`)
+        : typeof dateStr === 'string' && dateStr.includes('T')
+          ? parseISO(dateStr)
+          : new Date(dateStr);
+      if (isNaN(parsed.getTime())) return 'Fecha inválida';
       return format(parsed, fmt, { locale: es });
     } catch {
       return 'Fecha inválida';
     }
   };
 
-  const getSafeDateForInput = (dateStr) => {
-    if (!dateStr) return '';
-    try {
-      const d = new Date(dateStr);
-      if (isNaN(d.getTime())) return '';
-      return d.toISOString().split('T')[0];
-    } catch {
-      return '';
-    }
-  };
-
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     setLoading(true);
     try {
       const response = await api.get('/auth/perfil');
-      setData(response.data.usuario || response.data);
+      setData(response.data?.usuario || response.data);
     } catch (error) {
       console.error('Error fetching perfil:', error);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchData();
-  }, []);
+  }, [fetchData]);
+
+  const startEditing = () => {
+    const u = data || {};
+    setProfileData({
+      nombre: u.nombre || '',
+      apellido: u.apellido || '',
+      email: u.email || '',
+      telefono: u.telefono || '',
+      nombreContactoEmergencia: u.nombreContactoEmergencia || '',
+      contactoEmergencia: u.contactoEmergencia || '',
+      fechaNacimiento: toDateInput(u.fechaNacimiento),
+      password: '',
+      nuevaFotoFile: null,
+    });
+    setAvatarPreview('');
+    setShowPassword(false);
+    setIsProfileEditing(true);
+  };
 
   const handleUpdatePerfil = async (e) => {
     e.preventDefault();
+    if (profileData.password && profileData.password.trim().length > 0 && profileData.password.trim().length < 6) {
+      Swal.fire({
+        icon: 'warning',
+        title: 'Contraseña muy corta',
+        text: 'Si deseas cambiar tu contraseña, debe tener al menos 6 caracteres.',
+        confirmButtonColor: '#c2410c',
+      });
+      return;
+    }
+
+    setSaving(true);
     try {
-      await api.put('/auth/perfil', profileData);
+      const payload = {
+        nombre: profileData.nombre,
+        apellido: profileData.apellido,
+        email: profileData.email,
+        telefono: profileData.telefono,
+        nombreContactoEmergencia: profileData.nombreContactoEmergencia,
+        contactoEmergencia: profileData.contactoEmergencia,
+        fechaNacimiento: profileData.fechaNacimiento ? toDatePayload(profileData.fechaNacimiento) : null,
+      };
+      if (profileData.password && profileData.password.trim().length >= 6) {
+        payload.password = profileData.password.trim();
+      }
+
+      await api.put('/auth/perfil', payload);
       if (profileData.nuevaFotoFile) {
         const formData = new FormData();
         formData.append('foto', profileData.nuevaFotoFile);
         await api.post('/auth/foto', formData);
       }
-      alert('Perfil actualizado con éxito ✅');
+
       setIsProfileEditing(false);
-      fetchData();
+      setAvatarPreview('');
+      await fetchData();
+      Swal.fire({
+        icon: 'success',
+        title: 'Perfil actualizado',
+        text: 'Tus datos han sido guardados.',
+        timer: 1600,
+        showConfirmButton: false,
+      });
     } catch (err) {
-      alert('Error al actualizar perfil: ' + (err.response?.data?.message || err.message));
+      Swal.fire({
+        icon: 'error',
+        title: 'Error al actualizar perfil',
+        text: err.response?.data?.message || err.message,
+        confirmButtonColor: '#c2410c',
+      });
+    } finally {
+      setSaving(false);
     }
   };
+
+  const user = data || {};
 
   const handleAddToWallet = async () => {
     setWalletLoading(true);
@@ -76,12 +180,10 @@ const PerfilView = ({ ActivityIndicator, SafeImage }) => {
       if (response.data.isConfigured && response.data.saveUrl) {
         window.open(response.data.saveUrl, '_blank');
       } else {
-        // Mostrar vista previa interactiva y guía
         setWalletModalOpen(true);
       }
     } catch (err) {
       console.error('Error al generar pase de Google Wallet:', err);
-      // Fallback a vista previa local
       setWalletData({
         isConfigured: false,
         passPreview: {
@@ -90,8 +192,8 @@ const PerfilView = ({ ActivityIndicator, SafeImage }) => {
           fraternidad: user.fraternidadNombre || 'JUFRA Pomalca',
           cargo: user.cargo || 'Hermano(a)',
           etapa: user.etapaFormacion || 'JUFRA',
-          sede: 'Parroquia San Martín de Porres'
-        }
+          sede: 'Parroquia María del Perpetuo Socorro',
+        },
       });
       setWalletModalOpen(true);
     } finally {
@@ -99,300 +201,813 @@ const PerfilView = ({ ActivityIndicator, SafeImage }) => {
     }
   };
 
-  const user = data || {};
-  if (loading) return <div style={{ textAlign: 'center', padding: '3rem' }}><ActivityIndicator /> Cargando tu perfil...</div>;
+  const handleDownloadQR = () => {
+    if (!user.codigoQR) return;
+    const link = document.createElement('a');
+    link.href = user.codigoQR;
+    link.download = `QR_${(user.nombre || 'JUFRA').replace(/\s+/g, '_')}.png`;
+    link.click();
+  };
+
+  if (loading) {
+    return (
+      <div style={{ textAlign: 'center', padding: '4rem', color: '#6b5e54' }}>
+        {ActivityIndicator ? <ActivityIndicator /> : null}
+        <p style={{ marginTop: '0.75rem' }}>Cargando tu perfil...</p>
+      </div>
+    );
+  }
+
+  const cargoText =
+    user.cargo && user.cargo !== 'ninguno'
+      ? user.cargo.toUpperCase()
+      : 'HERMANO DE FRATERNIDAD';
+  const etapaText = (user.etapaFormacion || 'JUFRA').toUpperCase();
+  const displayAvatar = avatarPreview || (user.foto ? getImageUrl(user.foto) : '');
 
   return (
-    <div className="animate-fade" style={{ maxWidth: '900px', margin: '0 auto' }}>
-      <div className="glass-card" style={{ padding: '0', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-        {/* Cabecera del Perfil */}
-        <div style={{ background: 'linear-gradient(135deg, var(--primary), var(--secondary))', height: '140px', position: 'relative' }}>
-           <div style={{ position: 'absolute', bottom: '-50px', left: '40px', width: '120px', height: '120px', borderRadius: '50%', border: '5px solid white', background: 'white', overflow: 'hidden', boxShadow: 'var(--shadow-md)' }}>
-              <SafeImage src={user.foto} style={{ width: '100%', height: '100%' }} />
-           </div>
-        </div>
-        
-        <div style={{ padding: '60px 40px 40px 40px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
-            <div>
-              <h1 style={{ fontSize: '2.2rem', margin: 0, color: 'var(--text-main)' }}>{user.nombre} {user.apellido}</h1>
-              <p style={{ fontSize: '1.1rem', color: 'var(--primary)', fontWeight: 'bold', textTransform: 'uppercase', marginTop: '4px' }}>🛡️ {user.cargo || 'Hermano de Fraternidad'}</p>
-              <span style={{ fontSize: '0.85rem', background: '#E0E7FF', color: '#3730A3', padding: '4px 12px', borderRadius: '20px', fontWeight: 'bold', marginTop: '10px', display: 'inline-block' }}>
-                 {user.etapaFormacion ? user.etapaFormacion.toUpperCase() : 'JUFRA'}
-              </span>
-            </div>
-            <button 
-              onClick={() => { setIsProfileEditing(!isProfileEditing); setProfileData({...user}); }} 
-              className="btn zoom-hover" 
-              style={{ background: 'var(--surface)', border: '1px solid var(--border)', fontWeight: 'bold' }}
-            >
-              {isProfileEditing ? 'Cancelar Edición' : '✏️ Editar mi Información'}
-            </button>
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: isProfileEditing ? '1fr' : 'repeat(auto-fit, minmax(280px, 1fr))', gap: '2.5rem', marginTop: '3rem' }}>
-            
-            {/* Formulario de Edición o Info Estática */}
-            {isProfileEditing ? (
-              <form onSubmit={handleUpdatePerfil} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
-                 <div className="input-group">
-                    <label>Nombre(s)</label>
-                    <input type="text" value={profileData.nombre || ''} onChange={e => setProfileData({...profileData, nombre: e.target.value})} required />
-                 </div>
-                 <div className="input-group">
-                    <label>Apellido(s)</label>
-                    <input type="text" value={profileData.apellido || ''} onChange={e => setProfileData({...profileData, apellido: e.target.value})} required />
-                 </div>
-                 <div className="input-group">
-                    <label>Correo Electrónico</label>
-                    <input type="email" value={profileData.email || ''} onChange={e => setProfileData({...profileData, email: e.target.value})} placeholder="ej: nombre@gmail.com" />
-                 </div>
-                 <div className="input-group">
-                    <label>Teléfono de Contacto</label>
-                    <input type="text" value={profileData.telefono || ''} onChange={e => setProfileData({...profileData, telefono: e.target.value})} />
-                 </div>
-                 <div className="input-group">
-                    <label>Contacto Emergencia (Nombre)</label>
-                    <input type="text" value={profileData.nombreContactoEmergencia || ''} onChange={e => setProfileData({...profileData, nombreContactoEmergencia: e.target.value})} placeholder="Ej: Papá / Mamá" />
-                 </div>
-                 <div className="input-group">
-                    <label>Número de Emergencia</label>
-                    <input type="text" value={profileData.contactoEmergencia || ''} onChange={e => setProfileData({...profileData, contactoEmergencia: e.target.value})} placeholder="+123456789" />
-                 </div>
-                 <div className="input-group">
-                    <label>Fecha de Nacimiento</label>
-                    <input type="date" value={getSafeDateForInput(profileData.fechaNacimiento)} onChange={e => setProfileData({...profileData, fechaNacimiento: e.target.value})} />
-                 </div>
-                 <div className="input-group">
-                    <label>Cambiar Foto de Perfil</label>
-                    <input type="file" accept="image/*" onChange={e => setProfileData({...profileData, nuevaFotoFile: e.target.files[0]})} />
-                 </div>
-                 <div className="input-group" style={{ gridColumn: 'span 2' }}>
-                    <label>Nueva Contraseña (Dejar vacío si no deseas cambiarla)</label>
-                    <input type="password" placeholder="Mínimo 6 caracteres" value={profileData.password || ''} onChange={e => setProfileData({...profileData, password: e.target.value})} />
-                 </div>
-                 <div style={{ gridColumn: 'span 2', display: 'flex', justifyContent: 'flex-end', marginTop: '1rem' }}>
-                    <button type="submit" className="btn btn-primary" style={{ padding: '1rem 3rem', fontSize: '1.1rem' }}>💾 Guardar mis Cambios</button>
-                 </div>
-              </form>
+    <div style={{ width: '100%', maxWidth: '940px', margin: '0 auto' }}>
+      <div
+        style={{
+          backgroundColor: '#ffffff',
+          border: '1px solid #e8dfd6',
+          borderRadius: '18px',
+          overflow: 'hidden',
+          boxShadow: '0 4px 20px rgba(44, 30, 22, 0.04)',
+        }}
+      >
+        {/* ── BANNER SUPERIOR BRONCE ── */}
+        <div
+          style={{
+            height: '124px',
+            background: 'linear-gradient(115deg, #7c3818 0%, #9b522a 55%, #b97748 100%)',
+            position: 'relative',
+          }}
+        >
+          <div
+            style={{
+              position: 'absolute',
+              bottom: '-46px',
+              left: '34px',
+              width: '96px',
+              height: '96px',
+              borderRadius: '999px',
+              border: '4px solid #ffffff',
+              backgroundColor: '#1c140f',
+              color: '#ffffff',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              overflow: 'hidden',
+              boxShadow: '0 6px 18px rgba(28, 20, 15, 0.22)',
+              fontSize: '1.6rem',
+              fontWeight: 800,
+              letterSpacing: '0.03em',
+            }}
+          >
+            {displayAvatar ? (
+              SafeImage ? (
+                <SafeImage
+                  src={displayAvatar}
+                  alt={user.nombre}
+                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                />
+              ) : (
+                <img
+                  src={displayAvatar}
+                  alt={user.nombre}
+                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                />
+              )
             ) : (
-              <>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', padding: '1.2rem', background: 'rgba(0,0,0,0.02)', borderRadius: '12px' }}>
-                     <span style={{ fontSize: '1.5rem' }}>📧</span>
-                     <div>
-                       <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-muted)' }}>Email Institucional</p>
-                       <p style={{ margin: 0, fontWeight: 'bold' }}>{user.email || 'No registrado'}</p>
-                     </div>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', padding: '1.2rem', background: 'rgba(0,0,0,0.02)', borderRadius: '12px' }}>
-                     <span style={{ fontSize: '1.5rem' }}>📱</span>
-                     <div>
-                       <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-muted)' }}>Teléfono / WhatsApp</p>
-                       <p style={{ margin: 0, fontWeight: 'bold' }}>{user.telefono || 'Sin registrar'}</p>
-                     </div>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', padding: '1.2rem', background: 'rgba(0,0,0,0.02)', borderRadius: '12px' }}>
-                     <span style={{ fontSize: '1.5rem' }}>🆘</span>
-                     <div>
-                       <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-muted)' }}>Emergencia ({user.nombreContactoEmergencia || 'Contacto'})</p>
-                       <p style={{ margin: 0, fontWeight: 'bold' }}>{user.contactoEmergencia || 'Sin registrar'}</p>
-                     </div>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', padding: '1.2rem', background: 'rgba(0,0,0,0.02)', borderRadius: '12px' }}>
-                     <span style={{ fontSize: '1.5rem' }}>🎂</span>
-                     <div>
-                       <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-muted)' }}>Cumpleaños</p>
-                       <p style={{ margin: 0, fontWeight: 'bold' }}>{formatSafeDate(user.fechaNacimiento, 'dd MMMM yyyy')}</p>
-                     </div>
-                  </div>
-                </div>
-
-                {/* QR de Identidad */}
-                <div style={{ textAlign: 'center', padding: '2rem', background: 'var(--surface)', borderRadius: '20px', border: '2px dashed var(--border)', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                   <h3 style={{ fontSize: '1.1rem', marginBottom: '0.5rem', color: 'var(--primary)' }}>🆔 Mi Credencial Digital</h3>
-                   {user.codigoQR ? (
-                     <img src={getImageUrl(user.codigoQR)} style={{ width: '180px', height: '180px', marginBottom: '0.75rem', borderRadius: '10px', boxShadow: '0 4px 10px rgba(0,0,0,0.06)' }} alt="QR Identidad" />
-                   ) : (
-                     <div style={{ width: '180px', height: '180px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f5f5f5', marginBottom: '0.75rem', borderRadius: '10px' }}><ActivityIndicator /></div>
-                   )}
-                   <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '1.25rem' }}>Usa este QR para marcar asistencia en reuniones de fraternidad.</p>
-                   
-                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', width: '100%', maxWidth: '280px' }}>
-                     <button 
-                       onClick={() => { const link = document.createElement('a'); link.href = user.codigoQR; link.download = `QR_${user.nombre}.png`; link.click(); }} 
-                       style={{ background: 'none', border: '1px solid var(--primary)', color: 'var(--primary)', padding: '8px 15px', borderRadius: '10px', cursor: 'pointer', fontWeight: 'bold', fontSize: '0.88rem' }}
-                     >
-                       📥 Descargar imagen QR
-                     </button>
-
-                     {/* Botón Oficial Google Wallet */}
-                     <button
-                       onClick={handleAddToWallet}
-                       disabled={walletLoading}
-                       style={{
-                         background: '#111827',
-                         color: '#ffffff',
-                         border: '1px solid #374151',
-                         padding: '10px 18px',
-                         borderRadius: '9999px',
-                         cursor: 'pointer',
-                         fontWeight: 600,
-                         fontSize: '0.92rem',
-                         display: 'flex',
-                         alignItems: 'center',
-                         justifyContent: 'center',
-                         gap: '10px',
-                         boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
-                         transition: 'all 0.2s ease',
-                         opacity: walletLoading ? 0.7 : 1
-                       }}
-                     >
-                       {walletLoading ? (
-                         <span>Generando pase...</span>
-                       ) : (
-                         <>
-                           <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-                             <rect width="24" height="24" rx="5" fill="#1e293b"/>
-                             <path d="M4 8C4 6.89543 4.89543 6 6 6H18C19.1046 6 20 6.89543 20 8V9H4V8Z" fill="#EA4335"/>
-                             <path d="M4 11H20V12C20 13.1046 19.1046 14 18 14H6C4.89543 14 4 13.1046 4 12V11Z" fill="#4285F4"/>
-                             <circle cx="16" cy="15" r="3" fill="#FBBC04"/>
-                             <path d="M6 14H18C19.1046 14 20 14.8954 20 16V17C20 18.1046 19.1046 19 18 19H6C4.89543 19 4 18.1046 4 17V16C4 14.8954 4.89543 14 6 14Z" fill="#34A853"/>
-                           </svg>
-                           <span>Añadir a Google Wallet</span>
-                         </>
-                       )}
-                     </button>
-                   </div>
-                </div>
-              </>
+              <span>{getInitials(user)}</span>
             )}
           </div>
         </div>
+
+        {/* ── CUERPO DEL PERFIL ── */}
+        <div style={{ padding: '58px 34px 34px' }}>
+          {/* Cabecera Identidad */}
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              justifyContent: 'space-between',
+              alignItems: 'flex-start',
+              gap: '14px',
+            }}
+          >
+            <div>
+              <h1
+                style={{
+                  margin: 0,
+                  fontSize: '1.52rem',
+                  fontWeight: 800,
+                  color: '#1c140f',
+                  letterSpacing: '-0.02em',
+                }}
+              >
+                {user.nombre} {user.apellido}
+              </h1>
+
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '10px',
+                  marginTop: '6px',
+                  flexWrap: 'wrap',
+                }}
+              >
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    fontSize: '0.78rem',
+                    fontWeight: 700,
+                    color: '#9a3412',
+                    letterSpacing: '0.04em',
+                  }}
+                >
+                  <Shield size={13} color="#c2410c" />
+                  <span>{cargoText}</span>
+                </span>
+
+                <span
+                  style={{
+                    padding: '2px 9px',
+                    borderRadius: '7px',
+                    backgroundColor: '#f5f1ec',
+                    border: '1px solid #e4dbd2',
+                    color: '#4a3d33',
+                    fontSize: '0.68rem',
+                    fontWeight: 700,
+                    letterSpacing: '0.04em',
+                  }}
+                >
+                  {etapaText}
+                </span>
+              </div>
+            </div>
+
+            {isProfileEditing ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setIsProfileEditing(false);
+                  setAvatarPreview('');
+                }}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '8px 14px',
+                  borderRadius: '9px',
+                  border: '1.5px solid #1c140f',
+                  backgroundColor: '#ffffff',
+                  color: '#1c140f',
+                  fontSize: '0.81rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                <X size={14} />
+                <span>Cancelar Edición</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={startEditing}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '8px 14px',
+                  borderRadius: '9px',
+                  border: '1px solid #e4dbd2',
+                  backgroundColor: '#ffffff',
+                  color: '#2c1e16',
+                  fontSize: '0.81rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                <Pencil size={14} />
+                <span>Editar mi Información</span>
+              </button>
+            )}
+          </div>
+
+          {/* ── CONTENIDO: EDICIÓN O LECTURA ── */}
+          {isProfileEditing ? (
+            <form
+              onSubmit={handleUpdatePerfil}
+              style={{
+                marginTop: '22px',
+                paddingTop: '22px',
+                borderTop: '1px solid #f0e8e0',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '16px',
+              }}
+            >
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))',
+                  gap: '14px',
+                }}
+              >
+                <div>
+                  <label style={labelStyle}>Nombre(s)</label>
+                  <input
+                    type="text"
+                    required
+                    style={inputStyle}
+                    value={profileData.nombre || ''}
+                    onChange={(e) => setProfileData((p) => ({ ...p, nombre: e.target.value }))}
+                  />
+                </div>
+
+                <div>
+                  <label style={labelStyle}>Apellido(s)</label>
+                  <input
+                    type="text"
+                    required
+                    style={inputStyle}
+                    value={profileData.apellido || ''}
+                    onChange={(e) => setProfileData((p) => ({ ...p, apellido: e.target.value }))}
+                  />
+                </div>
+
+                <div>
+                  <label style={labelStyle}>Correo Electrónico</label>
+                  <input
+                    type="email"
+                    style={inputStyle}
+                    placeholder="ej: nombre@gmail.com"
+                    value={profileData.email || ''}
+                    onChange={(e) => setProfileData((p) => ({ ...p, email: e.target.value }))}
+                  />
+                </div>
+
+                <div>
+                  <label style={labelStyle}>Teléfono de Contacto</label>
+                  <input
+                    type="text"
+                    style={inputStyle}
+                    value={profileData.telefono || ''}
+                    onChange={(e) => setProfileData((p) => ({ ...p, telefono: e.target.value }))}
+                  />
+                </div>
+
+                <div>
+                  <label style={labelStyle}>Contacto Emergencia (Nombre)</label>
+                  <input
+                    type="text"
+                    style={inputStyle}
+                    placeholder="Ej: Papá / Mamá"
+                    value={profileData.nombreContactoEmergencia || ''}
+                    onChange={(e) =>
+                      setProfileData((p) => ({ ...p, nombreContactoEmergencia: e.target.value }))
+                    }
+                  />
+                </div>
+
+                <div>
+                  <label style={labelStyle}>Número de Emergencia</label>
+                  <input
+                    type="text"
+                    style={inputStyle}
+                    placeholder="999888777"
+                    value={profileData.contactoEmergencia || ''}
+                    onChange={(e) =>
+                      setProfileData((p) => ({ ...p, contactoEmergencia: e.target.value }))
+                    }
+                  />
+                </div>
+
+                <div>
+                  <label style={labelStyle}>Fecha de Nacimiento</label>
+                  <input
+                    type="date"
+                    style={inputStyle}
+                    value={profileData.fechaNacimiento || ''}
+                    onChange={(e) =>
+                      setProfileData((p) => ({ ...p, fechaNacimiento: e.target.value }))
+                    }
+                  />
+                </div>
+
+                <div>
+                  <label style={labelStyle}>Cambiar Foto de Perfil</label>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '10px',
+                      padding: '6px 12px',
+                      borderRadius: '10px',
+                      border: '1px solid #e4dbd2',
+                      backgroundColor: '#ffffff',
+                      minHeight: '41px',
+                      boxSizing: 'border-box',
+                    }}
+                  >
+                    <label
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        padding: '5px 11px',
+                        borderRadius: '7px',
+                        border: '1px solid #e4dbd2',
+                        backgroundColor: '#f8f4ef',
+                        color: '#2c1e16',
+                        fontSize: '0.78rem',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      <Camera size={13} color="#c2410c" />
+                      <span>Seleccionar foto</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        hidden
+                        onChange={(e) => {
+                          const file = e.target.files?.[0] || null;
+                          setProfileData((p) => ({ ...p, nuevaFotoFile: file }));
+                          if (file) setAvatarPreview(URL.createObjectURL(file));
+                        }}
+                      />
+                    </label>
+                    <span
+                      style={{
+                        fontSize: '0.78rem',
+                        color: '#6b5e54',
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                      }}
+                    >
+                      {profileData.nuevaFotoFile?.name || 'Sin archivos seleccionados'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label style={labelStyle}>Nueva Contraseña (Dejar vacío si no deseas cambiarla)</label>
+                <div style={{ position: 'relative' }}>
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    placeholder="Ingresa una nueva contraseña solo si deseas actualizarla"
+                    value={profileData.password || ''}
+                    onChange={(e) => setProfileData((p) => ({ ...p, password: e.target.value }))}
+                    style={{ ...inputStyle, paddingRight: '42px' }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={showPassword ? 'Ocultar contraseña' : 'Ver contraseña'}
+                    style={{
+                      position: 'absolute',
+                      right: '10px',
+                      top: '50%',
+                      transform: 'translateY(-50%)',
+                      background: 'none',
+                      border: 'none',
+                      color: '#6b5e54',
+                      cursor: 'pointer',
+                      padding: '4px',
+                      display: 'inline-flex',
+                    }}
+                  >
+                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '4px' }}>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '7px',
+                    padding: '10px 20px',
+                    borderRadius: '10px',
+                    border: 'none',
+                    backgroundColor: '#c2410c',
+                    color: '#ffffff',
+                    fontSize: '0.84rem',
+                    fontWeight: 600,
+                    cursor: saving ? 'not-allowed' : 'pointer',
+                    opacity: saving ? 0.7 : 1,
+                  }}
+                >
+                  <CheckCircle2 size={15} />
+                  <span>{saving ? 'Guardando...' : 'Guardar mis Cambios'}</span>
+                </button>
+              </div>
+            </form>
+          ) : (
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+                gap: '22px',
+                marginTop: '24px',
+                alignItems: 'start',
+              }}
+            >
+              {/* Columna Izquierda: 4 tarjetas de información */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                {[
+                  {
+                    icon: <Mail size={16} color="#c2410c" />,
+                    bg: '#fff3ed',
+                    label: 'Email Institucional',
+                    value: user.email || 'No registrado',
+                  },
+                  {
+                    icon: <Phone size={16} color="#0284c7" />,
+                    bg: '#eff8ff',
+                    label: 'Teléfono / WhatsApp',
+                    value: user.telefono || 'Sin registrar',
+                  },
+                  {
+                    icon: <HeartPulse size={16} color="#c2410c" />,
+                    bg: '#fff1f2',
+                    label: `Emergencia (${user.nombreContactoEmergencia || 'Contacto'})`,
+                    value: user.contactoEmergencia || 'Sin registrar',
+                  },
+                  {
+                    icon: <Calendar size={16} color="#d97706" />,
+                    bg: '#fffbeb',
+                    label: 'Cumpleaños',
+                    value: formatSafeDate(user.fechaNacimiento, 'd MMMM yyyy'),
+                  },
+                ].map((row) => (
+                  <div
+                    key={row.label}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '14px',
+                      padding: '13px 16px',
+                      borderRadius: '12px',
+                      border: '1px solid #ece3da',
+                      backgroundColor: '#ffffff',
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: '36px',
+                        height: '36px',
+                        borderRadius: '9px',
+                        backgroundColor: row.bg,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
+                      }}
+                    >
+                      {row.icon}
+                    </div>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: '0.74rem', color: '#78716c', marginBottom: '2px' }}>
+                        {row.label}
+                      </div>
+                      <div
+                        style={{
+                          fontSize: '0.89rem',
+                          fontWeight: 700,
+                          color: '#1c140f',
+                          wordBreak: 'break-word',
+                        }}
+                      >
+                        {row.value}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Columna Derecha: Credencial Digital QR */}
+              <div
+                style={{
+                  border: '1.5px dashed #e2d7cb',
+                  borderRadius: '16px',
+                  backgroundColor: '#fcfaf8',
+                  padding: '22px 20px',
+                  textAlign: 'center',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                }}
+              >
+                <div
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '7px',
+                    fontSize: '0.94rem',
+                    fontWeight: 700,
+                    color: '#7c3215',
+                    marginBottom: '14px',
+                  }}
+                >
+                  <QrCode size={16} color="#c2410c" />
+                  <span>Mi Credencial Digital</span>
+                </div>
+
+                <div
+                  style={{
+                    padding: '12px',
+                    borderRadius: '14px',
+                    backgroundColor: '#ffffff',
+                    boxShadow: '0 4px 14px rgba(28, 20, 15, 0.06)',
+                    marginBottom: '12px',
+                  }}
+                >
+                  {user.codigoQR ? (
+                    <img
+                      src={getImageUrl(user.codigoQR)}
+                      alt="QR Identidad"
+                      style={{ width: '155px', height: '155px', display: 'block', borderRadius: '6px' }}
+                    />
+                  ) : (
+                    <div
+                      style={{
+                        width: '155px',
+                        height: '155px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        backgroundColor: '#f5f1ec',
+                        borderRadius: '8px',
+                        color: '#78716c',
+                        fontSize: '0.8rem',
+                      }}
+                    >
+                      Sin QR asignado
+                    </div>
+                  )}
+                </div>
+
+                <div
+                  style={{
+                    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                    fontSize: '0.73rem',
+                    fontWeight: 700,
+                    color: '#4a3d33',
+                    marginBottom: '6px',
+                  }}
+                >
+                  {user.dni || user.username || 'JUFRA-CREDENCIAL'}
+                </div>
+
+                <p
+                  style={{
+                    margin: '0 0 16px',
+                    fontSize: '0.76rem',
+                    color: '#78716c',
+                    lineHeight: 1.45,
+                    maxWidth: '250px',
+                  }}
+                >
+                  Usa este QR para marcar asistencia en reuniones de fraternidad.
+                </p>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', width: '100%' }}>
+                  {user.codigoQR && (
+                    <button
+                      type="button"
+                      onClick={handleDownloadQR}
+                      style={{
+                        width: '100%',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '7px',
+                        padding: '9px 14px',
+                        borderRadius: '10px',
+                        border: '1px solid #b55432',
+                        backgroundColor: '#ffffff',
+                        color: '#7c3215',
+                        fontSize: '0.81rem',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <Download size={14} />
+                      <span>Descargar imagen QR</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={handleAddToWallet}
+                    disabled={walletLoading}
+                    style={{
+                      width: '100%',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '7px',
+                      padding: '10px 14px',
+                      borderRadius: '10px',
+                      border: 'none',
+                      backgroundColor: '#1c140f',
+                      color: '#ffffff',
+                      fontSize: '0.81rem',
+                      fontWeight: 600,
+                      cursor: walletLoading ? 'wait' : 'pointer',
+                      opacity: walletLoading ? 0.75 : 1,
+                    }}
+                  >
+                    <Smartphone size={14} />
+                    <span>{walletLoading ? 'Generando pase...' : 'Añadir a Google Wallet'}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* MODAL VISTA PREVIA INTERACTIVA DE GOOGLE WALLET */}
+      {/* ── MODAL VISTA PREVIA GOOGLE WALLET ── */}
       {walletModalOpen && (
-        <div style={{
-          position: 'fixed',
-          inset: 0,
-          backgroundColor: 'rgba(0, 0, 0, 0.7)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 9999,
-          padding: '1rem',
-          backdropFilter: 'blur(4px)'
-        }}>
-          <div style={{
-            background: '#ffffff',
-            borderRadius: '24px',
-            maxWidth: '460px',
-            width: '100%',
-            overflow: 'hidden',
-            boxShadow: '0 20px 40px rgba(0,0,0,0.3)',
-            animation: 'fadeScale 0.25s ease'
-          }}>
-            {/* Header Modal */}
-            <div style={{ padding: '1.25rem 1.5rem', background: '#f8fafc', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div
+          onClick={() => setWalletModalOpen(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(28, 20, 15, 0.65)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 9999,
+            padding: '1rem',
+            backdropFilter: 'blur(4px)',
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              background: '#ffffff',
+              borderRadius: '20px',
+              maxWidth: '450px',
+              width: '100%',
+              overflow: 'hidden',
+              boxShadow: '0 20px 45px rgba(0, 0, 0, 0.3)',
+            }}
+          >
+            <div
+              style={{
+                padding: '15px 20px',
+                background: '#fcfaf8',
+                borderBottom: '1px solid #ece3da',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+              }}
+            >
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ fontSize: '1.2rem' }}>📱</span>
-                <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: '#0f172a' }}>Google Wallet Pass</h3>
+                <Smartphone size={17} color="#c2410c" />
+                <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#1c140f' }}>
+                  Google Wallet Pass
+                </h3>
               </div>
-              <button 
+              <button
+                type="button"
                 onClick={() => setWalletModalOpen(false)}
-                style={{ background: 'none', border: 'none', fontSize: '1.4rem', cursor: 'pointer', color: '#64748b' }}
+                style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6b5e54' }}
               >
-                ✕
+                <X size={18} />
               </button>
             </div>
 
-            {/* Contenido Modal: Simulación del Carnet de Google Wallet */}
-            <div style={{ padding: '1.5rem' }}>
-              <p style={{ margin: '0 0 1rem 0', fontSize: '0.85rem', color: '#475569', textAlign: 'center' }}>
+            <div style={{ padding: '20px' }}>
+              <p style={{ margin: '0 0 12px', fontSize: '0.82rem', color: '#6b5e54', textAlign: 'center' }}>
                 Vista previa del <strong>Carnet Digital Oficial JUFRA</strong> en Google Wallet:
               </p>
 
-              {/* Tarjeta Franciscana en Google Wallet */}
-              <div style={{
-                background: 'linear-gradient(145deg, #451a03, #291002)',
-                borderRadius: '20px',
-                padding: '1.5rem',
-                color: '#ffffff',
-                boxShadow: '0 10px 25px rgba(69, 26, 3, 0.35)',
-                position: 'relative'
-              }}>
-                {/* Top Bar */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.2rem' }}>
+              <div
+                style={{
+                  background: 'linear-gradient(145deg, #451a03, #291002)',
+                  borderRadius: '18px',
+                  padding: '20px',
+                  color: '#ffffff',
+                  boxShadow: '0 10px 25px rgba(69, 26, 3, 0.35)',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
                   <div>
-                    <span style={{ fontSize: '0.72rem', letterSpacing: '1px', textTransform: 'uppercase', color: '#fef3c7', fontWeight: 600 }}>
+                    <span style={{ fontSize: '0.7rem', letterSpacing: '1px', textTransform: 'uppercase', color: '#fef3c7', fontWeight: 600 }}>
                       JUVENTUD FRANCISCANA
                     </span>
-                    <h4 style={{ margin: '2px 0 0 0', fontSize: '0.95rem', color: '#ffffff', fontWeight: 700 }}>
+                    <h4 style={{ margin: '2px 0 0', fontSize: '0.95rem', color: '#ffffff', fontWeight: 700 }}>
                       {user.fraternidadNombre || 'JUFRA Pomalca'}
                     </h4>
                   </div>
-                  <div style={{ fontSize: '1.6rem' }}>☦️</div>
+                  <span style={{ fontSize: '1.4rem' }}>T</span>
                 </div>
 
-                {/* Titular */}
-                <div style={{ marginBottom: '1.2rem' }}>
-                  <p style={{ margin: 0, fontSize: '0.75rem', color: '#d6d3d1' }}>HERMANO(A)</p>
-                  <h2 style={{ margin: '2px 0 0 0', fontSize: '1.35rem', fontWeight: 800, color: '#ffffff' }}>
+                <div style={{ marginBottom: '14px' }}>
+                  <p style={{ margin: 0, fontSize: '0.72rem', color: '#d6d3d1' }}>HERMANO(A)</p>
+                  <h2 style={{ margin: '2px 0 0', fontSize: '1.25rem', fontWeight: 800, color: '#ffffff' }}>
                     {user.nombre} {user.apellido}
                   </h2>
                 </div>
 
-                {/* Datos en columnas */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', marginBottom: '1.2rem', background: 'rgba(255,255,255,0.06)', padding: '10px', borderRadius: '12px' }}>
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: '1fr 1fr',
+                    gap: '10px',
+                    marginBottom: '14px',
+                    background: 'rgba(255,255,255,0.08)',
+                    padding: '10px',
+                    borderRadius: '10px',
+                  }}
+                >
                   <div>
-                    <p style={{ margin: 0, fontSize: '0.68rem', color: '#fde68a', fontWeight: 600 }}>CARGO</p>
-                    <p style={{ margin: '2px 0 0 0', fontSize: '0.85rem', fontWeight: 700 }}>
-                      {user.cargo && user.cargo !== 'ninguno' ? user.cargo.toUpperCase() : 'HERMANO DE BASE'}
-                    </p>
+                    <p style={{ margin: 0, fontSize: '0.66rem', color: '#fde68a', fontWeight: 600 }}>CARGO</p>
+                    <p style={{ margin: '2px 0 0', fontSize: '0.82rem', fontWeight: 700 }}>{cargoText}</p>
                   </div>
                   <div>
-                    <p style={{ margin: 0, fontSize: '0.68rem', color: '#fde68a', fontWeight: 600 }}>ETAPA FORMATIVA</p>
-                    <p style={{ margin: '2px 0 0 0', fontSize: '0.85rem', fontWeight: 700 }}>
-                      {user.etapaFormacion ? user.etapaFormacion.toUpperCase() : 'JUFRA'}
-                    </p>
+                    <p style={{ margin: 0, fontSize: '0.66rem', color: '#fde68a', fontWeight: 600 }}>ETAPA</p>
+                    <p style={{ margin: '2px 0 0', fontSize: '0.82rem', fontWeight: 700 }}>{etapaText}</p>
                   </div>
                 </div>
 
-                {/* QR Central de Google Wallet */}
-                <div style={{ background: '#ffffff', borderRadius: '14px', padding: '12px', display: 'flex', flexDirection: 'column', alignItems: 'center', margin: '0 auto', width: 'fit-content' }}>
+                <div
+                  style={{
+                    background: '#ffffff',
+                    borderRadius: '12px',
+                    padding: '10px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    margin: '0 auto',
+                    width: 'fit-content',
+                  }}
+                >
                   {user.codigoQR ? (
-                    <img src={getImageUrl(user.codigoQR)} style={{ width: '130px', height: '130px' }} alt="QR Google Wallet" />
+                    <img src={getImageUrl(user.codigoQR)} style={{ width: '120px', height: '120px' }} alt="QR Google Wallet" />
                   ) : (
-                    <div style={{ width: '130px', height: '130px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#333' }}>QR Asistencia</div>
+                    <div style={{ width: '120px', height: '120px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#333' }}>
+                      QR Asistencia
+                    </div>
                   )}
-                  <span style={{ fontSize: '0.7rem', color: '#475569', fontWeight: 700, marginTop: '4px' }}>
-                    {user.documento || user.username || 'ASISTENCIA JUFRA'}
-                  </span>
-                </div>
-
-                {/* Geofencing Badge */}
-                <div style={{ marginTop: '1rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', fontSize: '0.75rem', color: '#cbd5e1' }}>
-                  <span>📍 Notificación automática al llegar al templo</span>
                 </div>
               </div>
 
-              {/* Guía informativa si las claves no están en .env */}
               {!walletData?.isConfigured && (
-                <div style={{ marginTop: '1.25rem', padding: '0.9rem', background: '#eff6ff', borderRadius: '12px', border: '1px solid #bfdbfe', fontSize: '0.78rem', color: '#1e40af' }}>
-                  <p style={{ margin: '0 0 4px 0', fontWeight: 700 }}>ℹ️ Activación con Google Pay:</p>
-                  <p style={{ margin: 0 }}>
-                    El pase ya está generado y formateado. Para emitir el enlace directo en vivo con Google Pay Console, se configuran las variables <code>GOOGLE_WALLET_ISSUER_ID</code> y la clave de la Service Account en el servidor.
-                  </p>
+                <div
+                  style={{
+                    marginTop: '14px',
+                    padding: '10px 12px',
+                    background: '#eff6ff',
+                    borderRadius: '10px',
+                    border: '1px solid #bfdbfe',
+                    fontSize: '0.76rem',
+                    color: '#1e40af',
+                  }}
+                >
+                  Pase previsualizado. Al configurar las llaves de Google Wallet en el servidor se genera el enlace directo de instalación.
                 </div>
               )}
             </div>
 
-            <div style={{ padding: '1rem 1.5rem', background: '#f8fafc', borderTop: '1px solid #e2e8f0', display: 'flex', justifyContent: 'flex-end' }}>
-              <button 
+            <div
+              style={{
+                padding: '12px 20px',
+                background: '#fcfaf8',
+                borderTop: '1px solid #ece3da',
+                display: 'flex',
+                justifyContent: 'flex-end',
+              }}
+            >
+              <button
+                type="button"
                 onClick={() => setWalletModalOpen(false)}
-                className="btn btn-primary"
-                style={{ padding: '8px 24px', fontSize: '0.9rem' }}
+                style={{
+                  padding: '8px 20px',
+                  borderRadius: '9px',
+                  border: 'none',
+                  backgroundColor: '#c2410c',
+                  color: '#ffffff',
+                  fontSize: '0.83rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
               >
                 Entendido
               </button>
@@ -402,6 +1017,27 @@ const PerfilView = ({ ActivityIndicator, SafeImage }) => {
       )}
     </div>
   );
+};
+
+const labelStyle = {
+  display: 'block',
+  fontSize: '0.8rem',
+  fontWeight: 600,
+  color: '#4a3d33',
+  marginBottom: '6px',
+};
+
+const inputStyle = {
+  width: '100%',
+  padding: '10px 13px',
+  borderRadius: '10px',
+  border: '1px solid #e4dbd2',
+  backgroundColor: '#ffffff',
+  color: '#1c140f',
+  fontSize: '0.85rem',
+  outline: 'none',
+  boxSizing: 'border-box',
+  fontFamily: 'inherit',
 };
 
 export default PerfilView;
