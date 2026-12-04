@@ -1,4 +1,10 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import {
+  CheckCircle2,
+  MapPin,
+  Megaphone,
+  QrCode,
+} from 'lucide-react';
 import { 
   BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, 
   PieChart, Pie, Cell, Legend, AreaChart, Area 
@@ -210,14 +216,72 @@ const DashboardView = ({ user, formatSafeDate, setActiveTab, ActivityIndicator, 
   const activeAttPoint = resolvedAttIndex >= 0 ? chartData.attendance[resolvedAttIndex] : null;
 
   return (
-    <div className="animate-fade">
-      <div className="flex-responsive" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem' }}>
+    <div
+      className="animate-fade"
+      style={{
+        width: '100%',
+        maxWidth: '1280px',
+        margin: '0 auto',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '18px',
+      }}
+    >
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: '14px',
+        }}
+      >
         <div>
-          <h2 style={{ color: 'var(--primary)', margin: 0 }}>Paz y Bien, {user?.nombre || 'Hermano'} <span className="waving-hand">👋</span></h2>
-          <p style={{ color: 'var(--text-muted)', margin: '5px 0 0 0' }}>Aquí tienes el resumen actual de la fraternidad.</p>
+          <h1
+            style={{
+              margin: 0,
+              fontSize: '1.6rem',
+              fontWeight: 800,
+              color: '#1c140f',
+              letterSpacing: '-0.02em',
+            }}
+          >
+            Paz y Bien, {user?.nombre || 'Hermano'}
+          </h1>
+          <p style={{ color: '#6b5e54', margin: '4px 0 0', fontSize: '0.86rem' }}>
+            {headerFratTitle === 'todo el Perú'
+              ? 'Resumen general de la fraternidad nacional.'
+              : `Resumen general de la fraternidad local de ${headerFratTitle.replace(/^JUFRA\s+/i, '')}.`}
+          </p>
         </div>
-        <div style={{ textAlign: 'right' }}>
-           <p style={{ margin: 0, fontSize: '0.9rem', fontWeight: 'bold', color: 'var(--primary)' }}>{new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          {esConsejo ? (
+            <button
+              type="button"
+              onClick={() => setActiveTab('Asistencia')}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '8px',
+                padding: '10px 18px',
+                borderRadius: '10px',
+                border: 'none',
+                backgroundColor: '#c2410c',
+                color: '#ffffff',
+                fontSize: '0.84rem',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              <QrCode size={16} />
+              <span>Tomar asistencia QR</span>
+            </button>
+          ) : (
+            <p style={{ margin: 0, fontSize: '0.85rem', fontWeight: 700, color: '#6b5e54' }}>
+              {new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}
+            </p>
+          )}
         </div>
       </div>
 
@@ -555,101 +619,188 @@ const DashboardView = ({ user, formatSafeDate, setActiveTab, ActivityIndicator, 
         /* 2. VISTA ANALÍTICA EXISTENTE PARA EL CONSEJO (esConsejo) */
         /* ======================================================== */
         <>
-          {/* Impacto Digital (Métricas Sociales) - Exclusivo de JUFRA Pomalca hasta configurar redes para otras fraternidades */}
-          {isPomalca && data.metricas && Object.keys(data.metricas).length > 0 && (
-            <div style={{ marginBottom: '2rem' }}>
-              <h3 style={{ marginTop: 0, fontSize: '1.1rem', color: 'var(--primary)', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '10px' }}>
-                🌍 Nuestro Impacto Digital
-              </h3>
-              <div className="stats-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))' }}>
-                {/* Tarjeta TikTok */}
-                <div onClick={() => setActiveTab('Redes')} className="glass-card zoom-hover" style={{ cursor: 'pointer', padding: '1.5rem', display: 'flex', alignItems: 'center', gap: '1rem', background: 'linear-gradient(135deg, #F3F4F6, #E5E7EB)', borderLeft: '5px solid #000000' }}>
-                   <div style={{ fontSize: '2.5rem' }}>🎵</div>
-                   <div>
-                      <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 'bold' }}>TIKTOK (SEGUIDORES)</p>
-                      <h3 style={{ margin: 0, fontSize: '1.8rem', color: '#000000' }}>
-                        {data.metricas.tiktok && data.metricas.tiktok.length > 0 ? data.metricas.tiktok[data.metricas.tiktok.length - 1].seguidores : 0}
-                      </h3>
-                      <p style={{ margin: '5px 0 0 0', fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                        ❤ {data.metricas.tiktok && data.metricas.tiktok.length > 0 ? data.metricas.tiktok[data.metricas.tiktok.length - 1].interacciones : 0} me gusta | 📹 {data.metricas.tiktok && data.metricas.tiktok.length > 0 ? data.metricas.tiktok[data.metricas.tiktok.length - 1].alcance : 0} videos
-                      </p>
-                   </div>
+          {/* Impacto Digital (Métricas Sociales) */}
+          {isPomalca && data.metricas && Object.keys(data.metricas).length > 0 && (() => {
+            const lastOf = (arr) => (Array.isArray(arr) && arr.length > 0 ? arr[arr.length - 1] : {});
+            const tt = lastOf(data.metricas.tiktok);
+            const ig = lastOf(data.metricas.instagram);
+            const yt = lastOf(data.metricas.youtube);
+            const fb = lastOf(data.metricas.facebook);
+            const wb = lastOf(data.metricas.web);
+
+            const impactCards = [
+              {
+                label: 'TikTok',
+                dot: '#1c140f',
+                val: tt.seguidores || 0,
+                sub: `Seguidores · ${(tt.interacciones || 0).toLocaleString('en-US')} me gusta · ${tt.alcance || 0} videos`,
+              },
+              {
+                label: 'Instagram',
+                dot: '#c2410c',
+                val: ig.seguidores || 0,
+                sub: `Seguidores · ${ig.interacciones || 0} posts`,
+              },
+              {
+                label: 'YouTube',
+                dot: '#d97706',
+                val: yt.seguidores || 0,
+                sub: `Suscriptores · ${(yt.alcance || 0).toLocaleString('en-US')} vistas · ${yt.interacciones || 0} videos`,
+              },
+              {
+                label: 'Facebook',
+                dot: '#0284c7',
+                val: fb.seguidores || 0,
+                sub: `Seguidores · Alcance: ${fb.alcance || 0} · Int: ${fb.interacciones || 0}`,
+              },
+              {
+                label: 'Visitas Web (30 d)',
+                dot: '#16a34a',
+                val: wb.alcance || 0,
+                sub: 'Portal · jufrapomalca.onrender.com',
+              },
+            ];
+
+            return (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ fontSize: '0.95rem', fontWeight: 700, color: '#1c140f' }}>
+                    Impacto digital · {headerFratTitle}
+                  </span>
+                  <span style={{ fontSize: '0.78rem', color: '#78716c' }}>Últimos 30 días</span>
                 </div>
-                {/* Tarjeta Instagram */}
-                <div onClick={() => setActiveTab('Redes')} className="glass-card zoom-hover" style={{ cursor: 'pointer', padding: '1.5rem', display: 'flex', alignItems: 'center', gap: '1rem', background: 'linear-gradient(135deg, #FDF2F8, #FCE7F3)', borderLeft: '5px solid #E1306C' }}>
-                   <div style={{ fontSize: '2.5rem' }}>📸</div>
-                   <div>
-                      <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 'bold' }}>INSTAGRAM (SEGUIDORES)</p>
-                      <h3 style={{ margin: 0, fontSize: '1.8rem', color: '#E1306C' }}>
-                        {data.metricas.instagram && data.metricas.instagram.length > 0 ? data.metricas.instagram[data.metricas.instagram.length - 1].seguidores : 0}
-                      </h3>
-                      <p style={{ margin: '5px 0 0 0', fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                        📷 {data.metricas.instagram && data.metricas.instagram.length > 0 ? data.metricas.instagram[data.metricas.instagram.length - 1].interacciones : 0} posts
-                      </p>
-                   </div>
-                </div>
-                {/* Tarjeta YouTube */}
-                <div onClick={() => setActiveTab('Redes')} className="glass-card zoom-hover" style={{ cursor: 'pointer', padding: '1.5rem', display: 'flex', alignItems: 'center', gap: '1rem', background: 'linear-gradient(135deg, #FEF2F2, #FEE2E2)', borderLeft: '5px solid #EF4444' }}>
-                   <div style={{ fontSize: '2.5rem' }}>🔴</div>
-                   <div>
-                      <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 'bold' }}>YOUTUBE (SUSCRIPTORES)</p>
-                      <h3 style={{ margin: 0, fontSize: '1.8rem', color: '#EF4444' }}>
-                        {data.metricas.youtube && data.metricas.youtube.length > 0 ? data.metricas.youtube[data.metricas.youtube.length - 1].seguidores : 0}
-                      </h3>
-                      <p style={{ margin: '5px 0 0 0', fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                        👁️ {data.metricas.youtube && data.metricas.youtube.length > 0 ? data.metricas.youtube[data.metricas.youtube.length - 1].alcance : 0} vistas | 📹 {data.metricas.youtube && data.metricas.youtube.length > 0 ? data.metricas.youtube[data.metricas.youtube.length - 1].interacciones : 0} videos
-                      </p>
-                   </div>
-                </div>
-                {/* Tarjeta Facebook */}
-                <div onClick={() => setActiveTab('Redes')} className="glass-card zoom-hover" style={{ cursor: 'pointer', padding: '1.5rem', display: 'flex', alignItems: 'center', gap: '1rem', background: 'linear-gradient(135deg, #EFF6FF, #DBEAFE)', borderLeft: '5px solid #3B82F6' }}>
-                   <div style={{ fontSize: '2.5rem' }}>📘</div>
-                   <div>
-                      <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 'bold' }}>FACEBOOK (SEGUIDORES)</p>
-                      <h3 style={{ margin: 0, fontSize: '1.8rem', color: '#3B82F6' }}>
-                        {data.metricas.facebook && data.metricas.facebook.length > 0 ? data.metricas.facebook[data.metricas.facebook.length - 1].seguidores : 0}
-                      </h3>
-                      <p style={{ margin: '5px 0 0 0', fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                        📢 Alcance: {data.metricas.facebook && data.metricas.facebook.length > 0 ? data.metricas.facebook[data.metricas.facebook.length - 1].alcance : 0} | 💬 Int: {data.metricas.facebook && data.metricas.facebook.length > 0 ? data.metricas.facebook[data.metricas.facebook.length - 1].interacciones : 0}
-                      </p>
-                   </div>
-                </div>
-                {/* Tarjeta Web */}
-                <div onClick={() => setActiveTab('Redes')} className="glass-card zoom-hover" style={{ cursor: 'pointer', padding: '1.5rem', display: 'flex', alignItems: 'center', gap: '1rem', background: 'linear-gradient(135deg, #F0FDF4, #DCFCE7)', borderLeft: '5px solid #22C55E' }}>
-                   <div style={{ fontSize: '2.5rem' }}>🌐</div>
-                   <div>
-                      <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 'bold' }}>VISITAS WEB (30 DÍAS)</p>
-                      <h3 style={{ margin: 0, fontSize: '1.8rem', color: '#22C55E' }}>
-                        {data.metricas.web && data.metricas.web.length > 0 ? data.metricas.web[data.metricas.web.length - 1].alcance : 0}
-                      </h3>
-                   </div>
+
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))',
+                    gap: '12px',
+                  }}
+                >
+                  {impactCards.map((c) => (
+                    <div
+                      key={c.label}
+                      onClick={() => setActiveTab('Redes')}
+                      style={{
+                        backgroundColor: '#ffffff',
+                        border: '1px solid #e8dfd6',
+                        borderRadius: '14px',
+                        padding: '15px 17px',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '6px',
+                        transition: 'transform 0.14s ease, box-shadow 0.14s ease',
+                      }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.transform = 'translateY(-1px)';
+                        e.currentTarget.style.boxShadow = '0 6px 16px rgba(44, 30, 22, 0.05)';
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.transform = 'none';
+                        e.currentTarget.style.boxShadow = 'none';
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span style={{ fontSize: '0.78rem', fontWeight: 600, color: '#6b5e54' }}>
+                          {c.label}
+                        </span>
+                        <span
+                          style={{
+                            width: '8px',
+                            height: '8px',
+                            borderRadius: '999px',
+                            backgroundColor: c.dot,
+                          }}
+                        />
+                      </div>
+                      <div style={{ fontSize: '1.65rem', fontWeight: 800, color: '#1c140f', lineHeight: 1.15 }}>
+                        {Number(c.val).toLocaleString('en-US')}
+                      </div>
+                      <div style={{ fontSize: '0.73rem', color: '#78716c', lineHeight: 1.35 }}>
+                        {c.sub}
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           {/* Estadísticas Rápidas de Gestión */}
-          <div className="stats-grid">
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+              gap: '14px',
+            }}
+          >
             {[
-              { label: 'HERMANOS TOTALES', value: totalHermanos, icon: '👥', color: 'var(--text-main)', bg: 'linear-gradient(135deg, #EFF6FF, #DBEAFE)', tab: 'Hermanos' },
-              { label: 'ACTIVOS', value: activos, icon: '✅', color: '#10B981', border: '#10B981', tab: 'Hermanos' },
-              { label: 'PENDIENTES', value: pendientes, icon: '⏳', color: '#F59E0B', border: '#F59E0B', tab: 'Hermanos' },
-              { label: 'EN CALENDARIO', value: data.eventos?.length || 0, icon: '📅', color: '#6366F1', border: '#6366F1', tab: 'Eventos' }
-            ].map((stat, i) => (
-              <div key={i} onClick={() => setActiveTab(stat.tab)} className="glass-card zoom-hover" style={{ 
-                padding: '1.5rem', 
-                display: 'flex', 
-                alignItems: 'center', 
-                gap: '1rem', 
-                background: stat.bg || 'white',
-                borderLeft: stat.border ? `5px solid ${stat.border}` : 'none',
-                cursor: 'pointer'
-              }}>
-                 <div style={{ fontSize: '2.2rem' }}>{stat.icon}</div>
-                 <div>
-                    <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 'bold', letterSpacing: '1px' }}>{stat.label}</p>
-                    <h3 style={{ margin: 0, fontSize: '1.8rem', color: stat.color }}>{stat.value}</h3>
-                 </div>
+              {
+                label: 'Hermanos totales',
+                value: totalHermanos,
+                valColor: '#1c140f',
+                sub: 'Padrón actualizado',
+                subColor: '#15803d',
+                tab: 'Hermanos',
+              },
+              {
+                label: 'Activos este mes',
+                value: activos,
+                valColor: '#1c140f',
+                sub: 'Participación dominical',
+                subColor: '#78716c',
+                tab: 'Hermanos',
+              },
+              {
+                label: 'Solicitudes pendientes',
+                value: pendientes,
+                valColor: '#c2410c',
+                sub: 'Desde web pública',
+                subColor: '#78716c',
+                tab: 'Hermanos',
+              },
+              {
+                label: 'En calendario',
+                value: data.eventos?.length || 0,
+                valColor: '#0284c7',
+                sub: 'Actividades programadas',
+                subColor: '#78716c',
+                tab: 'Eventos',
+              },
+            ].map((stat) => (
+              <div
+                key={stat.label}
+                onClick={() => setActiveTab(stat.tab)}
+                style={{
+                  backgroundColor: '#ffffff',
+                  border: '1px solid #e8dfd6',
+                  borderRadius: '14px',
+                  padding: '16px 18px',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '5px',
+                  transition: 'transform 0.14s ease, box-shadow 0.14s ease',
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.transform = 'translateY(-1px)';
+                  e.currentTarget.style.boxShadow = '0 6px 16px rgba(44, 30, 22, 0.05)';
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.transform = 'none';
+                  e.currentTarget.style.boxShadow = 'none';
+                }}
+              >
+                <span style={{ fontSize: '0.78rem', fontWeight: 500, color: '#6b5e54' }}>
+                  {stat.label}
+                </span>
+                <span style={{ fontSize: '1.65rem', fontWeight: 800, color: stat.valColor, lineHeight: 1.15 }}>
+                  {stat.value}
+                </span>
+                <span style={{ fontSize: '0.75rem', fontWeight: 500, color: stat.subColor }}>
+                  {stat.sub}
+                </span>
               </div>
             ))}
           </div>
@@ -660,7 +811,6 @@ const DashboardView = ({ user, formatSafeDate, setActiveTab, ActivityIndicator, 
               display: 'grid',
               gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))',
               gap: '1.25rem',
-              marginBottom: '2rem',
             }}
           >
             {/* Gráfico de Tendencia de Asistencia */}
@@ -983,56 +1133,255 @@ const DashboardView = ({ user, formatSafeDate, setActiveTab, ActivityIndicator, 
             </div>
           </div>
 
-          <div className="responsive-grid" style={{ '--grid-min': '300px' }}>
-             {/* Próximo Evento / Actividad */}
-             <div className="glass-card" style={{ padding: '2rem', border: '1px solid rgba(139, 90, 43, 0.1)', position: 'relative', overflow: 'hidden' }}>
-                <div style={{ position: 'absolute', top: '-10px', right: '-10px', fontSize: '5rem', opacity: 0.05 }}>🗓️</div>
-                <h3 style={{ marginTop: 0, color: 'var(--primary)', borderBottom: '1px solid var(--border)', paddingBottom: '0.8rem', marginBottom: '1.5rem' }}>Próxima Cita</h3>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))',
+              gap: '1.25rem',
+            }}
+          >
+            {/* Próximo Evento / Actividad */}
+            <div
+              style={{
+                backgroundColor: '#ffffff',
+                border: '1px solid #e8dfd6',
+                borderRadius: '16px',
+                padding: '1.35rem 1.5rem',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                gap: '16px',
+              }}
+            >
+              <div>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    marginBottom: '14px',
+                  }}
+                >
+                  <h3 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 700, color: '#1c140f' }}>
+                    Próxima Cita
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('Eventos')}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      color: '#c2410c',
+                      fontSize: '0.8rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      padding: 0,
+                    }}
+                  >
+                    Ver calendario
+                  </button>
+                </div>
+
                 {proxEvento ? (
-                  <div style={{ display: 'flex', gap: '1.5rem', alignItems: 'center' }}>
-                     <div style={{ background: 'var(--primary)', color: 'white', padding: '1rem', borderRadius: '15px', textAlign: 'center', minWidth: '80px', boxShadow: '0 4px 12px rgba(139, 90, 43, 0.2)' }}>
-                        <p style={{ margin: 0, fontSize: '0.8rem', textTransform: 'uppercase', opacity: 0.8 }}>{formatSafeDate(proxEvento.fecha, 'MMM')}</p>
-                        <h4 style={{ margin: 0, fontSize: '2.2rem' }}>{formatSafeDate(proxEvento.fecha, 'dd')}</h4>
-                     </div>
-                     <div style={{ flex: 1 }}>
-                        <h4 style={{ margin: 0, fontSize: '1.3rem', color: 'var(--text-main)' }}>{proxEvento.titulo}</h4>
-                        <p style={{ margin: '5px 0', fontSize: '0.9rem', color: 'var(--text-muted)' }}>📍 {proxEvento.lugar}</p>
-                        <button onClick={() => setActiveTab('Eventos')} style={{ background: 'none', border: 'none', color: 'var(--primary)', fontWeight: 'bold', cursor: 'pointer', padding: 0, marginTop: '10px', fontSize: '0.9rem' }}>Ver detalles →</button>
-                     </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    <div style={{ fontSize: '0.78rem', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                      <span style={{ fontWeight: 700, color: '#c2410c' }}>
+                        {proxEvento.tipo || 'Encuentro'}
+                      </span>
+                      <span style={{ color: '#a89a8e' }}>·</span>
+                      <span style={{ color: '#6b5e54' }}>
+                        {formatSafeDate(proxEvento.fecha, 'EEE, dd MMM')}
+                        {proxEvento.hora ? ` · ${proxEvento.hora}` : ''}
+                      </span>
+                    </div>
+
+                    <h4 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: '#1c140f' }}>
+                      {proxEvento.titulo}
+                    </h4>
+
+                    {proxEvento.descripcion && (
+                      <p style={{ margin: 0, fontSize: '0.82rem', color: '#6b5e54', lineHeight: 1.5 }}>
+                        {proxEvento.descripcion}
+                      </p>
+                    )}
+
+                    {proxEvento.lugar && (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.79rem', color: '#5a4d43', marginTop: '4px' }}>
+                        <MapPin size={14} color="#16a34a" style={{ flexShrink: 0 }} />
+                        <span>{proxEvento.lugar}</span>
+                      </div>
+                    )}
                   </div>
                 ) : (
-                  <div style={{ textAlign: 'center', padding: '1rem' }}>
-                    <p style={{ color: 'var(--text-muted)', marginBottom: '1.5rem' }}>No hay eventos programados próximamente. 💤</p>
-                    <button 
-                      onClick={() => { setActiveTab('Eventos'); setIsModalOpen && setIsModalOpen(true); }}
-                      className="btn btn-primary zoom-hover"
-                      style={{ fontSize: '0.85rem', padding: '0.6rem 1.2rem' }}
-                    >
-                      + Programar Reunión
-                    </button>
-                  </div>
+                  <p style={{ margin: '12px 0 0', fontSize: '0.85rem', color: '#78716c' }}>
+                    No hay eventos programados próximamente.
+                  </p>
                 )}
-             </div>
+              </div>
 
-             {/* Últimos Anuncios */}
-             <div className="glass-card" style={{ padding: '2rem' }}>
-                <h3 style={{ marginTop: 0, color: 'var(--primary)', borderBottom: '1px solid var(--border)', paddingBottom: '0.8rem', marginBottom: '1rem' }}>Anuncios Recientes</h3>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                   {ultimosAnuncios.length > 0 ? ultimosAnuncios.map(an => (
-                     <div key={an._id} className="animate-fade" style={{ display: 'flex', gap: '1rem', alignItems: 'flex-start', borderBottom: '1px solid #f9f9f9', paddingBottom: '0.8rem' }}>
-                        <div style={{ fontSize: '1.2rem', padding: '8px', background: '#FEF3C7', borderRadius: '10px' }}>📢</div>
-                        <div style={{ flex: 1 }}>
-                           <p style={{ margin: 0, fontWeight: 'bold', fontSize: '0.95rem' }}>{an.titulo}</p>
-                           <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-muted)', display: '-webkit-box', WebkitLineClamp: 1, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{an.contenido}</p>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', paddingTop: '4px' }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab('Eventos');
+                    if (setIsModalOpen) setIsModalOpen(true);
+                  }}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    padding: '9px 16px',
+                    borderRadius: '10px',
+                    border: 'none',
+                    backgroundColor: '#7c3215',
+                    color: '#ffffff',
+                    fontSize: '0.82rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <span>+</span>
+                  <span>Programar Reunión</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('Eventos')}
+                  style={{
+                    padding: '9px 16px',
+                    borderRadius: '10px',
+                    border: '1px solid #e4dbd2',
+                    backgroundColor: '#ffffff',
+                    color: '#2c1e16',
+                    fontSize: '0.82rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Ver detalles
+                </button>
+              </div>
+            </div>
+
+            {/* Últimos Anuncios */}
+            <div
+              style={{
+                backgroundColor: '#ffffff',
+                border: '1px solid #e8dfd6',
+                borderRadius: '16px',
+                padding: '1.35rem 1.5rem',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                gap: '14px',
+              }}
+            >
+              <div>
+                <h3 style={{ margin: '0 0 14px', fontSize: '1.08rem', fontWeight: 700, color: '#1c140f' }}>
+                  Anuncios Recientes
+                </h3>
+
+                <div style={{ display: 'flex', flexDirection: 'column' }}>
+                  {ultimosAnuncios.length > 0 ? (
+                    ultimosAnuncios.map((an, idx) => (
+                      <div
+                        key={an._id || an.id || idx}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '12px',
+                          padding: '10px 0',
+                          borderBottom:
+                            idx < ultimosAnuncios.length - 1 ? '1px solid #f2ebe4' : 'none',
+                        }}
+                      >
+                        <div
+                          style={{
+                            width: '34px',
+                            height: '34px',
+                            borderRadius: '9px',
+                            backgroundColor: '#fef3c7',
+                            color: '#c2410c',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            flexShrink: 0,
+                          }}
+                        >
+                          <Megaphone size={16} />
                         </div>
-                        <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{formatSafeDate(an.createdAt, 'dd MMM')}</span>
-                     </div>
-                   )) : (
-                     <p style={{ color: 'var(--text-muted)', textAlign: 'center' }}>No hay anuncios recientes.</p>
-                   )}
-                   <button onClick={() => setActiveTab('Anuncios')} className="btn" style={{ width: '100%', marginTop: '1rem', background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text-main)', fontSize: '0.9rem' }}>Gestionar Anuncios ✅</button>
+
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <p
+                            style={{
+                              margin: 0,
+                              fontWeight: 700,
+                              fontSize: '0.86rem',
+                              color: '#1c140f',
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                            }}
+                          >
+                            {an.titulo}
+                          </p>
+                          <p
+                            style={{
+                              margin: '2px 0 0',
+                              fontSize: '0.76rem',
+                              color: '#6b5e54',
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                            }}
+                          >
+                            {an.contenido}
+                          </p>
+                        </div>
+
+                        <span
+                          style={{
+                            fontSize: '0.73rem',
+                            color: '#78716c',
+                            whiteSpace: 'nowrap',
+                            flexShrink: 0,
+                          }}
+                        >
+                          {formatSafeDate(an.createdAt || an.created_at, 'dd MMM')}
+                        </span>
+                      </div>
+                    ))
+                  ) : (
+                    <p style={{ color: '#78716c', textAlign: 'center', fontSize: '0.84rem', margin: '18px 0' }}>
+                      No hay anuncios recientes.
+                    </p>
+                  )}
                 </div>
-             </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('Anuncios')}
+                style={{
+                  width: '100%',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '7px',
+                  padding: '9px 14px',
+                  borderRadius: '10px',
+                  border: '1px solid #e4dbd2',
+                  backgroundColor: '#ffffff',
+                  color: '#2c1e16',
+                  fontSize: '0.82rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                <span>Gestionar Anuncios</span>
+                <CheckCircle2 size={15} color="#15803d" />
+              </button>
+            </div>
           </div>
 
           {/* Módulo de Aprobación Crítica para el Consejo */}
