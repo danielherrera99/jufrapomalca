@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { getImageUrl } from '../config/api';
 
@@ -531,264 +532,271 @@ export default function QuienesSomosPublicSection({ miembros = [] }) {
         />
       </div>
 
-      {/* Popover flotante fijo para que nunca se recorte con overflow-x del carrusel */}
-      {hoveredPreview && activeIndex === null && (
-        <div
-          style={{
-            position: 'fixed',
-            left: `${hoveredPreview.left}px`,
-            top: hoveredPreview.placeBelow
-              ? `${hoveredPreview.bottomTop}px`
-              : `${hoveredPreview.top}px`,
-            transform: hoveredPreview.placeBelow
-              ? 'translate(-50%, 0)'
-              : 'translate(-50%, -100%)',
-            width: '215px',
-            backgroundColor: '#ffffff',
-            border: '1px solid #e2d7cc',
-            borderRadius: '14px',
-            padding: '10px',
-            boxShadow: '0 16px 38px rgba(28, 20, 15, 0.18)',
-            zIndex: 1100,
-            pointerEvents: 'none',
-            textAlign: 'center',
-          }}
-        >
+      {/* Popover flotante fijo en document.body para posicionamiento exacto sobre el viewport */}
+      {hoveredPreview &&
+        activeIndex === null &&
+        typeof document !== 'undefined' &&
+        createPortal(
           <div
             style={{
-              width: '100%',
-              height: '165px',
-              borderRadius: '10px',
-              overflow: 'hidden',
-              marginBottom: '10px',
-            }}
-          >
-            <MemberPhotoOrInitials
-              fotoUrl={
-                hoveredPreview.member.foto_url || hoveredPreview.member.fotoUrl
-              }
-              nombre={hoveredPreview.member.nombre}
-              accentColor={hoveredPreview.member._accent}
-              fillContainer
-              rounded="10px"
-              fontSize="2rem"
-            />
-          </div>
-          <div
-            style={{
-              fontSize: '0.84rem',
-              fontWeight: 700,
-              color: '#1c140f',
-              lineHeight: 1.25,
-              marginBottom: '2px',
-            }}
-          >
-            {hoveredPreview.member.nombre}
-          </div>
-          <div
-            style={{
-              fontSize: '0.74rem',
-              fontWeight: 600,
-              color: '#b4532a',
-            }}
-          >
-            {hoveredPreview.member.rol ||
-              (hoveredPreview.member.categoria === 'Hermanos'
-                ? 'Hermano'
-                : 'Consejo Local')}
-          </div>
-        </div>
-      )}
-
-      {/* Modal Lightbox al hacer clic */}
-      {activeMember && (
-        <div
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setActiveIndex(null);
-          }}
-          style={{
-            position: 'fixed',
-            inset: 0,
-            backgroundColor: 'rgba(28, 20, 15, 0.65)',
-            backdropFilter: 'blur(4px)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 1200,
-            padding: '20px',
-          }}
-        >
-          <div
-            style={{
-              width: '100%',
-              maxWidth: '460px',
+              position: 'fixed',
+              left: `${hoveredPreview.left}px`,
+              top: hoveredPreview.placeBelow
+                ? `${hoveredPreview.bottomTop}px`
+                : `${hoveredPreview.top}px`,
+              transform: hoveredPreview.placeBelow
+                ? 'translate(-50%, 0)'
+                : 'translate(-50%, -100%)',
+              width: '215px',
               backgroundColor: '#ffffff',
-              borderRadius: '18px',
-              border: '1px solid #e8dfd6',
-              boxShadow: '0 24px 60px rgba(28, 20, 15, 0.34)',
-              overflow: 'hidden',
+              border: '1px solid #e2d7cc',
+              borderRadius: '14px',
+              padding: '10px',
+              boxShadow: '0 16px 38px rgba(28, 20, 15, 0.18)',
+              zIndex: 9500,
+              pointerEvents: 'none',
+              textAlign: 'center',
             }}
           >
             <div
               style={{
-                position: 'relative',
-                height: '380px',
-                backgroundColor: '#faf6f0',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
+                width: '100%',
+                height: '165px',
+                borderRadius: '10px',
+                overflow: 'hidden',
+                marginBottom: '10px',
+              }}
+            >
+              <MemberPhotoOrInitials
+                fotoUrl={
+                  hoveredPreview.member.foto_url || hoveredPreview.member.fotoUrl
+                }
+                nombre={hoveredPreview.member.nombre}
+                accentColor={hoveredPreview.member._accent}
+                fillContainer
+                rounded="10px"
+                fontSize="2rem"
+              />
+            </div>
+            <div
+              style={{
+                fontSize: '0.84rem',
+                fontWeight: 700,
+                color: '#1c140f',
+                lineHeight: 1.25,
+                marginBottom: '2px',
+              }}
+            >
+              {hoveredPreview.member.nombre}
+            </div>
+            <div
+              style={{
+                fontSize: '0.74rem',
+                fontWeight: 600,
+                color: '#b4532a',
+              }}
+            >
+              {hoveredPreview.member.rol ||
+                (hoveredPreview.member.categoria === 'Hermanos'
+                  ? 'Hermano'
+                  : 'Consejo Local')}
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* Modal Lightbox montado en document.body para centrarse siempre en la pantalla visible */}
+      {activeMember &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setActiveIndex(null);
+            }}
+            style={{
+              position: 'fixed',
+              inset: 0,
+              backgroundColor: 'rgba(28, 20, 15, 0.65)',
+              backdropFilter: 'blur(4px)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              zIndex: 9999,
+              padding: '20px',
+            }}
+          >
+            <div
+              style={{
+                width: '100%',
+                maxWidth: '460px',
+                backgroundColor: '#ffffff',
+                borderRadius: '18px',
+                border: '1px solid #e8dfd6',
+                boxShadow: '0 24px 60px rgba(28, 20, 15, 0.34)',
                 overflow: 'hidden',
               }}
             >
-              <LightboxMedia miembro={activeMember} accentColor={activeMember._accent} />
-
-              <button
-                type="button"
-                onClick={() => setActiveIndex(null)}
-                aria-label="Cerrar vista ampliada"
+              <div
                 style={{
-                  position: 'absolute',
-                  top: '14px',
-                  right: '14px',
-                  width: '32px',
-                  height: '32px',
-                  borderRadius: '50%',
-                  border: '1px solid #e8dfd6',
-                  backgroundColor: '#ffffff',
-                  color: '#1c140f',
+                  position: 'relative',
+                  height: '380px',
+                  backgroundColor: '#faf6f0',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  cursor: 'pointer',
-                  boxShadow: '0 2px 8px rgba(0,0,0,0.12)',
+                  overflow: 'hidden',
                 }}
               >
-                <X size={16} />
-              </button>
+                <LightboxMedia miembro={activeMember} accentColor={activeMember._accent} />
 
-              {orderedMembers.length > 1 && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setActiveIndex(
-                        (activeIndex - 1 + orderedMembers.length) % orderedMembers.length
-                      )
-                    }
-                    aria-label="Hermano anterior"
-                    style={{
-                      position: 'absolute',
-                      left: '14px',
-                      top: '50%',
-                      transform: 'translateY(-50%)',
-                      width: '34px',
-                      height: '34px',
-                      borderRadius: '50%',
-                      border: '1px solid #e8dfd6',
-                      backgroundColor: '#ffffff',
-                      color: '#1c140f',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      cursor: 'pointer',
-                      boxShadow: '0 2px 8px rgba(0,0,0,0.12)',
-                    }}
-                  >
-                    <ChevronLeft size={16} />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setActiveIndex((activeIndex + 1) % orderedMembers.length)
-                    }
-                    aria-label="Siguiente hermano"
-                    style={{
-                      position: 'absolute',
-                      right: '14px',
-                      top: '50%',
-                      transform: 'translateY(-50%)',
-                      width: '34px',
-                      height: '34px',
-                      borderRadius: '50%',
-                      border: '1px solid #e8dfd6',
-                      backgroundColor: '#ffffff',
-                      color: '#1c140f',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      cursor: 'pointer',
-                      boxShadow: '0 2px 8px rgba(0,0,0,0.12)',
-                    }}
-                  >
-                    <ChevronRight size={16} />
-                  </button>
-                </>
-              )}
-            </div>
-
-            <div
-              style={{
-                padding: '16px 20px',
-                backgroundColor: '#ffffff',
-                borderTop: '1px solid #efe6dc',
-              }}
-            >
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: '10px',
-                  marginBottom: '4px',
-                  fontSize: '0.73rem',
-                  color: '#786b60',
-                }}
-              >
-                <span>{activeMember.categoria || 'Consejo Local'} · JUFRA Pomalca</span>
-                <span style={{ color: '#8a7a6e', fontWeight: 600 }}>
-                  {activeIndex + 1} / {orderedMembers.length}
-                </span>
-              </div>
-
-              <h3
-                style={{
-                  margin: '0 0 2px 0',
-                  fontSize: '1.1rem',
-                  fontWeight: 800,
-                  color: '#1c140f',
-                }}
-              >
-                {activeMember.nombre}
-              </h3>
-
-              <div
-                style={{
-                  fontSize: '0.84rem',
-                  fontWeight: 600,
-                  color: '#c2410c',
-                }}
-              >
-                {activeMember.rol}
-              </div>
-
-              {activeMember.descripcion && (
-                <p
+                <button
+                  type="button"
+                  onClick={() => setActiveIndex(null)}
+                  aria-label="Cerrar vista ampliada"
                   style={{
-                    margin: '8px 0 0 0',
-                    fontSize: '0.82rem',
-                    color: '#5c4d42',
-                    fontStyle: 'italic',
-                    lineHeight: 1.45,
+                    position: 'absolute',
+                    top: '14px',
+                    right: '14px',
+                    width: '32px',
+                    height: '32px',
+                    borderRadius: '50%',
+                    border: '1px solid #e8dfd6',
+                    backgroundColor: '#ffffff',
+                    color: '#1c140f',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer',
+                    boxShadow: '0 2px 8px rgba(0,0,0,0.12)',
                   }}
                 >
-                  &quot;{activeMember.descripcion}&quot;
-                </p>
-              )}
+                  <X size={16} />
+                </button>
+
+                {orderedMembers.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setActiveIndex(
+                          (activeIndex - 1 + orderedMembers.length) % orderedMembers.length
+                        )
+                      }
+                      aria-label="Hermano anterior"
+                      style={{
+                        position: 'absolute',
+                        left: '14px',
+                        top: '50%',
+                        transform: 'translateY(-50%)',
+                        width: '34px',
+                        height: '34px',
+                        borderRadius: '50%',
+                        border: '1px solid #e8dfd6',
+                        backgroundColor: '#ffffff',
+                        color: '#1c140f',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        cursor: 'pointer',
+                        boxShadow: '0 2px 8px rgba(0,0,0,0.12)',
+                      }}
+                    >
+                      <ChevronLeft size={16} />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setActiveIndex((activeIndex + 1) % orderedMembers.length)
+                      }
+                      aria-label="Siguiente hermano"
+                      style={{
+                        position: 'absolute',
+                        right: '14px',
+                        top: '50%',
+                        transform: 'translateY(-50%)',
+                        width: '34px',
+                        height: '34px',
+                        borderRadius: '50%',
+                        border: '1px solid #e8dfd6',
+                        backgroundColor: '#ffffff',
+                        color: '#1c140f',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        cursor: 'pointer',
+                        boxShadow: '0 2px 8px rgba(0,0,0,0.12)',
+                      }}
+                    >
+                      <ChevronRight size={16} />
+                    </button>
+                  </>
+                )}
+              </div>
+
+              <div
+                style={{
+                  padding: '16px 20px',
+                  backgroundColor: '#ffffff',
+                  borderTop: '1px solid #efe6dc',
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '10px',
+                    marginBottom: '4px',
+                    fontSize: '0.73rem',
+                    color: '#786b60',
+                  }}
+                >
+                  <span>{activeMember.categoria || 'Consejo Local'} · JUFRA Pomalca</span>
+                  <span style={{ color: '#8a7a6e', fontWeight: 600 }}>
+                    {activeIndex + 1} / {orderedMembers.length}
+                  </span>
+                </div>
+
+                <h3
+                  style={{
+                    margin: '0 0 2px 0',
+                    fontSize: '1.1rem',
+                    fontWeight: 800,
+                    color: '#1c140f',
+                  }}
+                >
+                  {activeMember.nombre}
+                </h3>
+
+                <div
+                  style={{
+                    fontSize: '0.84rem',
+                    fontWeight: 600,
+                    color: '#c2410c',
+                  }}
+                >
+                  {activeMember.rol}
+                </div>
+
+                {activeMember.descripcion && (
+                  <p
+                    style={{
+                      margin: '8px 0 0 0',
+                      fontSize: '0.82rem',
+                      color: '#5c4d42',
+                      fontStyle: 'italic',
+                      lineHeight: 1.45,
+                    }}
+                  >
+                    &quot;{activeMember.descripcion}&quot;
+                  </p>
+                )}
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </section>
   );
 }
