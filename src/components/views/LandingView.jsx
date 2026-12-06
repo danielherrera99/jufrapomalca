@@ -8,6 +8,7 @@ import SafeImage from '../SafeImage';
 import HeroCarousel from '../HeroCarousel';
 import HeroQuickModal from '../HeroQuickModal';
 import QuienesSomosPublicSection from '../QuienesSomosPublicSection';
+import GaleriaPublicSection from '../GaleriaPublicSection';
 
 // Datos para la sección unificada: Historia, etapas y símbolos franciscanos
 const historiaItems = [
@@ -1623,53 +1624,11 @@ const LandingView = () => {
         </section>
 
         {/* Sección Galería Interactiva */}
-        <section id="galeria" className="section-padding" style={{ background: 'white' }}>
-          <div style={{ textAlign: 'center', marginBottom: '4rem' }}>
-            <span style={{ color: 'var(--secondary)', fontWeight: 'bold', fontSize: '0.9rem', textTransform: 'uppercase', letterSpacing: '2px' }}>Experiencias</span>
-            <h2 className="section-title" style={{ marginTop: '0.5rem', marginBottom: '1rem' }}>Momentos Compartidos</h2>
-            <p style={{ color: 'var(--text-muted)', maxWidth: '600px', margin: '0 auto' }}>Un recorrido visual por las diferentes actividades y vivencias que fortalecen nuestro lazo fraterno.</p>
-          </div>
-
-          <div className="gallery-tabs">
-            <button 
-              className={`gallery-tab ${activeCategory === 'todas' ? 'active' : ''}`}
-              onClick={() => setActiveCategory('todas')}
-            >
-              Todas
-            </button>
-            <button 
-              className={`gallery-tab ${activeCategory === 'encuentros' ? 'active' : ''}`}
-              onClick={() => setActiveCategory('encuentros')}
-            >
-              Encuentros
-            </button>
-            <button 
-              className={`gallery-tab ${activeCategory === 'apostolado' ? 'active' : ''}`}
-              onClick={() => setActiveCategory('apostolado')}
-            >
-              Apostolado
-            </button>
-            <button 
-              className={`gallery-tab ${activeCategory === 'fraternidad' ? 'active' : ''}`}
-              onClick={() => setActiveCategory('fraternidad')}
-            >
-              Fraternidad
-            </button>
-          </div>
-
-          <div className="gallery-grid">
-            {filteredGalleryItems.map(item => (
-              <div key={item.id} className="gallery-card zoom-hover">
-                <img src={getImageUrl(item.archivoUrl)} alt={item.titulo} className="gallery-img" />
-                <div className="gallery-overlay">
-                  <span className="gallery-overlay-cat">{item.categoria}</span>
-                  <h4 className="gallery-overlay-title">{item.titulo}</h4>
-                  <p className="gallery-overlay-desc">{item.descripcion}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
+        <GaleriaPublicSection
+          galleryItems={galleryItems}
+          activeCategory={activeCategory}
+          onSelectCategory={setActiveCategory}
+        />
 
         {/* Próximos Eventos Section */}
         <section id="eventos" className="events-section section-padding">
