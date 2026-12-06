@@ -1,7 +1,7 @@
 import { getImageUrl } from '../../config/api';
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Compass, ChevronRight } from 'lucide-react';
+import { Compass, ChevronRight, Sun, HeartHandshake } from 'lucide-react';
 import api from '../../config/api';
 import { DEPARTAMENTOS_MAPA } from '../../config/mapData';
 import SafeImage from '../SafeImage';
@@ -748,43 +748,204 @@ const LandingView = () => {
           </header>
         )}
 
-        {/* Pilares Section */}
-        <div className="features-grid-wrapper">
-          <section id="mision" className="features-grid" style={{ background: 'transparent' }}>
-            <div className="pillar-glass-card zoom-hover" style={{ '--card-accent': 'var(--primary)' }}>
-              <div className="feature-icon-wrapper" style={{ background: 'rgba(139, 69, 19, 0.1)', color: '#8B4513' }}>
-                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ transition: 'color 0.3s ease' }}>
-                  <path d="M12 2v20M5 7h14" />
-                </svg>
-              </div>
-              <h3 style={{ color: 'var(--primary)', marginBottom: '1rem' }}>Misión</h3>
-              <p style={{ fontSize: '0.95rem', lineHeight: '1.6' }}>{config.mision || 'Cultivando la fe a través de la oración y el encuentro fraterno.'}</p>
+        {/* Identidad Franciscana: Misión, Visión y Valores */}
+        <section
+          id="mision"
+          style={{
+            backgroundColor: '#ffffff',
+            padding: '4.5rem 1.5rem',
+          }}
+        >
+          <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
+            <div style={{ marginBottom: '2.4rem' }}>
+              <span
+                style={{
+                  display: 'block',
+                  color: '#c2410c',
+                  fontSize: '0.88rem',
+                  fontWeight: 700,
+                  marginBottom: '0.45rem',
+                  letterSpacing: '0.2px',
+                }}
+              >
+                Identidad Franciscana
+              </span>
+              <h2
+                style={{
+                  margin: 0,
+                  fontSize: 'clamp(1.85rem, 3.4vw, 2.55rem)',
+                  fontWeight: 800,
+                  color: '#1c140f',
+                  lineHeight: 1.16,
+                  letterSpacing: '-0.025em',
+                }}
+              >
+                Misión, visión y valores
+                <br />
+                que guían nuestro caminar
+              </h2>
             </div>
-            
-            <div className="pillar-glass-card zoom-hover" style={{ '--card-accent': 'var(--secondary)' }}>
-              <div className="feature-icon-wrapper" style={{ background: 'rgba(212, 165, 116, 0.1)', color: '#D4A574' }}>
-                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ transition: 'color 0.3s ease' }}>
-                  <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
-                </svg>
+
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+                gap: '1.5rem',
+              }}
+            >
+              {/* Misión */}
+              <div
+                style={{
+                  backgroundColor: '#faf7f3',
+                  border: '1px solid #ede4d9',
+                  borderRadius: '18px',
+                  padding: '2rem 1.85rem',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'flex-start',
+                }}
+              >
+                <div
+                  style={{
+                    width: '40px',
+                    height: '40px',
+                    borderRadius: '10px',
+                    backgroundColor: '#c2410c',
+                    color: '#ffffff',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    marginBottom: '1.35rem',
+                  }}
+                >
+                  <Compass size={20} strokeWidth={2} />
+                </div>
+                <h3
+                  style={{
+                    margin: '0 0 0.65rem 0',
+                    fontSize: '1.15rem',
+                    fontWeight: 700,
+                    color: '#1c140f',
+                  }}
+                >
+                  Misión
+                </h3>
+                <p
+                  style={{
+                    margin: 0,
+                    fontSize: '0.92rem',
+                    lineHeight: 1.62,
+                    color: '#5c4d42',
+                  }}
+                >
+                  {config.mision ||
+                    'Formar jóvenes comprometidos con Cristo y el carisma de San Francisco de Asís, viviendo el Evangelio en fraternidad, servicio y amor al prójimo.'}
+                </p>
               </div>
-              <h3 style={{ color: 'var(--primary)', marginBottom: '1rem' }}>Visión</h3>
-              <p style={{ fontSize: '0.95rem', lineHeight: '1.6' }}>{config.vision || 'Preparándonos para ser instrumentos de paz en el mundo actual.'}</p>
-            </div>
-            
-            <div className="pillar-glass-card zoom-hover" style={{ '--card-accent': 'var(--tertiary)' }}>
-              <div className="feature-icon-wrapper" style={{ background: 'rgba(107, 142, 35, 0.1)', color: '#6B8E23' }}>
-                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ transition: 'color 0.3s ease' }}>
-                  <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-                  <circle cx="9" cy="7" r="4" />
-                  <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-                  <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-                </svg>
+
+              {/* Visión (destacada oscura) */}
+              <div
+                style={{
+                  backgroundColor: '#17100a',
+                  border: '1px solid #2a1d13',
+                  borderRadius: '18px',
+                  padding: '2rem 1.85rem',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'flex-start',
+                }}
+              >
+                <div
+                  style={{
+                    width: '40px',
+                    height: '40px',
+                    borderRadius: '10px',
+                    backgroundColor: '#f59e0b',
+                    color: '#17100a',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    marginBottom: '1.35rem',
+                  }}
+                >
+                  <Sun size={20} strokeWidth={2.1} />
+                </div>
+                <h3
+                  style={{
+                    margin: '0 0 0.65rem 0',
+                    fontSize: '1.15rem',
+                    fontWeight: 700,
+                    color: '#ffffff',
+                  }}
+                >
+                  Visión
+                </h3>
+                <p
+                  style={{
+                    margin: 0,
+                    fontSize: '0.92rem',
+                    lineHeight: 1.62,
+                    color: '#ded3c8',
+                  }}
+                >
+                  {config.vision ||
+                    'Ser una fraternidad juvenil unida y comprometida, que viva y transmita el Evangelio, promoviendo una sociedad más fraterna, solidaria y comprometida con la creación.'}
+                </p>
               </div>
-              <h3 style={{ color: 'var(--primary)', marginBottom: '1rem' }}>Valores</h3>
-              <p style={{ fontSize: '0.95rem', lineHeight: '1.6' }}>{config.valores || 'Viviendo en comunidad, compartiendo la alegría de ser hermanos.'}</p>
+
+              {/* Valores */}
+              <div
+                style={{
+                  backgroundColor: '#ffffff',
+                  border: '1px solid #e8dfd6',
+                  borderRadius: '18px',
+                  padding: '2rem 1.85rem',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'flex-start',
+                }}
+              >
+                <div
+                  style={{
+                    width: '40px',
+                    height: '40px',
+                    borderRadius: '10px',
+                    backgroundColor: '#15803d',
+                    color: '#ffffff',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    marginBottom: '1.35rem',
+                  }}
+                >
+                  <HeartHandshake size={20} strokeWidth={2} />
+                </div>
+                <h3
+                  style={{
+                    margin: '0 0 0.65rem 0',
+                    fontSize: '1.15rem',
+                    fontWeight: 700,
+                    color: '#1c140f',
+                  }}
+                >
+                  Valores
+                </h3>
+                <p
+                  style={{
+                    margin: 0,
+                    fontSize: '0.92rem',
+                    lineHeight: 1.62,
+                    color: '#5c4d42',
+                  }}
+                >
+                  {config.valores
+                    ? config.valores.replace(/,\s*|\s+y\s+/g, ' · ').replace(/\.+$/, '')
+                    : 'Fraternidad · Fe · Servicio · Amor al prójimo · Humildad · Responsabilidad · Alegría · Respeto · Compromiso · Cuidado de la Creación'}
+                </p>
+              </div>
             </div>
-          </section>
-        </div>
+          </div>
+        </section>
 
         {/* Quote Section */}
         <section className="testimonial-section section-padding" style={{ background: 'var(--primary)', color: 'white' }}>
