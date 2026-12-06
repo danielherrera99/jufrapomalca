@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { getImageUrl } from '../config/api';
 
@@ -139,35 +139,277 @@ function LightboxMedia({ miembro, accentColor }) {
   );
 }
 
+function MemberCarouselRow({
+  title,
+  subtitle,
+  emptyText,
+  members,
+  startGlobalIdx,
+  hoveredKey,
+  onHoverMember,
+  onLeaveMember,
+  onSelectMember,
+}) {
+  const trackRef = useRef(null);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+
+  const updateScrollArrows = useCallback(() => {
+    const el = trackRef.current;
+    if (!el) return;
+    setCanScrollLeft(el.scrollLeft > 4);
+    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  }, []);
+
+  useEffect(() => {
+    updateScrollArrows();
+    window.addEventListener('resize', updateScrollArrows);
+    return () => window.removeEventListener('resize', updateScrollArrows);
+  }, [members.length, updateScrollArrows]);
+
+  const scrollTrack = (direction) => {
+    const el = trackRef.current;
+    if (!el) return;
+    const step = Math.max(el.clientWidth * 0.72, 240);
+    el.scrollBy({ left: direction * step, behavior: 'smooth' });
+  };
+
+  return (
+    <div>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'flex-end',
+          justifyContent: 'space-between',
+          gap: '12px',
+          marginBottom: '1.1rem',
+        }}
+      >
+        <div>
+          <h3
+            style={{
+              margin: 0,
+              fontSize: '1.05rem',
+              fontWeight: 700,
+              color: '#1c140f',
+            }}
+          >
+            {title}
+          </h3>
+          {subtitle && (
+            <p
+              style={{
+                margin: '0.35rem 0 0 0',
+                fontSize: '0.84rem',
+                color: '#7a6c60',
+              }}
+            >
+              {subtitle}
+            </p>
+          )}
+        </div>
+
+        {members.length > 0 && (canScrollLeft || canScrollRight) && (
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+            <button
+              type="button"
+              onClick={() => scrollTrack(-1)}
+              disabled={!canScrollLeft}
+              aria-label={`Desplazar ${title} a la izquierda`}
+              style={{
+                width: '34px',
+                height: '34px',
+                borderRadius: '50%',
+                border: '1px solid #e2d7cc',
+                backgroundColor: '#ffffff',
+                color: canScrollLeft ? '#1c140f' : '#c7bbb0',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: canScrollLeft ? 'pointer' : 'default',
+                transition: 'all 0.15s ease',
+              }}
+            >
+              <ChevronLeft size={16} />
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollTrack(1)}
+              disabled={!canScrollRight}
+              aria-label={`Desplazar ${title} a la derecha`}
+              style={{
+                width: '34px',
+                height: '34px',
+                borderRadius: '50%',
+                border: '1px solid #e2d7cc',
+                backgroundColor: '#ffffff',
+                color: canScrollRight ? '#1c140f' : '#c7bbb0',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: canScrollRight ? 'pointer' : 'default',
+                transition: 'all 0.15s ease',
+              }}
+            >
+              <ChevronRight size={16} />
+            </button>
+          </div>
+        )}
+      </div>
+
+      {members.length === 0 ? (
+        <p style={{ color: '#8a7a6e', fontSize: '0.88rem', margin: 0 }}>{emptyText}</p>
+      ) : (
+        <div
+          ref={trackRef}
+          onScroll={() => {
+            updateScrollArrows();
+            onLeaveMember();
+          }}
+          className="jufra-members-carousel"
+          style={{
+            display: 'flex',
+            gap: '14px',
+            overflowX: 'auto',
+            scrollSnapType: 'x mandatory',
+            paddingBottom: '6px',
+            scrollbarWidth: 'none',
+            msOverflowStyle: 'none',
+          }}
+        >
+          {members.map((member, idx) => {
+            const globalIdx = startGlobalIdx + idx;
+            const isHovered = hoveredKey === member._globalKey;
+            const fotoUrl = member.foto_url || member.fotoUrl;
+
+            return (
+              <div
+                key={member._globalKey}
+                role="button"
+                tabIndex={0}
+                onMouseEnter={(e) => onHoverMember(member, e.currentTarget)}
+                onMouseLeave={onLeaveMember}
+                onClick={() => onSelectMember(globalIdx)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onSelectMember(globalIdx);
+                  }
+                }}
+                style={{
+                  flex: '0 0 188px',
+                  scrollSnapAlign: 'start',
+                  backgroundColor: '#ffffff',
+                  border: `1px solid ${isHovered ? '#c2410c' : '#e8dfd6'}`,
+                  borderRadius: '14px',
+                  padding: '18px 12px',
+                  textAlign: 'center',
+                  cursor: 'pointer',
+                  transition: 'border-color 0.18s ease, box-shadow 0.18s ease',
+                  boxShadow: isHovered
+                    ? '0 8px 22px rgba(194, 65, 12, 0.10)'
+                    : '0 1px 3px rgba(28, 20, 15, 0.03)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'flex-start',
+                  alignItems: 'center',
+                }}
+              >
+                <div style={{ marginBottom: '10px' }}>
+                  <MemberPhotoOrInitials
+                    fotoUrl={fotoUrl}
+                    nombre={member.nombre}
+                    accentColor={member._accent}
+                    size={46}
+                    fontSize="0.88rem"
+                  />
+                </div>
+
+                <div
+                  style={{
+                    fontSize: '0.83rem',
+                    fontWeight: 700,
+                    color: '#1c140f',
+                    lineHeight: 1.28,
+                    marginBottom: '4px',
+                  }}
+                >
+                  {member.nombre}
+                </div>
+                <div
+                  style={{
+                    fontSize: '0.73rem',
+                    fontWeight: 600,
+                    color: '#b4532a',
+                  }}
+                >
+                  {member.rol}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function QuienesSomosPublicSection({ miembros = [] }) {
-  const [hoveredKey, setHoveredKey] = useState(null);
+  const [hoveredPreview, setHoveredPreview] = useState(null);
   const [activeIndex, setActiveIndex] = useState(null);
 
   const consejoLocal = useMemo(
-    () => sortByOrden(miembros.filter((m) => m.categoria === 'Consejo Local')),
+    () =>
+      sortByOrden(miembros.filter((m) => m.categoria === 'Consejo Local')).map(
+        (m, i) => ({
+          ...m,
+          _accent: AVATAR_PALETTE[i % AVATAR_PALETTE.length],
+          _globalKey: `consejo-${m.id || i}`,
+        })
+      ),
     [miembros]
   );
 
   const nuestrosHermanos = useMemo(
-    () => sortByOrden(miembros.filter((m) => m.categoria === 'Hermanos')),
-    [miembros]
-  );
-
-  const orderedMembers = useMemo(
-    () => [
-      ...consejoLocal.map((m, i) => ({
-        ...m,
-        _accent: AVATAR_PALETTE[i % AVATAR_PALETTE.length],
-        _globalKey: `consejo-${m.id || i}`,
-      })),
-      ...nuestrosHermanos.map((m, i) => ({
+    () =>
+      sortByOrden(miembros.filter((m) => m.categoria === 'Hermanos')).map((m, i) => ({
         ...m,
         _accent: AVATAR_PALETTE[(consejoLocal.length + i) % AVATAR_PALETTE.length],
         _globalKey: `hermano-${m.id || i}`,
       })),
-    ],
+    [miembros, consejoLocal.length]
+  );
+
+  const orderedMembers = useMemo(
+    () => [...consejoLocal, ...nuestrosHermanos],
     [consejoLocal, nuestrosHermanos]
   );
+
+  const handleHoverMember = useCallback((member, cardEl) => {
+    if (!cardEl) return;
+    const rect = cardEl.getBoundingClientRect();
+    const clampedX = Math.min(
+      Math.max(rect.left + rect.width / 2, 120),
+      window.innerWidth - 120
+    );
+    setHoveredPreview({
+      member,
+      left: clampedX,
+      top: rect.top - 10,
+      placeBelow: rect.top < 250,
+      bottomTop: rect.bottom + 10,
+    });
+  }, []);
+
+  const handleLeaveMember = useCallback(() => {
+    setHoveredPreview(null);
+  }, []);
+
+  useEffect(() => {
+    const clearHover = () => setHoveredPreview(null);
+    window.addEventListener('scroll', clearHover, { passive: true });
+    return () => window.removeEventListener('scroll', clearHover);
+  }, []);
 
   useEffect(() => {
     if (activeIndex === null) return undefined;
@@ -195,131 +437,6 @@ export default function QuienesSomosPublicSection({ miembros = [] }) {
       ? orderedMembers[activeIndex]
       : null;
 
-  const renderMemberCard = (member, globalIdx) => {
-    const isHovered = hoveredKey === member._globalKey;
-    const fotoUrl = member.foto_url || member.fotoUrl;
-
-    return (
-      <div
-        key={member._globalKey}
-        role="button"
-        tabIndex={0}
-        onMouseEnter={() => setHoveredKey(member._globalKey)}
-        onMouseLeave={() => setHoveredKey(null)}
-        onClick={() => setActiveIndex(globalIdx)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            setActiveIndex(globalIdx);
-          }
-        }}
-        style={{
-          position: 'relative',
-          backgroundColor: '#ffffff',
-          border: `1px solid ${isHovered ? '#c2410c' : '#e8dfd6'}`,
-          borderRadius: '14px',
-          padding: '18px 12px',
-          textAlign: 'center',
-          cursor: 'pointer',
-          transition: 'border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease',
-          boxShadow: isHovered
-            ? '0 8px 22px rgba(194, 65, 12, 0.10)'
-            : '0 1px 3px rgba(28, 20, 15, 0.03)',
-        }}
-      >
-        {/* Popover flotante de vista ampliada en hover */}
-        {isHovered && (
-          <div
-            style={{
-              position: 'absolute',
-              bottom: 'calc(100% + 10px)',
-              left: '50%',
-              transform: 'translateX(-50%)',
-              width: '215px',
-              backgroundColor: '#ffffff',
-              border: '1px solid #e2d7cc',
-              borderRadius: '14px',
-              padding: '10px',
-              boxShadow: '0 16px 38px rgba(28, 20, 15, 0.18)',
-              zIndex: 40,
-              pointerEvents: 'none',
-            }}
-          >
-            <div
-              style={{
-                width: '100%',
-                height: '165px',
-                borderRadius: '10px',
-                overflow: 'hidden',
-                marginBottom: '10px',
-              }}
-            >
-              <MemberPhotoOrInitials
-                fotoUrl={fotoUrl}
-                nombre={member.nombre}
-                accentColor={member._accent}
-                fillContainer
-                rounded="10px"
-                fontSize="2rem"
-              />
-            </div>
-            <div
-              style={{
-                fontSize: '0.84rem',
-                fontWeight: 700,
-                color: '#1c140f',
-                lineHeight: 1.25,
-                marginBottom: '2px',
-              }}
-            >
-              {member.nombre}
-            </div>
-            <div
-              style={{
-                fontSize: '0.74rem',
-                fontWeight: 600,
-                color: '#b4532a',
-              }}
-            >
-              {member.rol || (member.categoria === 'Hermanos' ? 'Hermano' : 'Consejo Local')}
-            </div>
-          </div>
-        )}
-
-        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '10px' }}>
-          <MemberPhotoOrInitials
-            fotoUrl={fotoUrl}
-            nombre={member.nombre}
-            accentColor={member._accent}
-            size={44}
-            fontSize="0.88rem"
-          />
-        </div>
-
-        <div
-          style={{
-            fontSize: '0.83rem',
-            fontWeight: 700,
-            color: '#1c140f',
-            lineHeight: 1.28,
-            marginBottom: '3px',
-          }}
-        >
-          {member.nombre}
-        </div>
-        <div
-          style={{
-            fontSize: '0.73rem',
-            fontWeight: 600,
-            color: '#b4532a',
-          }}
-        >
-          {member.rol}
-        </div>
-      </div>
-    );
-  };
-
   return (
     <section
       id="quienes-somos"
@@ -329,6 +446,12 @@ export default function QuienesSomosPublicSection({ miembros = [] }) {
         position: 'relative',
       }}
     >
+      <style>{`
+        .jufra-members-carousel::-webkit-scrollbar {
+          display: none;
+        }
+      `}</style>
+
       <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
         {/* Cabecera */}
         <div
@@ -372,81 +495,110 @@ export default function QuienesSomosPublicSection({ miembros = [] }) {
           </span>
         </div>
 
-        {/* Consejo Local */}
+        {/* Carrusel: Consejo Local */}
         <div style={{ marginBottom: '2.2rem' }}>
-          <h3
-            style={{
-              margin: '0 0 1.1rem 0',
-              fontSize: '1.05rem',
-              fontWeight: 700,
-              color: '#1c140f',
+          <MemberCarouselRow
+            title="Consejo Local"
+            emptyText="No hay miembros registrados en el Consejo Local."
+            members={consejoLocal}
+            startGlobalIdx={0}
+            hoveredKey={hoveredPreview?.member?._globalKey || null}
+            onHoverMember={handleHoverMember}
+            onLeaveMember={handleLeaveMember}
+            onSelectMember={(idx) => {
+              setHoveredPreview(null);
+              setActiveIndex(idx);
             }}
-          >
-            Consejo Local
-          </h3>
-
-          {consejoLocal.length > 0 ? (
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fill, minmax(175px, 1fr))',
-                gap: '14px',
-              }}
-            >
-              {orderedMembers
-                .slice(0, consejoLocal.length)
-                .map((member, idx) => renderMemberCard(member, idx))}
-            </div>
-          ) : (
-            <p style={{ color: '#8a7a6e', fontSize: '0.88rem', margin: 0 }}>
-              No hay miembros registrados en el Consejo Local.
-            </p>
-          )}
+          />
         </div>
 
         <hr style={{ border: 'none', borderTop: '1px solid #efe6dc', margin: '0 0 2.2rem 0' }} />
 
-        {/* Nuestros Hermanos */}
-        <div>
-          <h3
+        {/* Carrusel: Nuestros Hermanos */}
+        <MemberCarouselRow
+          title="Nuestros Hermanos"
+          subtitle="Conoce a los jóvenes que actualmente forman parte de la JUFRA Pomalca, viviendo su compromiso en diferentes etapas de formación."
+          emptyText="No hay hermanos registrados aún."
+          members={nuestrosHermanos}
+          startGlobalIdx={consejoLocal.length}
+          hoveredKey={hoveredPreview?.member?._globalKey || null}
+          onHoverMember={handleHoverMember}
+          onLeaveMember={handleLeaveMember}
+          onSelectMember={(idx) => {
+            setHoveredPreview(null);
+            setActiveIndex(idx);
+          }}
+        />
+      </div>
+
+      {/* Popover flotante fijo para que nunca se recorte con overflow-x del carrusel */}
+      {hoveredPreview && activeIndex === null && (
+        <div
+          style={{
+            position: 'fixed',
+            left: `${hoveredPreview.left}px`,
+            top: hoveredPreview.placeBelow
+              ? `${hoveredPreview.bottomTop}px`
+              : `${hoveredPreview.top}px`,
+            transform: hoveredPreview.placeBelow
+              ? 'translate(-50%, 0)'
+              : 'translate(-50%, -100%)',
+            width: '215px',
+            backgroundColor: '#ffffff',
+            border: '1px solid #e2d7cc',
+            borderRadius: '14px',
+            padding: '10px',
+            boxShadow: '0 16px 38px rgba(28, 20, 15, 0.18)',
+            zIndex: 1100,
+            pointerEvents: 'none',
+            textAlign: 'center',
+          }}
+        >
+          <div
             style={{
-              margin: '0 0 0.4rem 0',
-              fontSize: '1.05rem',
+              width: '100%',
+              height: '165px',
+              borderRadius: '10px',
+              overflow: 'hidden',
+              marginBottom: '10px',
+            }}
+          >
+            <MemberPhotoOrInitials
+              fotoUrl={
+                hoveredPreview.member.foto_url || hoveredPreview.member.fotoUrl
+              }
+              nombre={hoveredPreview.member.nombre}
+              accentColor={hoveredPreview.member._accent}
+              fillContainer
+              rounded="10px"
+              fontSize="2rem"
+            />
+          </div>
+          <div
+            style={{
+              fontSize: '0.84rem',
               fontWeight: 700,
               color: '#1c140f',
+              lineHeight: 1.25,
+              marginBottom: '2px',
             }}
           >
-            Nuestros Hermanos
-          </h3>
-          <p
+            {hoveredPreview.member.nombre}
+          </div>
+          <div
             style={{
-              margin: '0 0 1.25rem 0',
-              fontSize: '0.84rem',
-              color: '#7a6c60',
+              fontSize: '0.74rem',
+              fontWeight: 600,
+              color: '#b4532a',
             }}
           >
-            Conoce a los jóvenes que actualmente forman parte de la JUFRA Pomalca, viviendo su compromiso en diferentes etapas de formación.
-          </p>
-
-          {nuestrosHermanos.length > 0 ? (
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fill, minmax(175px, 1fr))',
-                gap: '14px',
-              }}
-            >
-              {orderedMembers
-                .slice(consejoLocal.length)
-                .map((member, idx) => renderMemberCard(member, consejoLocal.length + idx))}
-            </div>
-          ) : (
-            <p style={{ color: '#8a7a6e', fontSize: '0.88rem', margin: 0 }}>
-              No hay hermanos registrados aún.
-            </p>
-          )}
+            {hoveredPreview.member.rol ||
+              (hoveredPreview.member.categoria === 'Hermanos'
+                ? 'Hermano'
+                : 'Consejo Local')}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Modal Lightbox al hacer clic */}
       {activeMember && (
@@ -477,7 +629,6 @@ export default function QuienesSomosPublicSection({ miembros = [] }) {
               overflow: 'hidden',
             }}
           >
-            {/* Zona visual superior */}
             <div
               style={{
                 position: 'relative',
@@ -576,7 +727,6 @@ export default function QuienesSomosPublicSection({ miembros = [] }) {
               )}
             </div>
 
-            {/* Pie informativo */}
             <div
               style={{
                 padding: '16px 20px',
