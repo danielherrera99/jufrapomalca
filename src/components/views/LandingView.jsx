@@ -7,6 +7,7 @@ import { DEPARTAMENTOS_MAPA } from '../../config/mapData';
 import SafeImage from '../SafeImage';
 import HeroCarousel from '../HeroCarousel';
 import HeroQuickModal from '../HeroQuickModal';
+import QuienesSomosPublicSection from '../QuienesSomosPublicSection';
 
 // Datos para la sección unificada: Historia, etapas y símbolos franciscanos
 const historiaItems = [
@@ -1291,75 +1292,7 @@ const LandingView = () => {
 
         
         {/* Sección Quiénes Somos */}
-        <section id="quienes-somos" className="section-padding" style={{ background: '#fdfbf7', position: 'relative' }}>
-          <div className="container">
-            <div style={{ textAlign: 'center', marginBottom: '3rem' }}>
-              <span style={{ color: 'var(--secondary)', fontWeight: 'bold', fontSize: '0.9rem', textTransform: 'uppercase', letterSpacing: '2px' }}>Nuestra Fraternidad</span>
-              <h2 className="section-title">Quiénes Somos</h2>
-            </div>
-
-            {/* Organigrama del Consejo */}
-            <h3 style={{ textAlign: 'center', color: 'var(--primary)', marginBottom: '2rem', fontFamily: 'var(--font-serif)', fontSize: '1.8rem' }}>Consejo Local</h3>
-            <div className="hermanos-grid">
-              {miembros.filter(m => m.categoria === 'Consejo Local').length > 0 ? (
-                miembros.filter(m => m.categoria === 'Consejo Local').map((item) => (
-                  <div key={item.id} className="hermano-card">
-                    <div className="hermano-avatar">
-                      {item.foto_url || item.fotoUrl ? (
-                        <SafeImage src={getImageUrl(item.foto_url || item.fotoUrl)} alt={item.nombre} />
-                      ) : (
-                        <SafeImage src="/images/placeholder-user.png" alt={item.nombre} />
-                      )}
-                    </div>
-                    <div className="hermano-name">{item.nombre}</div>
-                    <div className="hermano-legend">{item.rol}</div>
-                    {item.descripcion && (
-                      <div style={{ marginTop: '0.8rem', fontSize: '0.85rem', color: 'var(--text-muted)', fontStyle: 'italic', lineHeight: '1.4' }}>
-                        "{item.descripcion}"
-                      </div>
-                    )}
-                  </div>
-                ))
-              ) : (
-                <p style={{ gridColumn: '1 / -1', textAlign: 'center', color: '#888' }}>No hay miembros registrados en el Consejo Local.</p>
-              )}
-            </div>
-
-            {/* Cuadrícula de Nuestros Hermanos */}
-            <div style={{ marginTop: '5rem' }}>
-              <h3 style={{ textAlign: 'center', color: 'var(--primary)', marginBottom: '1rem', fontFamily: 'var(--font-serif)', fontSize: '1.8rem' }}>Nuestros Hermanos</h3>
-              <p style={{ textAlign: 'center', color: 'var(--text-muted)', marginBottom: '2rem', maxWidth: '600px', margin: '0 auto 2rem auto' }}>
-                Conoce a los jóvenes que actualmente forman parte de la JUFRA Pomalca, viviendo su compromiso en diferentes etapas de formación.
-              </p>
-              
-              <div className="hermanos-grid">
-                {miembros.filter(m => m.categoria === 'Hermanos').length > 0 ? (
-                  miembros.filter(m => m.categoria === 'Hermanos').map((item) => (
-                    <div key={item.id} className="hermano-card">
-                      <div className="hermano-avatar">
-                        {item.foto_url || item.fotoUrl ? (
-                          <SafeImage src={getImageUrl(item.foto_url || item.fotoUrl)} alt={item.nombre} />
-                        ) : (
-                          <SafeImage src="/images/placeholder-user.png" alt={item.nombre} />
-                        )}
-                      </div>
-                      <div className="hermano-name">{item.nombre}</div>
-                      <div className="hermano-legend">{item.rol}</div>
-                      {item.descripcion && (
-                        <div style={{ marginTop: '0.8rem', fontSize: '0.85rem', color: 'var(--text-muted)', fontStyle: 'italic', lineHeight: '1.4' }}>
-                          "{item.descripcion}"
-                        </div>
-                      )}
-                    </div>
-                  ))
-                ) : (
-                  <p style={{ gridColumn: '1 / -1', textAlign: 'center', color: '#888' }}>No hay hermanos registrados aún.</p>
-                )}
-              </div>
-            </div>
-
-          </div>
-        </section>
+        <QuienesSomosPublicSection miembros={miembros} />
 
         {/* Sección Nuestras Celebraciones */}
         <section id="celebraciones" className="section-padding" style={{ background: '#FFFFFF' }}>
