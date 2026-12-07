@@ -88,6 +88,12 @@ function normalizeEstado(item) {
 }
 
 function getHermanoNombre(item) {
+  if (item?.persona) {
+    const full =
+      item.persona.nombreCompleto ||
+      `${item.persona.nombre || item.persona.nombres || ''} ${item.persona.apellido || ''}`.trim();
+    if (full) return full;
+  }
   if (item?.usuario) {
     const full =
       item.usuario.nombreCompleto ||
@@ -160,13 +166,13 @@ const AsistenciaView = ({ user }) => {
   const fetchData = useCallback(async () => {
     setLoading(true);
     try {
-      const [asisRes, herRes] = await Promise.all([
+      const [asisRes, histRes] = await Promise.all([
         api.get('/asistencia'),
-        api.get('/hermanos?todos=true'),
+        api.get('/historial-hermanos').catch(() => ({ data: { historial: [] } })),
       ]);
       const resData = asisRes.data;
       setData(resData.asistencias || (Array.isArray(resData) ? resData : []));
-      setHermanos(herRes.data.hermanos || []);
+      setHermanos(histRes.data?.historial || []);
     } catch (err) {
       console.error('Error fetching asistencia:', err);
     } finally {
@@ -290,7 +296,7 @@ const AsistenciaView = ({ user }) => {
     const guestsRows = [];
 
     for (const item of currentMeeting.items) {
-      if (item.usuario) {
+      if (item.persona || item.usuario) {
         hermanosRows.push({
           ...item,
           normEstado: normalizeEstado(item),
@@ -332,8 +338,9 @@ const AsistenciaView = ({ user }) => {
   // Actualizar estado de un hermano directamente desde la lista
   const handleInlineEstadoChange = async (row, newEstado) => {
     if (!esConsejo || !currentMeeting || row.normEstado === newEstado) return;
-    const uid = row.usuario?._id || row.usuario?.id || row.usuario;
-    if (!uid) return;
+    const pid = row.persona?._id || row.persona?.id || row.persona || null;
+    const uid = row.usuario?._id || row.usuario?.id || row.usuario || null;
+    if (!pid && !uid) return;
 
     const rowId = row._id || row.id;
     setSavingRowId(rowId);
@@ -351,7 +358,13 @@ const AsistenciaView = ({ user }) => {
       await api.post('/asistencia/lote', {
         fecha: currentMeeting.dateIso,
         tipoReunion: currentMeeting.tipo,
-        asistencias: [{ usuarioId: uid, estado: newEstado }],
+        asistencias: [
+          {
+            ...(pid ? { personaId: pid } : {}),
+            ...(uid ? { usuarioId: uid } : {}),
+            estado: newEstado,
+          },
+        ],
       });
     } catch (err) {
       alert('No se pudo actualizar la asistencia: ' + (err.response?.data?.message || err.message));
@@ -397,15 +410,25 @@ const AsistenciaView = ({ user }) => {
     }
   };
 
-  // Abrir Toma rápida de asistencia
+  // Abrir Toma rápida de asistencia (desde Padrón Maestro: Activos e Intermitentes)
   const openBulkModal = () => {
-    const hActivos = (hermanos || []).filter((h) => h.activo);
+    const hElegibles = (hermanos || []).filter((h) =>
+      ['activo', 'intermitente'].includes(h.estadoActual)
+    );
     setBulkList(
-      hActivos.map((h) => ({
+      hElegibles.map((h) => ({
         ...h,
+        personaId: h.id || h._id,
+        usuarioId: h.usuarioId || null,
         estado: 'falta',
         displayName:
-          h.nombreCompleto || `${h.nombre || ''} ${h.apellido || ''}`.trim() || h.username,
+          [h.nombres, h.apellidoPaterno, h.apellidoMaterno]
+            .filter(Boolean)
+            .join(' ')
+            .trim() ||
+          h.nombreCompleto ||
+          h.username ||
+          'Hermano',
       }))
     );
     setBulkSearch('');
@@ -450,7 +473,8 @@ const AsistenciaView = ({ user }) => {
         tema: bulkConfig.tema.trim(),
         asistencias: [
           ...bulkList.map((item) => ({
-            usuarioId: item._id || item.id,
+            personaId: item.personaId || item.id || item._id,
+            ...(item.usuarioId ? { usuarioId: item.usuarioId } : {}),
             estado: item.estado || 'falta',
           })),
           ...bulkGuests.map((name) => ({
@@ -1592,18 +1616,61 @@ const AsistenciaView = ({ user }) => {
                         backgroundColor: '#ffffff',
                       }}
                     >
-                      <span
+                      <div
                         style={{
-                          fontSize: '0.85rem',
-                          fontWeight: 600,
-                          color: '#1c140f',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
+                          minWidth: 0,
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '2px',
                         }}
                       >
-                        {item.displayName}
-                      </span>
+                        <span
+                          style={{
+                            fontSize: '0.85rem',
+                            fontWeight: 600,
+                            color: '#1c140f',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {item.displayName}
+                        </span>
+                        {(item.estadoActual === 'intermitente' || !item.tieneCuenta) && (
+                          <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+                            {item.estadoActual === 'intermitente' && (
+                              <span
+                                style={{
+                                  fontSize: '0.65rem',
+                                  fontWeight: 600,
+                                  padding: '1px 6px',
+                                  borderRadius: '999px',
+                                  backgroundColor: '#fffbeb',
+                                  color: '#b45309',
+                                  border: '1px solid #fde68a',
+                                }}
+                              >
+                                Intermitente
+                              </span>
+                            )}
+                            {!item.tieneCuenta && (
+                              <span
+                                style={{
+                                  fontSize: '0.65rem',
+                                  fontWeight: 600,
+                                  padding: '1px 6px',
+                                  borderRadius: '999px',
+                                  backgroundColor: '#f5f0ea',
+                                  color: '#78695e',
+                                  border: '1px solid #e6ddd3',
+                                }}
+                              >
+                                Solo padrón
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </div>
 
                       <div
                         style={{
