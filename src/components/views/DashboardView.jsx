@@ -15,14 +15,14 @@ import { useFraternidad, POMALCA_ID } from '../../context/FraternidadContext';
 export const resolveEtapa = (h) => {
   if (!h) return 'aspirante';
 
-  // 1. Si tiene etapaFormacion explícita distinta al valor por defecto ('aspirante'), normalizarla
-  const rawEtapa = String(h.etapaFormacion || h.etapa_formacion || h.etapa || '').toLowerCase().trim();
+  // 1. Si tiene etapaFormacion o etapaActual explícita distinta al valor por defecto ('aspirante'), normalizarla
+  const rawEtapa = String(h.etapaActual || h.etapa_actual || h.etapaFormacion || h.etapa_formacion || h.etapa || '').toLowerCase().trim();
   if (rawEtapa.includes('prome')) return 'promesado';
   if (rawEtapa.includes('formaci')) return 'en_formacion';
   if (rawEtapa.includes('inici')) return 'iniciado';
 
-  // 2. Si tiene fecha de promesa registrada, es Promesado
-  if (h.fechaPromesa || h.fecha_promesa) return 'promesado';
+  // 2. Si tiene fecha de promesa/compromiso registrada, es Promesado
+  if (h.fechaPromesa || h.fecha_promesa || h.fechaComprometido || h.fecha_comprometido) return 'promesado';
 
   // 3. Si tiene cargo en el consejo o es administrador
   const cargo = String(h.cargo || '').toLowerCase().trim();
@@ -92,8 +92,9 @@ const DashboardView = ({ user, formatSafeDate, setActiveTab, ActivityIndicator, 
   const fetchData = useCallback(async () => {
     setLoading(true);
     try {
-      const [hermanosRes, anunciosRes, eventosRes, asisRes, peticionesRes, metricasRes] = await Promise.all([
+      const [hermanosRes, resumenRes, anunciosRes, eventosRes, asisRes, peticionesRes, metricasRes] = await Promise.all([
         api.get('/hermanos?todos=true'),
+        api.get('/historial-hermanos/resumen').catch(() => ({ data: null })),
         api.get('/anuncios'),
         api.get('/eventos?todos=true'),
         api.get('/asistencia'),
@@ -102,6 +103,7 @@ const DashboardView = ({ user, formatSafeDate, setActiveTab, ActivityIndicator, 
       ]);
       setData({
         hermanos: hermanosRes.data.hermanos || [],
+        resumenPadron: resumenRes?.data?.success ? resumenRes.data : null,
         anuncios: anunciosRes.data.anuncios || [],
         eventos: eventosRes.data.eventos || [],
         asistencias: asisRes.data.asistencias || (Array.isArray(asisRes.data) ? asisRes.data : []),
@@ -160,7 +162,7 @@ const DashboardView = ({ user, formatSafeDate, setActiveTab, ActivityIndicator, 
         };
       });
 
-    // 2. Procesar Etapas de Formación (Datos Reales y Deducidos)
+    // 2. Procesar Etapas de Formación (desde Padrón Maestro: Activos e Intermitentes)
     const stagesMap = {
       'aspirante': { name: 'Aspirantes', value: 0, color: '#94A3B8' },
       'iniciado': { name: 'Iniciado', value: 0, color: '#15803D' },
@@ -168,13 +170,23 @@ const DashboardView = ({ user, formatSafeDate, setActiveTab, ActivityIndicator, 
       'promesado': { name: 'Comprometido', value: 0, color: '#C2410C' }
     };
 
+    const porEtapaPadron = data.resumenPadron?.porEtapa;
+    if (porEtapaPadron) {
+      stagesMap.aspirante.value = Number(porEtapaPadron.aspirante || 0);
+      stagesMap.iniciado.value = Number(porEtapaPadron.iniciado || 0);
+      stagesMap.en_formacion.value = Number(porEtapaPadron.en_formacion || 0);
+      stagesMap.promesado.value = Number(porEtapaPadron.promesado || 0);
+    }
+
     const birthdays = [];
     const todayStr = new Date().toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' });
 
     (data.hermanos || []).forEach(h => {
       if (!h) return;
-      const etapa = resolveEtapa(h);
-      if (stagesMap[etapa]) stagesMap[etapa].value++;
+      if (!porEtapaPadron) {
+        const etapa = resolveEtapa(h);
+        if (stagesMap[etapa]) stagesMap[etapa].value++;
+      }
 
       const fNac = h.fechaNacimiento || h.fecha_nacimiento;
       if (fNac) {
@@ -197,9 +209,10 @@ const DashboardView = ({ user, formatSafeDate, setActiveTab, ActivityIndicator, 
 
   if (loading) return <div style={{ textAlign: 'center', padding: '5rem' }}><ActivityIndicator /> Generando resumen del panel...</div>;
   
-  const totalHermanos = data.hermanos?.length || 0;
+  const totalCuentas = data.hermanos?.length || 0;
   const activos = data.hermanos?.filter(h => h.activo)?.length || 0;
-  const pendientes = totalHermanos - activos;
+  const pendientes = totalCuentas - activos;
+  const totalHermanos = data.resumenPadron ? (data.resumenPadron.total || 0) : totalCuentas;
   const proxEvento = (data.eventos || [])
     .filter(e => {
       if (!e || !e.fecha) return false;
@@ -740,9 +753,9 @@ const DashboardView = ({ user, formatSafeDate, setActiveTab, ActivityIndicator, 
                 label: 'Hermanos totales',
                 value: totalHermanos,
                 valColor: '#1c140f',
-                sub: 'Padrón actualizado',
+                sub: 'Activos e intermitentes',
                 subColor: '#15803d',
-                tab: 'Hermanos',
+                tab: esConsejo ? 'HistorialHermanos' : 'Hermanos',
               },
               {
                 label: 'Activos este mes',
