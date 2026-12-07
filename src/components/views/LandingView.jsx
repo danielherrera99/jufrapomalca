@@ -605,7 +605,7 @@ const LandingView = () => {
   return (
     <div className="landing-layout-wrapper">
       {/* Navegación Pública */}
-      <nav className={`landing-nav ${useCarouselHero ? 'landing-nav--overlay' : ''} ${isScrolled ? 'scrolled' : ''}`}>
+      <nav className={`landing-nav ${useCarouselHero ? 'landing-nav--overlay' : ''} ${isScrolled ? 'scrolled' : ''} ${isMenuOpen ? 'menu-open' : ''}`}>
           <Link to="/" className="logo">
             JUFRA POMALCA
           </Link>
