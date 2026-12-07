@@ -1369,67 +1369,65 @@ const LandingView = () => {
         <QuienesSomosPublicSection miembros={miembros} />
 
         {/* Sección Nuestras Celebraciones */}
-        <section id="celebraciones" className="section-padding" style={{ background: '#FFFFFF' }}>
-          <div style={{ textAlign: 'center', marginBottom: '4rem' }}>
-            <span style={{ color: 'var(--primary)', fontWeight: 'bold', fontSize: '0.9rem', textTransform: 'uppercase', letterSpacing: '2px' }}>Vida Fraterna</span>
-            <h2 className="section-title" style={{ marginTop: '0.5rem', marginBottom: '1rem' }}>Nuestras Celebraciones</h2>
-            <p style={{ color: 'var(--text-muted)', maxWidth: '700px', margin: '0 auto' }}>
-              Nos reunimos constantemente para celebrar nuestra fe y compartir como hermanos. Conoce el propósito de nuestros encuentros:
-            </p>
-          </div>
-
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '3rem', maxWidth: '1100px', margin: '0 auto', padding: '0 1rem', alignItems: 'center' }}>
-            
-            {/* Texto y Propósito */}
-            <div style={{ flex: '1 1 500px' }}>
-              <h3 style={{ color: 'var(--text-color)', fontSize: '1.8rem', marginBottom: '1rem' }}>
-                Un espacio de fraternidad, oración y servicio
-              </h3>
-              <p style={{ color: 'var(--text-muted)', fontSize: '1.05rem', lineHeight: '1.7', marginBottom: '1.5rem' }}>
-                Nos reunimos semana a semana porque sentimos el llamado profundo de Dios a vivir el Santo Evangelio a ejemplo de San Francisco de Asís. Nuestros encuentros están diseñados para crecer humana y espiritualmente, compartiendo momentos de formación, Eucaristía y proyección social, convirtiéndonos en verdaderos instrumentos de paz y bien.
-              </p>
-              
-              <div style={{ background: '#FAF6F0', borderRadius: '15px', padding: '1.5rem', borderLeft: '5px solid var(--primary)' }}>
-                <div style={{ display: 'flex', alignItems: 'center', marginBottom: '0.8rem' }}>
-                  <span style={{ fontSize: '1.5rem', marginRight: '1rem' }}>🗓️</span>
-                  <div>
-                    <h4 style={{ color: 'var(--text-color)', fontSize: '1rem', margin: 0 }}>¿Cuándo nos reunimos?</h4>
-                    <p style={{ color: 'var(--text-muted)', margin: 0, fontSize: '0.9rem' }}>Todos los domingos a partir de las 5:00 PM</p>
-                  </div>
+        <section id="celebraciones" className="section-padding" style={{ background: '#FAF6F0', paddingTop: '3.2rem', paddingBottom: '3.2rem' }}>
+          <div style={{ maxWidth: '1220px', margin: '0 auto', padding: '0 1rem' }}>
+            <div className="celebraciones-banner-card">
+              {/* Columna Izquierda: Propósito */}
+              <div>
+                <div style={{ color: '#c2410c', fontSize: '0.84rem', fontWeight: '700', marginBottom: '0.55rem' }}>
+                  Vida Fraterna · Nuestras Celebraciones
                 </div>
-                
-                <div style={{ display: 'flex', alignItems: 'center' }}>
-                  <span style={{ fontSize: '1.5rem', marginRight: '1rem' }}>📍</span>
-                  <div>
-                    <h4 style={{ color: 'var(--text-color)', fontSize: '1rem', margin: 0 }}>¿Dónde nos encontramos?</h4>
-                    <p style={{ color: 'var(--text-muted)', margin: 0, fontSize: '0.9rem' }}>En los salones de la Parroquia de Pomalca</p>
-                  </div>
-                </div>
+                <h2 style={{ color: '#1c140f', fontSize: 'clamp(1.6rem, 2.8vw, 2.2rem)', fontWeight: '800', lineHeight: 1.16, letterSpacing: '-0.02em', margin: '0 0 1rem 0' }}>
+                  Un espacio de fraternidad, oración y servicio
+                </h2>
+                <p style={{ color: '#57534e', fontSize: '0.96rem', lineHeight: 1.65, margin: 0 }}>
+                  Nos reunimos semana a semana porque sentimos el llamado profundo de Dios a vivir el Santo Evangelio a ejemplo de San Francisco de Asís. Nuestros encuentros están diseñados para crecer humana y espiritualmente, compartiendo momentos de formación, Eucaristía y proyección social.
+                </p>
               </div>
 
-              <div style={{ marginTop: '2rem' }}>
-                <Link to="/celebraciones" className="btn-primary" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', textDecoration: 'none', padding: '0.8rem 1.5rem', borderRadius: '50px', background: 'var(--primary)', color: 'white', fontWeight: 'bold', boxShadow: '0 5px 15px rgba(0,0,0,0.1)' }}>
-                  Ver más celebraciones <span>→</span>
+              {/* Columna Derecha: Horario, Lugar y CTA */}
+              <div className="celebraciones-info-box">
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.75rem', marginBottom: '1rem' }}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#c2410c" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginTop: '2px', flexShrink: 0 }}>
+                    <rect width="18" height="18" x="3" y="4" rx="2" ry="2" />
+                    <line x1="16" y1="2" x2="16" y2="6" />
+                    <line x1="8" y1="2" x2="8" y2="6" />
+                    <line x1="3" y1="10" x2="21" y2="10" />
+                  </svg>
+                  <div>
+                    <h4 style={{ color: '#1c140f', fontSize: '0.88rem', fontWeight: '700', margin: 0 }}>
+                      ¿Cuándo nos reunimos?
+                    </h4>
+                    <p style={{ color: '#78716c', margin: '2px 0 0 0', fontSize: '0.82rem' }}>
+                      Todos los domingos a partir de las 5:00 PM
+                    </p>
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.75rem', marginBottom: '1.25rem' }}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#16a34a" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginTop: '2px', flexShrink: 0 }}>
+                    <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+                    <circle cx="12" cy="10" r="3" />
+                  </svg>
+                  <div>
+                    <h4 style={{ color: '#1c140f', fontSize: '0.88rem', fontWeight: '700', margin: 0 }}>
+                      ¿Dónde nos encontramos?
+                    </h4>
+                    <p style={{ color: '#78716c', margin: '2px 0 0 0', fontSize: '0.82rem' }}>
+                      En los salones de la Parroquia de Pomalca
+                    </p>
+                  </div>
+                </div>
+
+                <Link to="/celebraciones" className="celebraciones-cta-btn">
+                  Ver más celebraciones
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M7 17 17 7" />
+                    <path d="M7 7h10v10" />
+                  </svg>
                 </Link>
               </div>
             </div>
-
-            {/* Imagen Representativa (Placeholder) */}
-            <div style={{ flex: '1 1 400px', display: 'flex', justifyContent: 'center' }}>
-              <div style={{ width: '100%', height: '400px', background: 'var(--secondary)', borderRadius: '20px', overflow: 'hidden', boxShadow: '0 10px 30px rgba(0,0,0,0.1)', position: 'relative' }}>
-                {/* Puedes reemplazar la URL de la imagen aquí cuando tengas una foto real de la fraternidad */}
-                <img 
-                  src="/hero_jufra_background.png" 
-                  alt="Fraternidad JUFRA Pomalca" 
-                  style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.9 }} 
-                />
-                <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, background: 'linear-gradient(transparent, rgba(0,0,0,0.7))', padding: '2rem 1.5rem 1.5rem' }}>
-                  <p style={{ color: '#fff', margin: 0, fontWeight: 'bold', fontSize: '1.1rem' }}>¡Paz y Bien!</p>
-                  <p style={{ color: '#ddd', margin: 0, fontSize: '0.9rem' }}>Te esperamos para vivir el carisma franciscano.</p>
-                </div>
-              </div>
-            </div>
-
           </div>
         </section>
 

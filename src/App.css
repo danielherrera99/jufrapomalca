@@ -3151,6 +3151,61 @@ input:focus {
   }
 }
 
+/* Sección Nuestras Celebraciones (Tarjeta Banner Compacta) */
+.celebraciones-banner-card {
+  max-width: 1180px;
+  margin: 0 auto;
+  background-color: #ffffff;
+  border: 1px solid #e7ded4;
+  border-radius: 22px;
+  padding: 2.4rem 2.6rem;
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 2.5rem;
+  align-items: center;
+  box-shadow: 0 4px 20px rgba(44, 30, 22, 0.035);
+}
+
+.celebraciones-info-box {
+  background-color: #f4eee6;
+  border: 1px solid #e9e0d5;
+  border-radius: 16px;
+  padding: 1.35rem 1.4rem;
+}
+
+.celebraciones-cta-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  width: 100%;
+  background-color: #c2410c;
+  color: #ffffff;
+  border-radius: 11px;
+  padding: 0.85rem 1.25rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-decoration: none;
+  box-sizing: border-box;
+  transition: background-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+  box-shadow: 0 4px 12px rgba(194, 65, 12, 0.2);
+}
+
+.celebraciones-cta-btn:hover {
+  background-color: #9a3412;
+  color: #ffffff;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(194, 65, 12, 0.28);
+}
+
+@media (max-width: 860px) {
+  .celebraciones-banner-card {
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+    padding: 1.6rem 1.35rem;
+  }
+}
+
 .contacto-input-field {
   width: 100%;
   padding: 0.85rem 1.1rem;
