@@ -10,6 +10,80 @@ import HeroQuickModal from '../HeroQuickModal';
 import QuienesSomosPublicSection from '../QuienesSomosPublicSection';
 import GaleriaPublicSection from '../GaleriaPublicSection';
 
+const SendArrowIcon = ({ size = 18 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="m22 2-7 20-4-9-9-4Z" />
+    <path d="M22 2 11 13" />
+  </svg>
+);
+
+const JoinFormFields = ({ data, onChange, textareaMinHeight = '90px', compact = false }) => {
+  const rowGap = compact ? '1rem' : '1.15rem';
+  const labelStyle = {
+    display: 'block',
+    fontSize: compact ? '0.84rem' : '0.85rem',
+    fontWeight: '600',
+    color: '#44403c',
+    marginBottom: compact ? '0.4rem' : '0.45rem'
+  };
+
+  return (
+    <>
+      <div style={{ marginBottom: rowGap }}>
+        <label style={labelStyle}>Nombre Completo</label>
+        <input
+          type="text"
+          required
+          placeholder="Ej: Francisco Asís"
+          value={data.nombre}
+          onChange={(e) => onChange({ ...data, nombre: e.target.value })}
+          className="contacto-input-field"
+        />
+      </div>
+
+      <div className="contacto-inputs-edad-tel" style={{ marginBottom: rowGap }}>
+        <div>
+          <label style={labelStyle}>Edad</label>
+          <input
+            type="number"
+            required
+            min="12"
+            max="40"
+            placeholder="Ej: 22"
+            value={data.edad}
+            onChange={(e) => onChange({ ...data, edad: e.target.value })}
+            className="contacto-input-field"
+          />
+        </div>
+        <div>
+          <label style={labelStyle}>Teléfono / WhatsApp</label>
+          <input
+            type="tel"
+            required
+            placeholder="Ej: 900 000 000"
+            value={data.telefono}
+            onChange={(e) => onChange({ ...data, telefono: e.target.value })}
+            className="contacto-input-field"
+          />
+        </div>
+      </div>
+
+      <div style={compact ? { marginBottom: '1.4rem' } : undefined}>
+        <label style={labelStyle}>
+          Déjanos un mensaje <span style={{ color: '#a8a29e', fontWeight: '400' }}>(Opcional)</span>
+        </label>
+        <textarea
+          placeholder="Ej: Me gustaría unirme a la fraternidad..."
+          value={data.mensaje}
+          onChange={(e) => onChange({ ...data, mensaje: e.target.value })}
+          className="contacto-input-field"
+          style={{ minHeight: textareaMinHeight, resize: 'vertical' }}
+        />
+      </div>
+    </>
+  );
+};
+
 // Datos para la sección unificada: Historia, etapas y símbolos franciscanos
 const historiaItems = [
   {
@@ -185,37 +259,35 @@ const LandingView = () => {
   const [submitSuccess, setSubmitSuccess] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
-  // Estado para el formulario directo "Únete a nuestra fraternidad" (Imágenes 2 y 3)
+  // Estado para el formulario directo "Únete a nuestra fraternidad"
   const [contactoForm, setContactoForm] = useState({
     nombre: '',
-    contacto: '',
-    area: 'Participar los domingos',
+    edad: '',
+    telefono: '',
     mensaje: ''
   });
   const [contactoSubmitting, setContactoSubmitting] = useState(false);
   const [contactoSuccess, setContactoSuccess] = useState(false);
+  const [contactoError, setContactoError] = useState('');
   const [contactoSubmittedName, setContactoSubmittedName] = useState('');
-  const [contactoSubmittedArea, setContactoSubmittedArea] = useState('');
 
   const handleContactoSubmit = async (e) => {
     e.preventDefault();
-    if (!contactoForm.nombre.trim() || !contactoForm.contacto.trim()) return;
+    if (!contactoForm.nombre.trim() || !contactoForm.edad || !contactoForm.telefono.trim()) return;
     setContactoSubmitting(true);
+    setContactoError('');
     try {
       await api.post('/solicitudes', {
         nombre: contactoForm.nombre.trim(),
-        edad: 18,
-        telefono: contactoForm.contacto.trim(),
-        mensaje: `[Área: ${contactoForm.area}] ${contactoForm.mensaje || ''}`.trim()
+        edad: Number(contactoForm.edad),
+        telefono: contactoForm.telefono.trim(),
+        mensaje: (contactoForm.mensaje || '').trim()
       });
       setContactoSubmittedName(contactoForm.nombre.trim());
-      setContactoSubmittedArea(contactoForm.area);
       setContactoSuccess(true);
     } catch (error) {
       console.error('Error al enviar solicitud de contacto:', error);
-      setContactoSubmittedName(contactoForm.nombre.trim());
-      setContactoSubmittedArea(contactoForm.area);
-      setContactoSuccess(true);
+      setContactoError('Hubo un error al enviar tus datos. Por favor, intenta de nuevo o contáctanos por WhatsApp.');
     } finally {
       setContactoSubmitting(false);
     }
@@ -224,10 +296,11 @@ const LandingView = () => {
   const handleResetContacto = () => {
     setContactoForm({
       nombre: '',
-      contacto: '',
-      area: 'Participar los domingos',
+      edad: '',
+      telefono: '',
       mensaje: ''
     });
+    setContactoError('');
     setContactoSuccess(false);
   };
 
@@ -2094,77 +2167,21 @@ const LandingView = () => {
                     <h3 style={{ fontSize: '1.45rem', fontWeight: '800', color: '#1c1917', margin: '0 0 0.4rem 0' }}>
                       Únete a nuestra fraternidad
                     </h3>
-                    <p style={{ color: '#78716c', fontSize: '0.92rem', margin: '0 0 1.6rem 0' }}>
-                      Déjanos tu contacto y te daremos la bienvenida este domingo a las 5:00 PM.
+                    <p style={{ color: '#78716c', fontSize: '0.92rem', margin: '0 0 1.4rem 0' }}>
+                      Déjanos tus datos y te daremos la bienvenida este domingo a las 5:00 PM.
                     </p>
 
-                    <div className="contacto-inputs-2col">
-                      <div>
-                        <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: '600', color: '#44403c', marginBottom: '0.45rem' }}>
-                          Nombre completo
-                        </label>
-                        <input
-                          type="text"
-                          required
-                          placeholder="Ej. Ana Lucía Torres"
-                          value={contactoForm.nombre}
-                          onChange={(e) => setContactoForm({ ...contactoForm, nombre: e.target.value })}
-                          className="contacto-input-field"
-                        />
+                    {contactoError && (
+                      <div className="error-message" style={{ marginBottom: '1rem', borderRadius: '10px' }}>
+                        {contactoError}
                       </div>
-                      <div>
-                        <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: '600', color: '#44403c', marginBottom: '0.45rem' }}>
-                          WhatsApp o correo electrónico
-                        </label>
-                        <input
-                          type="text"
-                          required
-                          placeholder="Ej. 902 225 200 o correo@..."
-                          value={contactoForm.contacto}
-                          onChange={(e) => setContactoForm({ ...contactoForm, contacto: e.target.value })}
-                          className="contacto-input-field"
-                        />
-                      </div>
-                    </div>
+                    )}
 
-                    <div>
-                      <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: '600', color: '#44403c', margin: '1.2rem 0 0.6rem 0' }}>
-                        ¿Qué área te llama más la atención?
-                      </label>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem' }}>
-                        {[
-                          'Participar los domingos',
-                          'Formación franciscana',
-                          'Apostolado y triduos',
-                          'Ministerio de música'
-                        ].map((areaName) => {
-                          const isSelected = contactoForm.area === areaName;
-                          return (
-                            <button
-                              type="button"
-                              key={areaName}
-                              onClick={() => setContactoForm({ ...contactoForm, area: areaName })}
-                              className={`contacto-tag-btn ${isSelected ? 'active' : ''}`}
-                            >
-                              {areaName}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    <div>
-                      <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: '600', color: '#44403c', margin: '1.2rem 0 0.45rem 0' }}>
-                        Mensaje opcional
-                      </label>
-                      <textarea
-                        placeholder="Cuéntanos si vienes por primera vez o si tienes alguna consulta..."
-                        value={contactoForm.mensaje}
-                        onChange={(e) => setContactoForm({ ...contactoForm, mensaje: e.target.value })}
-                        className="contacto-input-field"
-                        style={{ minHeight: '85px', resize: 'vertical' }}
-                      />
-                    </div>
+                    <JoinFormFields
+                      data={contactoForm}
+                      onChange={setContactoForm}
+                      textareaMinHeight="95px"
+                    />
 
                     <button
                       type="submit"
@@ -2174,16 +2191,13 @@ const LandingView = () => {
                       {contactoSubmitting ? 'Enviando...' : (
                         <>
                           Enviar solicitud de bienvenida
-                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                            <path d="m22 2-7 20-4-9-9-4Z" />
-                            <path d="M22 2 11 13" />
-                          </svg>
+                          <SendArrowIcon size={18} />
                         </>
                       )}
                     </button>
                   </form>
                 ) : (
-                  /* Estado de Éxito Fraterno (Imagen 3) */
+                  /* Estado de Éxito Fraterno */
                   <div style={{ textAlign: 'center', padding: '3rem 1.5rem', minHeight: '360px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
                     <div style={{
                       width: '54px',
@@ -2206,7 +2220,7 @@ const LandingView = () => {
                     </h3>
 
                     <p style={{ color: '#57534e', fontSize: '0.96rem', lineHeight: '1.65', maxWidth: '440px', margin: '0 auto 2rem auto' }}>
-                      Recibimos tus datos para <strong>{contactoSubmittedArea}</strong>. Nuestro equipo de acogida de JUFRA Pomalca se pondrá en contacto contigo antes del próximo domingo.
+                      Recibimos tus datos correctamente. Nuestro equipo de acogida de JUFRA Pomalca se pondrá en contacto contigo al <strong>{contactoForm.telefono}</strong> antes del próximo domingo.
                     </p>
 
                     <button
@@ -2298,101 +2312,163 @@ const LandingView = () => {
 
       {/* Modal de Interés */}
       {isInterestModalOpen && (
-        <div className="modal-overlay modal-overlay-blur" onClick={() => setIsInterestModalOpen(false)}>
-          <div className="modal-content modal-elastic" style={{ maxWidth: '480px', background: 'var(--surface)', padding: '2.5rem', borderRadius: '28px' }} onClick={e => e.stopPropagation()}>
-            
-            {submitSuccess ? (
-              <div className="success-state">
-                <div className="success-dove-icon">🕊️</div>
-                <h2 style={{ color: 'var(--tertiary)', marginBottom: '1rem', fontSize: '1.8rem', fontFamily: 'var(--font-serif)', fontWeight: 'bold' }}>¡Paz y Bien!</h2>
-                <p style={{ color: 'var(--text-main)', fontWeight: '600', marginBottom: '0.5rem', fontSize: '1.1rem' }}>¡Registro recibido, {interestData.nombre}!</p>
-                <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem', marginBottom: '2rem', lineHeight: '1.6' }}>
-                  Hemos recibido tus datos con gran alegría. Un hermano de nuestra fraternidad se comunicará contigo vía WhatsApp al número <strong>{interestData.telefono}</strong> para darte la bienvenida e invitarte a nuestra próxima jornada de jóvenes.
-                </p>
-                <button 
-                  type="button" 
-                  className="btn btn-primary" 
-                  onClick={() => {
-                    setIsInterestModalOpen(false);
-                    setSubmitSuccess(false);
-                    setInterestData({ nombre: '', edad: '', telefono: '', mensaje: '' });
-                  }}
-                  style={{ padding: '0.8rem 2.5rem', borderRadius: '12px', boxShadow: '0 4px 15px rgba(107, 142, 35, 0.3)', background: 'var(--tertiary)', width: '100%', fontSize: '1rem', fontWeight: 'bold' }}
-                >
-                  Entendido
-                </button>
-              </div>
-            ) : (
-              <>
-                <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
-                  <span style={{ fontSize: '3.5rem', display: 'block', marginBottom: '0.5rem' }}>🕊️</span>
-                  <h2 style={{ color: 'var(--primary)', marginBottom: '0.5rem', fontSize: '1.8rem', fontFamily: 'var(--font-serif)', fontWeight: 'bold' }}>Únete a JUFRA</h2>
-                  <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem', lineHeight: '1.5' }}>Déjanos tus datos y nos comunicaremos contigo para invitarte a nuestra próxima jornada fraterna.</p>
+        <div className="modal-overlay modal-overlay-blur join-modal-overlay" onClick={() => setIsInterestModalOpen(false)}>
+          <div className="modal-content modal-elastic join-modal-card" onClick={e => e.stopPropagation()}>
+            {/* Columna Izquierda Oscura */}
+            <div className="join-modal-left">
+              <div>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: '#f59e0b', fontSize: '0.78rem', fontWeight: '800', letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: '1rem' }}>
+                  <span style={{ fontSize: '1rem', fontWeight: '900' }}>T</span>
+                  <span>JUFRA POMALCA</span>
                 </div>
-                
-                {errorMessage && (
-                  <div className="error-message" style={{ marginBottom: '1.5rem', borderRadius: '12px' }}>
-                    {errorMessage}
+                <h2 style={{ color: '#ffffff', fontSize: '1.75rem', fontWeight: '800', lineHeight: 1.18, margin: '0 0 0.85rem 0' }}>
+                  Camina con nosotros en fraternidad
+                </h2>
+                <p style={{ color: '#cfc3b8', fontSize: '0.88rem', lineHeight: 1.55, margin: 0 }}>
+                  Déjanos tus datos y nuestro equipo de acogida se pondrá en contacto contigo para invitarte a nuestra próxima jornada fraterna.
+                </p>
+              </div>
+
+              <div style={{ borderTop: '1px solid rgba(255, 255, 255, 0.12)', paddingTop: '1.15rem', display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginTop: '2px', flexShrink: 0 }}>
+                    <rect width="18" height="18" x="3" y="4" rx="2" ry="2" />
+                    <line x1="16" y1="2" x2="16" y2="6" />
+                    <line x1="8" y1="2" x2="8" y2="6" />
+                    <line x1="3" y1="10" x2="21" y2="10" />
+                  </svg>
+                  <div>
+                    <div style={{ fontSize: '0.82rem', fontWeight: '700', color: '#ffffff' }}>Todos los domingos · 5:00 PM</div>
+                    <div style={{ fontSize: '0.75rem', color: '#a89a8e', marginTop: '1px' }}>Formación, oración y compartir fraterno</div>
                   </div>
-                )}
-                
-                <form onSubmit={handleInterestSubmit}>
-                  <div className="input-group input-focus-line" style={{ marginBottom: '1.25rem' }}>
-                    <label style={{ color: 'var(--text-main)', fontWeight: 'bold', fontSize: '0.9rem' }}>Nombre Completo</label>
-                    <input 
-                      type="text" 
-                      required 
-                      placeholder="Ej: Francisco Asís"
-                      value={interestData.nombre}
-                      onChange={(e) => setInterestData({...interestData, nombre: e.target.value})}
-                      style={{ background: 'white', border: '1px solid var(--border)', borderRadius: '10px', padding: '0.85rem' }}
-                    />
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#22c55e" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginTop: '2px', flexShrink: 0 }}>
+                    <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+                    <circle cx="12" cy="10" r="3" />
+                  </svg>
+                  <div>
+                    <div style={{ fontSize: '0.82rem', fontWeight: '700', color: '#ffffff' }}>Parroquia de Pomalca</div>
+                    <div style={{ fontSize: '0.75rem', color: '#a89a8e', marginTop: '1px' }}>Salones parroquiales · Diócesis de Chiclayo</div>
                   </div>
-                  <div className="input-group input-focus-line" style={{ marginBottom: '1.25rem' }}>
-                    <label style={{ color: 'var(--text-main)', fontWeight: 'bold', fontSize: '0.9rem' }}>Edad</label>
-                    <input 
-                      type="number" 
-                      required 
-                      placeholder="Ej: 22"
-                      min="12"
-                      max="40"
-                      value={interestData.edad}
-                      onChange={(e) => setInterestData({...interestData, edad: e.target.value})}
-                      style={{ background: 'white', border: '1px solid var(--border)', borderRadius: '10px', padding: '0.85rem' }}
-                    />
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginTop: '2px', flexShrink: 0 }}>
+                    <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+                  </svg>
+                  <div>
+                    <div style={{ fontSize: '0.82rem', fontWeight: '700', color: '#ffffff' }}>Contacto directo por WhatsApp</div>
+                    <div style={{ fontSize: '0.75rem', color: '#a89a8e', marginTop: '1px' }}>Te respondemos antes del próximo encuentro</div>
                   </div>
-                  <div className="input-group input-focus-line" style={{ marginBottom: '1.25rem' }}>
-                    <label style={{ color: 'var(--text-main)', fontWeight: 'bold', fontSize: '0.9rem' }}>Número de Teléfono / WhatsApp</label>
-                    <input 
-                      type="tel" 
-                      required 
-                      placeholder="Ej: 900 000 000"
-                      value={interestData.telefono}
-                      onChange={(e) => setInterestData({...interestData, telefono: e.target.value})}
-                      style={{ background: 'white', border: '1px solid var(--border)', borderRadius: '10px', padding: '0.85rem' }}
-                    />
+                </div>
+              </div>
+            </div>
+
+            {/* Columna Derecha Formulario */}
+            <div className="join-modal-right">
+              {submitSuccess ? (
+                <div style={{ textAlign: 'center', padding: '1.5rem 0.5rem' }}>
+                  <div style={{
+                    width: '54px',
+                    height: '54px',
+                    borderRadius: '50%',
+                    backgroundColor: '#dcfce7',
+                    color: '#16a34a',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    marginBottom: '1.2rem'
+                  }}>
+                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#16a34a" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
                   </div>
-                  <div className="input-group input-focus-line" style={{ marginBottom: '2rem' }}>
-                    <label style={{ color: 'var(--text-main)', fontWeight: 'bold', fontSize: '0.9rem' }}>Déjanos un mensaje (Opcional)</label>
-                    <textarea 
-                      placeholder="Ej: Me gustaría unirme a la fraternidad..."
-                      value={interestData.mensaje}
-                      onChange={(e) => setInterestData({...interestData, mensaje: e.target.value})}
-                      style={{ background: 'white', border: '1px solid var(--border)', borderRadius: '10px', padding: '0.85rem', width: '100%', minHeight: '80px', resize: 'vertical', fontFamily: 'inherit' }}
-                    />
-                  </div>
-                  
-                  <div className="flex-responsive" style={{ gap: '1rem' }}>
-                    <button type="button" className="btn btn-ghost" onClick={() => setIsInterestModalOpen(false)} style={{ flex: 1, padding: '0.85rem', borderRadius: '12px', borderColor: 'var(--primary)', color: 'var(--primary)', fontWeight: '600' }}>
-                      Cancelar
+                  <h2 style={{ color: '#1c1917', margin: '0 0 0.5rem 0', fontSize: '1.55rem', fontWeight: '800' }}>¡Paz y Bien!</h2>
+                  <p style={{ color: '#44403c', fontWeight: '600', margin: '0 0 0.5rem 0', fontSize: '1rem' }}>
+                    ¡Registro recibido, {interestData.nombre}!
+                  </p>
+                  <p style={{ color: '#78716c', fontSize: '0.9rem', marginBottom: '1.8rem', lineHeight: 1.55 }}>
+                    Un hermano de nuestra fraternidad se comunicará contigo al <strong>{interestData.telefono}</strong> para invitarte a nuestra próxima jornada fraterna.
+                  </p>
+                  <button
+                    type="button"
+                    className="contacto-submit-btn"
+                    style={{ marginTop: 0, width: '100%', justifyContent: 'center' }}
+                    onClick={() => {
+                      setIsInterestModalOpen(false);
+                      setSubmitSuccess(false);
+                      setInterestData({ nombre: '', edad: '', telefono: '', mensaje: '' });
+                    }}
+                  >
+                    Entendido
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem', marginBottom: '1.35rem' }}>
+                    <div>
+                      <h2 style={{ color: '#1c1917', margin: '0 0 0.25rem 0', fontSize: '1.45rem', fontWeight: '800' }}>
+                        Únete a JUFRA
+                      </h2>
+                      <p style={{ color: '#78716c', fontSize: '0.86rem', margin: 0 }}>
+                        Completa tus datos para recibir nuestra invitación.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      className="join-modal-close"
+                      aria-label="Cerrar"
+                      onClick={() => setIsInterestModalOpen(false)}
+                    >
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                        <line x1="18" y1="6" x2="6" y2="18" />
+                        <line x1="6" y1="6" x2="18" y2="18" />
+                      </svg>
                     </button>
-                    <button type="submit" className="btn btn-primary" disabled={isSubmitting} style={{ flex: 1, padding: '0.85rem', borderRadius: '12px', boxShadow: '0 4px 15px rgba(139, 90, 43, 0.3)', fontWeight: 'bold' }}>
-                      {isSubmitting ? 'Enviando...' : 'Enviar Datos'}
-                    </button>
                   </div>
-                </form>
-              </>
-            )}
+
+                  {errorMessage && (
+                    <div className="error-message" style={{ marginBottom: '1rem', borderRadius: '10px' }}>
+                      {errorMessage}
+                    </div>
+                  )}
+
+                  <form onSubmit={handleInterestSubmit}>
+                    <JoinFormFields
+                      data={interestData}
+                      onChange={setInterestData}
+                      textareaMinHeight="90px"
+                      compact
+                    />
+
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        className="join-modal-cancel-btn"
+                        onClick={() => setIsInterestModalOpen(false)}
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        type="submit"
+                        className="contacto-submit-btn"
+                        disabled={isSubmitting}
+                        style={{ marginTop: 0, padding: '0.78rem 1.4rem', fontSize: '0.9rem' }}
+                      >
+                        {isSubmitting ? 'Enviando...' : (
+                          <>
+                            Enviar solicitud
+                            <SendArrowIcon size={16} />
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </form>
+                </>
+              )}
+            </div>
           </div>
         </div>
       )}
