@@ -1,7 +1,7 @@
 import { getImageUrl } from '../../config/api';
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Compass, ChevronRight, Sun, HeartHandshake, Globe, ArrowUpRight } from 'lucide-react';
+import { Compass, ChevronRight, Sun, HeartHandshake, Globe, ArrowUpRight, MapPin, Search, ExternalLink } from 'lucide-react';
 import api from '../../config/api';
 import { DEPARTAMENTOS_MAPA } from '../../config/mapData';
 import SafeImage from '../SafeImage';
@@ -519,23 +519,6 @@ const LandingView = () => {
     const finalNumber = cleanNumber.length === 9 ? `51${cleanNumber}` : cleanNumber;
     const message = `¡Paz y Bien! Deseo contactarme con la Fraternidad ${nombre} de JUFRA en el Perú. 🕊️`;
     return `https://wa.me/${finalNumber}?text=${encodeURIComponent(message)}`;
-  };
-
-  const getZonaStyles = (zona) => {
-    switch (zona) {
-      case 'norte':
-        return { color: '#8B4513', badgeClass: 'norte' };
-      case 'centro':
-        return { color: '#D4A574', badgeClass: 'centro' };
-      case 'lima_callao_sur_medio':
-        return { color: '#1A5276', badgeClass: 'lima-callao-sur-medio' };
-      case 'sur_altiplano':
-        return { color: '#6C3483', badgeClass: 'sur-altiplano' };
-      case 'sur':
-        return { color: '#6B8E23', badgeClass: 'sur' };
-      default:
-        return { color: 'var(--primary)', badgeClass: '' };
-    }
   };
 
   useEffect(() => {
@@ -1797,226 +1780,246 @@ const LandingView = () => {
           </div>
 
           <div className="nacional-body-wrap">
-            <div className="jufra-peru-container">
-            {/* Columna Izquierda: Mapa Interactivo SVG */}
-            <div className="map-column">
-              <div className="map-header-hint">
-                <span>🗺️</span> Haz clic en un departamento resaltado para filtrar
-              </div>
-              
-              <div className="peru-svg-wrapper">
-                <svg viewBox="0 0 800 1168" className="peru-svg" preserveAspectRatio="xMidYMid meet">
-                  <g>
-                    {DEPARTAMENTOS_MAPA.map(dep => {
-                      const count = fraternidades.filter(f => normalizeString(f.departamento) === normalizeString(dep.id)).length;
-                      const hasFrats = count > 0;
-                      const isSelected = normalizeString(selectedDepto) === normalizeString(dep.id);
-                      
-                      return (
-                        <path
-                          key={dep.id}
-                          d={dep.path}
-                          className={`depto-path ${hasFrats ? 'has-frats' : ''} ${isSelected ? 'active-selected' : ''}`}
-                          onMouseEnter={() => setHoveredDepto({ name: dep.name, count })}
-                          onMouseLeave={() => setHoveredDepto(null)}
-                          onClick={() => {
-                            if (hasFrats) {
-                              setSelectedDepto(normalizeString(selectedDepto) === normalizeString(dep.id) ? 'todos' : dep.id);
-                            }
-                          }}
-                        />
-                      );
-                    })}
-                  </g>
-                </svg>
-
-                {/* Floating Map Tooltip */}
-                {hoveredDepto && (
-                  <div className="map-tooltip">
-                    <h4>{hoveredDepto.name}</h4>
-                    <p>{hoveredDepto.count > 0 ? `${hoveredDepto.count} ${hoveredDepto.count === 1 ? 'fraternidad' : 'fraternidades'} activa(s)` : 'Sin fraternidades registradas'}</p>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Columna Derecha: Controles y Tarjetas de Directorio */}
-            <div className="directory-column">
-              <div className="directory-controls">
-                
-                {/* 1. Barra de Búsqueda */}
-                <div className="search-frat-wrapper">
-                  <span className="search-frat-icon">🔍</span>
-                  <input
-                    type="text"
-                    className="search-frat-input"
-                    placeholder="Buscar fraternidad, parroquia o contacto..."
-                    value={searchFrat}
-                    onChange={(e) => setSearchFrat(e.target.value)}
-                  />
-                </div>
-
-                {/* 2. Selectores de Filtros en una Fila (Región y Departamento) */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', marginTop: '0.4rem' }}>
-                  <div className="depto-filter-mobile-wrapper" style={{ gap: '0.3rem' }}>
-                    <label htmlFor="mobile-region-select" style={{ fontSize: '0.72rem', fontWeight: '800', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Región JUFRA:</label>
-                    <select
-                      id="mobile-region-select"
-                      className="depto-dropdown-select"
-                      value={selectedZona}
-                      onChange={(e) => setSelectedZona(e.target.value)}
-                      style={{ height: '40px', fontSize: '0.85rem', padding: '0.25rem 0.5rem', borderRadius: '10px' }}
-                    >
-                      <option value="todas">🇵🇪 Todas las Regiones</option>
-                      <option value="norte">🪵 Región Norte</option>
-                      <option value="centro">☀️ Región Centro</option>
-                      <option value="lima_callao_sur_medio">🌊 Región L.C. y Sur Medio</option>
-                      <option value="sur_altiplano">🏔️ Región Sur Altiplano</option>
-                    </select>
+            <div className="jufra-peru-panel">
+              <div className="jufra-peru-container">
+                {/* Columna Izquierda: Mapa Interactivo SVG (Conservado) */}
+                <div className="map-column">
+                  <div className="map-header-hint">
+                    <MapPin size={15} strokeWidth={2.2} color="#f59e0b" />
+                    <span>Haz clic en un departamento resaltado para filtrar</span>
                   </div>
 
-                  <div className="depto-filter-mobile-wrapper" style={{ gap: '0.3rem' }}>
-                    <label htmlFor="mobile-depto-select" style={{ fontSize: '0.72rem', fontWeight: '800', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Departamento:</label>
-                    <select
-                      id="mobile-depto-select"
-                      className="depto-dropdown-select"
-                      value={selectedDepto}
-                      onChange={(e) => setSelectedDepto(e.target.value)}
-                      style={{ height: '40px', fontSize: '0.85rem', padding: '0.25rem 0.5rem', borderRadius: '10px' }}
-                    >
-                      <option value="todos">Todos los Departamentos</option>
-                      {activeDeptos.map(dep => (
-                        <option key={dep} value={dep}>📍 {dep}</option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-              </div>
+                  <div className="peru-svg-wrapper">
+                    <svg viewBox="0 0 800 1168" className="peru-svg" preserveAspectRatio="xMidYMid meet">
+                      <g>
+                        {DEPARTAMENTOS_MAPA.map(dep => {
+                          const count = fraternidades.filter(f => normalizeString(f.departamento) === normalizeString(dep.id)).length;
+                          const hasFrats = count > 0;
+                          const isSelected = normalizeString(selectedDepto) === normalizeString(dep.id);
+                          const isLocalBase = normalizeString(dep.id) === 'lambayeque';
 
-              {/* Barra de estado de filtros activos */}
-              {(selectedDepto !== 'todos' || selectedZona !== 'todas' || searchFrat.trim()) && (
-                <div className="filter-status-bar">
-                  <div>
-                    Filtros activos: {selectedZona !== 'todas' && (
-                      <span>
-                        Región {
-                          selectedZona === 'lima_callao_sur_medio' ? 'Lima, Callao y Sur Medio' :
-                          selectedZona === 'sur_altiplano' ? 'Sur Altiplano' :
-                          selectedZona === 'norte' ? 'Norte' :
-                          selectedZona === 'centro' ? 'Centro' :
-                          selectedZona
-                        } •{' '}
-                      </span>
-                    )}
-                    {selectedDepto !== 'todos' && <span>{selectedDepto} • </span>}
-                    {searchFrat.trim() && <span>Búsqueda: "{searchFrat}" • </span>}
-                    <span style={{ color: 'var(--text-muted)' }}>({filteredFraternidades.length} encontradas)</span>
-                  </div>
-                  <button className="btn-reset-filters" onClick={() => { setSelectedDepto('todos'); setSelectedZona('todas'); setSearchFrat(''); }}>
-                    Restablecer
-                  </button>
-                </div>
-              )}
-
-              {/* Listado de Tarjetas */}
-              {loadingFrat ? (
-                <div style={{ textAlign: 'center', padding: '3rem' }}>
-                  <div className="spinner" style={{ marginBottom: '1rem' }}></div>
-                  <p style={{ color: 'var(--text-muted)' }}>Cargando fraternidades nacionales...</p>
-                </div>
-              ) : filteredFraternidades.length === 0 ? (
-                <div className="directory-empty-state">
-                  <span>🕊️</span>
-                  <h4>Paz y Bien</h4>
-                  <p>No se encontraron fraternidades registradas con los filtros seleccionados.</p>
-                  <button 
-                    className="btn btn-primary mt-4" 
-                    onClick={() => { setSelectedDepto('todos'); setSelectedZona('todas'); setSearchFrat(''); }}
-                    style={{ fontSize: '0.85rem', padding: '0.5rem 1.5rem' }}
-                  >
-                    Ver todas las fraternidades
-                  </button>
-                </div>
-              ) : (
-                <div className="cards-scroll-container">
-                  {filteredFraternidades.map(frat => {
-                    const zStyle = getZonaStyles(frat.zona);
-                    return (
-                      <div 
-                        key={frat._id} 
-                        className="frat-card-premium" 
-                        style={{ '--card-border-color': zStyle.color }}
-                      >
-                        <div>
-                          <div className="frat-card-header" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '6px', marginBottom: '0.75rem' }}>
-                            <h3 className="frat-card-title" style={{ width: '100%' }}>{frat.nombre}</h3>
-                            <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', width: '100%' }}>
-                              <div className="frat-card-depto" style={{ marginTop: 0 }}>
-                                <span>📍</span> {frat.departamento}
-                              </div>
-                              <span className={`frat-card-badge ${zStyle.badgeClass}`} style={{ whiteSpace: 'nowrap', fontSize: '0.62rem', padding: '2px 8px' }}>
-                                {
-                                  frat.zona === 'lima_callao_sur_medio' ? '🌊 Lima, Callao y S.M.' :
-                                  frat.zona === 'sur_altiplano' ? '🏔️ Sur Altiplano' :
-                                  frat.zona === 'norte' ? '🪵 Norte' :
-                                  frat.zona === 'centro' ? '☀️ Centro' :
-                                  frat.zona
+                          return (
+                            <path
+                              key={dep.id}
+                              d={dep.path}
+                              className={`depto-path ${hasFrats ? 'has-frats' : ''} ${isLocalBase ? 'is-local-base' : ''} ${isSelected ? 'active-selected' : ''}`}
+                              onMouseEnter={() => setHoveredDepto({ name: dep.name, count })}
+                              onMouseLeave={() => setHoveredDepto(null)}
+                              onClick={() => {
+                                if (hasFrats) {
+                                  setSelectedDepto(normalizeString(selectedDepto) === normalizeString(dep.id) ? 'todos' : dep.id);
                                 }
-                              </span>
-                            </div>
-                          </div>
+                              }}
+                            />
+                          );
+                        })}
+                      </g>
+                    </svg>
 
-                          <div className="frat-card-body">
-                            {frat.parroquia && (
-                              <div className="frat-detail-item">
-                                <span className="frat-detail-icon">🏛️</span>
-                                <span>{frat.parroquia}</span>
-                              </div>
-                            )}
-                            {frat.contacto && (
-                              <div className="frat-detail-item">
-                                <span className="frat-detail-icon">👤</span>
-                                <span>{frat.contacto}</span>
-                              </div>
-                            )}
-                            {frat.telefono && (
-                              <div className="frat-detail-item">
-                                <span className="frat-detail-icon">📞</span>
-                                <span>{frat.telefono}</span>
-                              </div>
-                            )}
-                          </div>
-                        </div>
-
-                        <div className="frat-card-actions">
-                          {frat.telefono && (
-                            <a
-                              href={getWhatsAppLink(frat.telefono, frat.nombre)}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="btn-card-action btn-card-whatsapp"
-                            >
-                              💬 WhatsApp
-                            </a>
-                          )}
-                          {frat.enlaceSocial && (
-                            <a
-                              href={frat.enlaceSocial}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="btn-card-action btn-card-social"
-                            >
-                              🌐 Red Social
-                            </a>
-                          )}
-                        </div>
+                    {/* Floating Map Tooltip */}
+                    {hoveredDepto && (
+                      <div className="map-tooltip">
+                        <h4>{hoveredDepto.name}</h4>
+                        <p>{hoveredDepto.count > 0 ? `${hoveredDepto.count} ${hoveredDepto.count === 1 ? 'fraternidad' : 'fraternidades'} activa(s)` : 'Sin fraternidades registradas'}</p>
                       </div>
-                    );
-                  })}
+                    )}
+                  </div>
+
+                  <div className="map-legend-footer">
+                    <div>
+                      <div>{activeDeptos.length} departamentos con presencia JUFRA ·</div>
+                      <div>Sede local en Lambayeque</div>
+                    </div>
+                    <div className="map-legend-dots">
+                      <span className="map-legend-dot-item">
+                        <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#c2410c', display: 'inline-block' }} />
+                        Pomalca
+                      </span>
+                      <span className="map-legend-dot-item">
+                        <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#7d4822', display: 'inline-block' }} />
+                        Presencia JUFRA
+                      </span>
+                    </div>
+                  </div>
                 </div>
-              )}
+
+                {/* Columna Derecha: Controles y Tarjetas de Directorio */}
+                <div className="directory-column">
+                  <div className="directory-controls">
+                    {/* 1. Barra de Búsqueda */}
+                    <div className="search-frat-wrapper">
+                      <span className="search-frat-icon">
+                        <Search size={15} strokeWidth={2} />
+                      </span>
+                      <input
+                        type="text"
+                        className="search-frat-input"
+                        placeholder="Buscar fraternidad, parroquia o ciudad..."
+                        value={searchFrat}
+                        onChange={(e) => setSearchFrat(e.target.value)}
+                      />
+                    </div>
+
+                    {/* 2. Selectores de Filtros en una Fila (Región y Departamento) */}
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                      <select
+                        id="mobile-region-select"
+                        aria-label="Filtrar por región JUFRA"
+                        className="depto-dropdown-select"
+                        value={selectedZona}
+                        onChange={(e) => setSelectedZona(e.target.value)}
+                      >
+                        <option value="todas">Todas las regiones</option>
+                        <option value="norte">Región Norte</option>
+                        <option value="centro">Región Centro</option>
+                        <option value="lima_callao_sur_medio">Región L.C. y Sur Medio</option>
+                        <option value="sur_altiplano">Región Sur Altiplano</option>
+                      </select>
+
+                      <select
+                        id="mobile-depto-select"
+                        aria-label="Filtrar por departamento"
+                        className="depto-dropdown-select"
+                        value={selectedDepto}
+                        onChange={(e) => setSelectedDepto(e.target.value)}
+                      >
+                        <option value="todos">Todos los departamentos</option>
+                        {activeDeptos.map(dep => (
+                          <option key={dep} value={dep}>{dep}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Barra de estado de filtros activos */}
+                  {(selectedDepto !== 'todos' || selectedZona !== 'todas' || searchFrat.trim()) && (
+                    <div className="filter-status-bar">
+                      <div>
+                        Filtros activos: {selectedZona !== 'todas' && (
+                          <span>
+                            Región {
+                              selectedZona === 'lima_callao_sur_medio' ? 'Lima, Callao y Sur Medio' :
+                              selectedZona === 'sur_altiplano' ? 'Sur Altiplano' :
+                              selectedZona === 'norte' ? 'Norte' :
+                              selectedZona === 'centro' ? 'Centro' :
+                              selectedZona
+                            } •{' '}
+                          </span>
+                        )}
+                        {selectedDepto !== 'todos' && <span>{selectedDepto} • </span>}
+                        {searchFrat.trim() && <span>Búsqueda: "{searchFrat}" • </span>}
+                        <span style={{ opacity: 0.85 }}>({filteredFraternidades.length} encontradas)</span>
+                      </div>
+                      <button className="btn-reset-filters" onClick={() => { setSelectedDepto('todos'); setSelectedZona('todas'); setSearchFrat(''); }}>
+                        Restablecer
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Listado de Tarjetas */}
+                  {loadingFrat ? (
+                    <div style={{ textAlign: 'center', padding: '3rem', color: '#b8a99a' }}>
+                      <div className="spinner" style={{ marginBottom: '1rem' }}></div>
+                      <p style={{ margin: 0 }}>Cargando fraternidades nacionales...</p>
+                    </div>
+                  ) : filteredFraternidades.length === 0 ? (
+                    <div className="directory-empty-state" style={{ background: '#160e08', border: '1px solid rgba(255,255,255,0.08)', color: '#f5efe8' }}>
+                      <span>🕊️</span>
+                      <h4 style={{ color: '#ffffff' }}>Paz y Bien</h4>
+                      <p style={{ color: '#9c8d80' }}>No se encontraron fraternidades registradas con los filtros seleccionados.</p>
+                      <button
+                        className="btn btn-primary mt-4"
+                        onClick={() => { setSelectedDepto('todos'); setSelectedZona('todas'); setSearchFrat(''); }}
+                        style={{ fontSize: '0.85rem', padding: '0.5rem 1.5rem' }}
+                      >
+                        Ver todas las fraternidades
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="cards-scroll-container">
+                      {filteredFraternidades.map(frat => {
+                        const isPomalcaCard = String(frat.nombre || '').toUpperCase().includes('POMALCA');
+                        const zonaText =
+                          frat.zona === 'lima_callao_sur_medio' ? 'Zona Lima, Callao y S.M.' :
+                          frat.zona === 'sur_altiplano' ? 'Zona Sur Altiplano' :
+                          frat.zona === 'norte' ? 'Zona Norte' :
+                          frat.zona === 'centro' ? 'Zona Centro' :
+                          frat.zona || '';
+
+                        return (
+                          <div
+                            key={frat._id}
+                            className={`frat-card-premium ${isPomalcaCard ? 'is-local-highlight' : ''}`}
+                          >
+                            <div>
+                              <div className="frat-card-meta-line">
+                                <span className="frat-card-meta-depto">{frat.departamento}</span>
+                                {zonaText && <span className="frat-card-meta-zona">· {zonaText}</span>}
+                              </div>
+                              <h3 className="frat-card-title">{frat.nombre}</h3>
+                              {(frat.parroquia || frat.contacto || frat.telefono) && (
+                                <div className="frat-card-location">
+                                  <MapPin size={13} strokeWidth={2} color="#ea580c" style={{ marginTop: '2px', flexShrink: 0 }} />
+                                  <span>{frat.parroquia || frat.contacto || frat.telefono}</span>
+                                </div>
+                              )}
+                            </div>
+
+                            {(isPomalcaCard || frat.enlaceSocial || frat.telefono) && (
+                              <div className="frat-card-actions">
+                                {isPomalcaCard ? (
+                                  <a href="#contacto" className="frat-card-text-link">
+                                    <span>Ir a contacto</span>
+                                    <ExternalLink size={12} strokeWidth={2.2} />
+                                  </a>
+                                ) : (
+                                  <>
+                                    {frat.enlaceSocial && (
+                                      <a
+                                        href={frat.enlaceSocial}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="frat-card-text-link"
+                                      >
+                                        <span>Red social</span>
+                                        <ExternalLink size={12} strokeWidth={2.2} />
+                                      </a>
+                                    )}
+                                    {frat.telefono && (
+                                      <a
+                                        href={getWhatsAppLink(frat.telefono, frat.nombre)}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="frat-card-text-link"
+                                        style={{ color: '#4ade80' }}
+                                      >
+                                        <span>WhatsApp</span>
+                                        <ExternalLink size={12} strokeWidth={2.2} />
+                                      </a>
+                                    )}
+                                  </>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {/* Pie del directorio */}
+                  <div className="nacional-directory-footer">
+                    <span className="nacional-directory-count">
+                      Mostrando {filteredFraternidades.length} de {fraternidades.length} fraternidades
+                    </span>
+                    <Link to="/jufra-peru" className="nacional-directory-all-link">
+                      <span>Ver directorio completo de las {fraternidades.length} fraternidades en JUFRA Perú</span>
+                      <ArrowUpRight size={14} strokeWidth={2.2} />
+                    </Link>
+                  </div>
+                </div>
+              </div>
             </div>
-          </div>
           </div>
         </section>
 

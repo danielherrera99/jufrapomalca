@@ -2379,68 +2379,76 @@ input:focus {
 
 .jufra-peru-section {
   position: relative;
-  background: linear-gradient(180deg, #FAF6F0 0%, #FFFFFF 50%, #FFFAF3 100%);
+  background-color: #1c110a;
   overflow: hidden;
+}
+
+.jufra-peru-panel {
+  max-width: 1280px;
+  margin: 0 auto;
+  background-color: #23160d;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 20px;
+  padding: 1.5rem;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.4);
 }
 
 .jufra-peru-container {
   display: grid;
-  grid-template-columns: 1.15fr 1.25fr;
-  gap: 3rem;
-  max-width: 1280px;
+  grid-template-columns: 0.94fr 1.36fr;
+  gap: 1.5rem;
+  max-width: 100%;
   margin: 0 auto;
-  align-items: flex-start;
+  align-items: stretch;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 960px) {
   .jufra-peru-container {
     grid-template-columns: 1fr;
-    gap: 2rem;
+    gap: 1.5rem;
   }
 }
 
 /* Columna del Mapa */
 .map-column {
-  background: rgba(255, 255, 255, 0.7);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.6);
-  border-radius: 28px;
-  padding: 2rem;
-  box-shadow: var(--shadow-lg);
+  background: #140c07;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 14px;
+  padding: 1.3rem 1.35rem;
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: space-between;
   position: relative;
-  transition: all 0.3s ease;
+  transition: border-color 0.3s ease;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 960px) {
   .map-column {
     display: none !important; /* Ocultar mapa en móvil y pantallas pequeñas */
   }
 }
 
 .map-column:hover {
-  box-shadow: var(--shadow-xl);
-  border-color: rgba(139, 90, 43, 0.15);
+  border-color: rgba(245, 158, 11, 0.2);
 }
 
 .map-header-hint {
-  font-size: 0.85rem;
-  color: var(--text-muted);
-  font-weight: 600;
+  width: 100%;
+  font-size: 0.8rem;
+  color: #b8a99a;
+  font-weight: 500;
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin-bottom: 1.5rem;
+  gap: 7px;
+  margin-bottom: 0.75rem;
 }
 
 .peru-svg-wrapper {
   position: relative;
   width: 100%;
-  max-width: 330px; /* Precise aspect-ratio width for a 480px height to prevent geographical stretching */
-  height: 480px;
+  max-width: 320px;
+  height: 430px;
   display: flex;
   justify-content: center;
   margin: 0 auto;
@@ -2449,35 +2457,68 @@ input:focus {
 .peru-svg {
   width: 100%;
   height: 100%;
-  filter: drop-shadow(0 15px 25px rgba(139, 90, 43, 0.12));
+  filter: drop-shadow(0 15px 25px rgba(0, 0, 0, 0.45));
 }
 
-/* Departamento SVG Paths */
+/* Departamento SVG Paths (Tema Oscuro JUFRA Perú) */
 .depto-path {
-  fill: #F5ECE0; /* Beige claro premium */
-  stroke: #FFFFFF;
-  stroke-width: 1.5px;
+  fill: #271910;
+  stroke: #402b1d;
+  stroke-width: 1.3px;
   stroke-linejoin: round;
-  transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .depto-path.has-frats {
-  fill: #EADBC8;
+  fill: #7d4822;
+  stroke: #1c110a;
   cursor: pointer;
 }
 
+.depto-path.has-frats.is-local-base {
+  fill: #c2410c;
+}
+
 .depto-path.has-frats:hover {
-  fill: var(--secondary);
-  stroke: #FFFFFF;
-  stroke-width: 2px;
-  filter: drop-shadow(0 4px 8px rgba(212, 165, 116, 0.4));
+  fill: #d97706;
+  stroke: #fbbf24;
+  stroke-width: 1.8px;
+  filter: drop-shadow(0 4px 10px rgba(245, 158, 11, 0.35));
 }
 
 .depto-path.active-selected {
-  fill: var(--primary) !important;
-  stroke: #FFFFFF;
+  fill: #f59e0b !important;
+  stroke: #ffffff;
   stroke-width: 2px;
-  filter: drop-shadow(0 6px 12px rgba(139, 69, 19, 0.3));
+  filter: drop-shadow(0 6px 14px rgba(245, 158, 11, 0.45));
+}
+
+.map-legend-footer {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding-top: 0.85rem;
+  margin-top: 0.75rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 0.72rem;
+  color: #9c8d80;
+}
+
+.map-legend-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.map-legend-dot-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #cbbdb0;
+  font-weight: 500;
 }
 
 /* Floating Tooltip */
@@ -2515,21 +2556,15 @@ input:focus {
 .directory-column {
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
+  gap: 0.9rem;
   width: 100%;
+  min-width: 0;
 }
 
 .directory-controls {
-  background: rgba(255, 255, 255, 0.8);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.6);
-  border-radius: 24px;
-  padding: 1.5rem;
-  box-shadow: var(--shadow-md);
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: 0.75rem;
 }
 
 .search-frat-wrapper {
@@ -2541,24 +2576,32 @@ input:focus {
 .search-frat-icon {
   position: absolute;
   left: 14px;
-  font-size: 1.1rem;
-  opacity: 0.6;
-  color: var(--primary);
+  display: inline-flex;
+  color: #8f8073;
   pointer-events: none;
 }
 
 .search-frat-input {
-  padding-left: 42px !important;
-  border: 1px solid rgba(139, 90, 43, 0.15) !important;
-  border-radius: 12px !important;
-  font-size: 0.95rem;
-  height: 48px;
-  transition: all 0.3s ease;
+  width: 100%;
+  padding: 0.72rem 1rem 0.72rem 40px !important;
+  background-color: #160e08 !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border-radius: 10px !important;
+  color: #f5efe8 !important;
+  font-size: 0.88rem;
+  height: 44px;
+  box-sizing: border-box;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.search-frat-input::placeholder {
+  color: #7d6e62;
 }
 
 .search-frat-input:focus {
-  border-color: var(--primary) !important;
-  box-shadow: 0 0 0 3px rgba(139, 90, 43, 0.1) !important;
+  border-color: #f59e0b !important;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.18) !important;
 }
 
 .zone-filter-chips {
@@ -2644,18 +2687,27 @@ input:focus {
 }
 
 .depto-dropdown-select {
-  height: 46px;
-  border: 1px solid rgba(139, 90, 43, 0.15) !important;
-  border-radius: 12px !important;
-  background-color: white !important;
-  font-size: 0.9rem;
+  width: 100%;
+  height: 42px;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border-radius: 10px !important;
+  background-color: #160e08 !important;
+  color: #f5efe8 !important;
+  font-size: 0.85rem;
   font-weight: 600;
+  padding: 0 0.75rem;
   cursor: pointer;
-  transition: all 0.3s;
+  outline: none;
+  transition: border-color 0.2s ease;
 }
 
 .depto-dropdown-select:focus {
-  border-color: var(--primary) !important;
+  border-color: #f59e0b !important;
+}
+
+.depto-dropdown-select option {
+  background-color: #1c110a;
+  color: #f5efe8;
 }
 
 /* Active Filtering Status Alert Bar */
@@ -2663,12 +2715,12 @@ input:focus {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: #FFF8DC;
-  border: 1px solid rgba(212, 165, 116, 0.4);
-  padding: 0.75rem 1.25rem;
-  border-radius: 14px;
-  font-size: 0.85rem;
-  color: var(--primary);
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px solid rgba(245, 158, 11, 0.28);
+  padding: 0.6rem 1rem;
+  border-radius: 10px;
+  font-size: 0.8rem;
+  color: #fbbf24;
   font-weight: 600;
   animation: fadeIn 0.3s ease;
 }
@@ -2676,174 +2728,164 @@ input:focus {
 .btn-reset-filters {
   background: transparent;
   border: none;
-  color: var(--primary);
+  color: #f59e0b;
   text-decoration: underline;
   cursor: pointer;
-  font-weight: 800;
-  font-size: 0.85rem;
+  font-weight: 700;
+  font-size: 0.8rem;
   padding: 2px 6px;
   border-radius: 4px;
-  transition: background 0.2s;
 }
 
 .btn-reset-filters:hover {
-  background: rgba(139, 90, 43, 0.08);
+  background: rgba(245, 158, 11, 0.15);
 }
 
-/* Tarjetas Premium del Directorio */
+/* Tarjetas Oscuras del Directorio */
 .cards-scroll-container {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 1.5rem;
-  max-height: 520px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+  max-height: 400px;
   overflow-y: auto;
   padding-right: 6px;
 }
 
+@media (max-width: 640px) {
+  .cards-scroll-container {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Custom Scrollbar for Cards */
 .cards-scroll-container::-webkit-scrollbar {
-  width: 6px;
+  width: 8px;
 }
 .cards-scroll-container::-webkit-scrollbar-track {
-  background: rgba(0, 0, 0, 0.02);
+  background: rgba(255, 255, 255, 0.04);
   border-radius: 10px;
 }
 .cards-scroll-container::-webkit-scrollbar-thumb {
-  background: rgba(139, 90, 43, 0.15);
+  background: rgba(255, 255, 255, 0.2);
   border-radius: 10px;
 }
 .cards-scroll-container::-webkit-scrollbar-thumb:hover {
-  background: rgba(139, 90, 43, 0.3);
+  background: rgba(245, 158, 11, 0.45);
 }
 
 .frat-card-premium {
-  background: rgba(255, 255, 255, 0.8);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border-radius: 20px;
-  padding: 1.5rem;
-  box-shadow: 0 10px 25px rgba(139, 90, 43, 0.04);
+  background: #160e08;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 1rem 1.1rem;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  min-height: 220px;
-  border: 1px solid rgba(255, 255, 255, 0.5);
-  transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  gap: 0.65rem;
+  transition: border-color 0.25s ease, transform 0.25s ease, background-color 0.25s ease;
   position: relative;
-  overflow: hidden;
 }
 
-.frat-card-premium::before {
-  content: '';
-  position: absolute;
-  top: 0; left: 0; bottom: 0;
-  width: 5px;
-  background: var(--card-border-color, var(--primary));
-  transition: width 0.3s ease;
+.frat-card-premium.is-local-highlight {
+  border-color: rgba(234, 88, 12, 0.7);
 }
 
 .frat-card-premium:hover {
-  transform: translateY(-5px);
-  box-shadow: 0 15px 30px rgba(139, 90, 43, 0.1);
-  border-color: var(--card-border-color, var(--primary));
-  background: rgba(255, 255, 255, 0.95);
+  transform: translateY(-2px);
+  border-color: rgba(245, 158, 11, 0.55);
+  background: #1a110a;
 }
 
-.frat-card-premium:hover::before {
-  width: 8px;
-}
-
-.frat-card-header {
+.frat-card-meta-line {
+  font-size: 0.73rem;
+  font-weight: 600;
+  margin-bottom: 0.3rem;
   display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  margin-bottom: 0.75rem;
-  gap: 10px;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.frat-card-meta-depto {
+  color: #f59e0b;
+}
+
+.frat-card-meta-zona {
+  color: #8a7a6e;
 }
 
 .frat-card-title {
   margin: 0;
   font-family: var(--font-heading);
-  font-size: 1.15rem;
-  font-weight: 800;
-  color: var(--primary);
-  line-height: 1.2;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1.25;
 }
 
-.frat-card-depto {
-  font-size: 0.75rem;
-  color: var(--text-muted);
-  font-weight: bold;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin-top: 3px;
-}
-
-.frat-card-badge {
-  padding: 3px 8px;
-  border-radius: 20px;
-  font-size: 0.65rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-.frat-card-badge.norte {
-  background: rgba(139, 90, 43, 0.08);
-  color: var(--primary);
-  border: 1px solid rgba(139, 90, 43, 0.2);
-}
-
-.frat-card-badge.centro {
-  background: rgba(212, 165, 116, 0.12);
-  color: #B45309;
-  border: 1px solid rgba(212, 165, 116, 0.25);
-}
-
-.frat-card-badge.lima-callao-sur-medio {
-  background: rgba(26, 82, 118, 0.08);
-  color: #1A5276;
-  border: 1px solid rgba(26, 82, 118, 0.25);
-}
-
-.frat-card-badge.sur-altiplano {
-  background: rgba(108, 52, 131, 0.08);
-  color: #6C3483;
-  border: 1px solid rgba(108, 52, 131, 0.25);
-}
-
-.frat-card-badge.sur {
-  background: rgba(107, 142, 35, 0.12);
-  color: #4D7C0F;
-  border: 1px solid rgba(107, 142, 35, 0.25);
-}
-
-.frat-card-body {
-  margin: 0.75rem 0;
-  font-size: 0.82rem;
+.frat-card-location {
   display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  color: var(--text-main);
-}
-
-.frat-detail-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  align-items: flex-start;
+  gap: 6px;
+  color: #9c8d80;
+  font-size: 0.76rem;
   line-height: 1.4;
-}
-
-.frat-detail-icon {
-  opacity: 0.75;
-  font-size: 0.9rem;
+  margin-top: 0.35rem;
 }
 
 .frat-card-actions {
   display: flex;
-  gap: 8px;
-  margin-top: 1rem;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding-top: 0.65rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.frat-card-text-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #f59e0b;
+  font-size: 0.76rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+.frat-card-text-link:hover {
+  color: #fbbf24;
+  text-decoration: underline;
+}
+
+.nacional-directory-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding-top: 0.85rem;
+  margin-top: auto;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  font-size: 0.76rem;
+}
+
+.nacional-directory-count {
+  color: #8a7a6e;
+}
+
+.nacional-directory-all-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #f59e0b;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.nacional-directory-all-link:hover {
+  color: #fbbf24;
+  text-decoration: underline;
 }
 
 .btn-card-action {
@@ -3687,7 +3729,7 @@ input:focus {
 /* Cabecera Oscura JUFRA en el Perú */
 .nacional-dark-header {
   background-color: #1c110a;
-  padding: 3.4rem 1.5rem 2.8rem;
+  padding: 3.4rem 1.5rem 1.6rem;
 }
 
 .nacional-dark-header-inner {
@@ -3767,7 +3809,7 @@ input:focus {
 }
 
 .nacional-body-wrap {
-  padding: 3rem 1.5rem 4.5rem;
+  padding: 0 1.5rem 4rem;
 }
 
 @media (max-width: 640px) {
