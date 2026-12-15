@@ -9,6 +9,7 @@ import HeroCarousel from '../HeroCarousel';
 import HeroQuickModal from '../HeroQuickModal';
 import QuienesSomosPublicSection from '../QuienesSomosPublicSection';
 import GaleriaPublicSection from '../GaleriaPublicSection';
+import FamiliaFranciscanaPublicSection from '../FamiliaFranciscanaPublicSection';
 
 const SendArrowIcon = ({ size = 18 }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -2012,23 +2013,7 @@ const LandingView = () => {
 
         
         {/* Familia Franciscana Section */}
-        <section id="familia" className="section-padding" style={{ background: '#FFFAF3', position: 'relative', overflow: 'hidden' }}>
-          <div className="flex-responsive" style={{ maxWidth: '1100px', margin: '0 auto', alignItems: 'center', gap: '4rem' }}>
-            <div style={{ flex: '1', minWidth: '300px', textAlign: 'center' }}>
-              <span style={{ color: 'var(--secondary)', fontWeight: 'bold', fontSize: '0.9rem', textTransform: 'uppercase', letterSpacing: '2px' }}>Familia Global</span>
-              <h2 className="section-title" style={{ marginBottom: '1.5rem', marginTop: '0.5rem' }}>Nuestra Familia Franciscana</h2>
-              <h4 style={{ color: 'var(--primary)', marginBottom: '1.5rem', fontSize: '1.3rem', fontFamily: 'var(--font-serif)', fontStyle: 'italic' }}>{config.familiaTitulo || 'Las Tres Ramas de la Familia Franciscana'}</h4>
-              <p style={{ color: 'var(--text-muted)', fontSize: '1.1rem', lineHeight: '1.9', maxWidth: '800px', margin: '0 auto' }}>
-                {config.familiaDescripcion || 'La espiritualidad de San Francisco se divide en tres ramas que conforman nuestra gran familia. Caminamos unidos compartiendo el mismo carisma, el ideal de vida evangélica y la misión de llevar paz y bien al mundo.'}
-              </p>
-              <div style={{ marginTop: '2.5rem', display: 'flex', justifyContent: 'center', gap: '1rem', flexWrap: 'wrap' }}>
-                <Link to="/familia" target="_blank" className="btn btn-ghost zoom-hover" style={{ padding: '1rem 2.5rem', textDecoration: 'none' }}>
-                  Conocer más de la familia franciscana
-                </Link>
-              </div>
-            </div>
-          </div>
-        </section>
+        <FamiliaFranciscanaPublicSection config={config} />
 
         
         {/* Sección Encuéntranos · Contacto (Imágenes 2 y 3) */}
