@@ -3649,6 +3649,142 @@ input:focus {
   }
 }
 
+/* Banner Cita Franciscana */
+.quote-banner-section {
+  background-color: #faf6f0;
+  padding: 0 1.5rem 3.5rem;
+  border-bottom: 1px solid #ede4d9;
+}
+
+.quote-banner-card {
+  max-width: 1180px;
+  margin: 0 auto;
+  background-color: #c2410c;
+  border-radius: 18px;
+  padding: 3rem 2.2rem;
+  text-align: center;
+  box-shadow: 0 12px 30px rgba(194, 65, 12, 0.18);
+}
+
+.quote-banner-text {
+  color: #ffffff;
+  font-size: clamp(1.15rem, 2.2vw, 1.52rem);
+  font-weight: 700;
+  line-height: 1.45;
+  max-width: 780px;
+  margin: 0 auto;
+}
+
+.quote-banner-author {
+  color: #fbbf24;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  margin: 1.1rem 0 0 0;
+}
+
+/* Cabecera Oscura JUFRA en el Perú */
+.nacional-dark-header {
+  background-color: #1c110a;
+  padding: 3.4rem 1.5rem 2.8rem;
+}
+
+.nacional-dark-header-inner {
+  max-width: 1280px;
+  margin: 0 auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+}
+
+.nacional-dark-kicker {
+  color: #f59e0b;
+  font-size: 0.84rem;
+  font-weight: 700;
+  margin-bottom: 0.5rem;
+}
+
+.nacional-dark-title {
+  color: #ffffff;
+  font-size: clamp(1.75rem, 3.1vw, 2.4rem);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  margin: 0;
+  max-width: 520px;
+}
+
+.nacional-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.nacional-btn-mundo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.72rem 1.15rem;
+  border-radius: 10px;
+  background-color: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  font-size: 0.84rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.nacional-btn-mundo:hover {
+  background-color: rgba(255, 255, 255, 0.12);
+  border-color: rgba(245, 158, 11, 0.5);
+  color: #ffffff;
+}
+
+.nacional-btn-peru {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.72rem 1.25rem;
+  border-radius: 10px;
+  background-color: #f59e0b;
+  color: #1c110a;
+  font-size: 0.84rem;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 0 4px 14px rgba(245, 158, 11, 0.28);
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.nacional-btn-peru:hover {
+  background-color: #fbbf24;
+  color: #1c110a;
+  transform: translateY(-1px);
+}
+
+.nacional-body-wrap {
+  padding: 3rem 1.5rem 4.5rem;
+}
+
+@media (max-width: 640px) {
+  .quote-banner-section {
+    padding: 0 1rem 2.5rem;
+  }
+  .quote-banner-card {
+    padding: 2rem 1.25rem;
+  }
+  .nacional-dark-header {
+    padding: 2.5rem 1rem 2rem;
+  }
+  .nacional-body-wrap {
+    padding: 2rem 1rem 3rem;
+  }
+}
+
 .contacto-input-field {
   width: 100%;
   padding: 0.85rem 1.1rem;

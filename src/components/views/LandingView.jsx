@@ -1,7 +1,7 @@
 import { getImageUrl } from '../../config/api';
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Compass, ChevronRight, Sun, HeartHandshake } from 'lucide-react';
+import { Compass, ChevronRight, Sun, HeartHandshake, Globe, ArrowUpRight } from 'lucide-react';
 import api from '../../config/api';
 import { DEPARTAMENTOS_MAPA } from '../../config/mapData';
 import SafeImage from '../SafeImage';
@@ -1024,19 +1024,14 @@ const LandingView = () => {
         </section>
 
         {/* Quote Section */}
-        <section className="testimonial-section section-padding" style={{ background: 'var(--primary)', color: 'white' }}>
-          <div className="testimonial-card" style={{ background: 'transparent', boxShadow: 'none' }}>
-            <span style={{ fontSize: '5rem', display: 'block', height: '30px', opacity: 0.3, fontFamily: 'serif', marginBottom: '1rem' }}>"</span>
-            <p className="testimonial-text" style={{ color: 'white', fontSize: '1.8rem', fontStyle: 'italic', fontWeight: '300' }}>
-              {config.fraseInspiradora || 'Empieza por hacer lo necesario, luego lo que es posible, y de pronto estarás haciendo lo imposible.'}
+        <section className="quote-banner-section">
+          <div className="quote-banner-card">
+            <p className="quote-banner-text">
+              “{config.fraseInspiradora || 'Comienza haciendo lo que es necesario, después lo que es posible y de repente estarás haciendo lo imposible.'}”
             </p>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '1.5rem', marginTop: '2rem' }}>
-              <div style={{ width: '50px', height: '2px', background: 'rgba(255,255,255,0.3)' }}></div>
-              <p style={{ fontWeight: 'bold', color: 'white', textTransform: 'uppercase', letterSpacing: '3px', fontSize: '0.9rem' }}>
-                — {config.autorFrase || 'San Francisco de Asís'}
-              </p>
-              <div style={{ width: '50px', height: '2px', background: 'rgba(255,255,255,0.3)' }}></div>
-            </div>
+            <p className="quote-banner-author">
+              — {config.autorFrase || 'San Francisco de Asís'}
+            </p>
           </div>
         </section>
 
@@ -1771,16 +1766,38 @@ const LandingView = () => {
         </section>
 
         {/* Sección JUFRA en el Perú (Mapa & Directorio Nacional) */}
-        <section id="nacional" className="jufra-peru-section section-padding">
-          <div style={{ textAlign: 'center', marginBottom: '4rem' }}>
-            <span style={{ color: 'var(--secondary)', fontWeight: 'bold', fontSize: '0.9rem', textTransform: 'uppercase', letterSpacing: '2px' }}>Directorio Nacional</span>
-            <h2 className="section-title" style={{ marginTop: '0.5rem', marginBottom: '1rem' }}>JUFRA en el Perú</h2>
-            <p style={{ color: 'var(--text-muted)', maxWidth: '600px', margin: '0 auto' }}>
-              Encuentra la fraternidad más cercana a ti. Estamos presentes en distintas regiones y parroquias del país viviendo el carisma franciscano.
-            </p>
+        <section id="nacional" className="jufra-peru-section">
+          <div className="nacional-dark-header">
+            <div className="nacional-dark-header-inner">
+              <div>
+                <div className="nacional-dark-kicker">
+                  Directorio Nacional · JUFRA en el Perú
+                </div>
+                <h2 className="nacional-dark-title">
+                  Encuentra la fraternidad más cercana a ti
+                </h2>
+              </div>
+
+              <div className="nacional-header-actions">
+                <a
+                  href="https://youfra.net/es/inicio/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="nacional-btn-mundo"
+                >
+                  <Globe size={16} strokeWidth={2} color="#f59e0b" />
+                  <span>JUFRA en el Mundo</span>
+                </a>
+                <Link to="/jufra-peru" className="nacional-btn-peru">
+                  <span>JUFRA Perú</span>
+                  <ArrowUpRight size={16} strokeWidth={2.3} />
+                </Link>
+              </div>
+            </div>
           </div>
 
-          <div className="jufra-peru-container">
+          <div className="nacional-body-wrap">
+            <div className="jufra-peru-container">
             {/* Columna Izquierda: Mapa Interactivo SVG */}
             <div className="map-column">
               <div className="map-header-hint">
@@ -1820,15 +1837,6 @@ const LandingView = () => {
                     <p>{hoveredDepto.count > 0 ? `${hoveredDepto.count} ${hoveredDepto.count === 1 ? 'fraternidad' : 'fraternidades'} activa(s)` : 'Sin fraternidades registradas'}</p>
                   </div>
                 )}
-              </div>
-              
-              <div style={{ display: 'flex', gap: '10px', marginTop: '1.5rem', marginBottom: '1.5rem' }}>
-                <a href="https://youfra.net/es/inicio/" target="_blank" rel="noopener noreferrer" className="btn btn-primary zoom-hover" style={{ flex: 1, padding: '1rem', textDecoration: 'none', textAlign: 'center' }}>
-                  JUFRA en el Mundo 🌐
-                </a>
-                <Link to="/jufra-peru" className="btn zoom-hover" style={{ flex: 1, padding: '1rem', textDecoration: 'none', textAlign: 'center', background: '#D97706', color: 'white' }}>
-                  JUFRA Perú 🇵🇪
-                </Link>
               </div>
             </div>
 
@@ -2008,6 +2016,7 @@ const LandingView = () => {
                 </div>
               )}
             </div>
+          </div>
           </div>
         </section>
 
