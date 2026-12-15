@@ -1768,7 +1768,7 @@ const LandingView = () => {
                   rel="noopener noreferrer"
                   className="nacional-btn-mundo"
                 >
-                  <Globe size={16} strokeWidth={2} color="#f59e0b" />
+                  <Globe size={16} strokeWidth={2} color="#c2410c" />
                   <span>JUFRA en el Mundo</span>
                 </a>
                 <Link to="/jufra-peru" className="nacional-btn-peru">
@@ -1827,16 +1827,15 @@ const LandingView = () => {
 
                   <div className="map-legend-footer">
                     <div>
-                      <div>{activeDeptos.length} departamentos con presencia JUFRA ·</div>
-                      <div>Sede local en Lambayeque</div>
+                      <span>{activeDeptos.length} departamentos con presencia JUFRA · Sede local en Lambayeque</span>
                     </div>
                     <div className="map-legend-dots">
                       <span className="map-legend-dot-item">
-                        <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#c2410c', display: 'inline-block' }} />
+                        <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#b9380c', display: 'inline-block' }} />
                         Pomalca
                       </span>
                       <span className="map-legend-dot-item">
-                        <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#7d4822', display: 'inline-block' }} />
+                        <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#d48342', display: 'inline-block' }} />
                         Presencia JUFRA
                       </span>
                     </div>
@@ -1918,15 +1917,15 @@ const LandingView = () => {
 
                   {/* Listado de Tarjetas */}
                   {loadingFrat ? (
-                    <div style={{ textAlign: 'center', padding: '3rem', color: '#b8a99a' }}>
+                    <div style={{ textAlign: 'center', padding: '3rem', color: '#78716c' }}>
                       <div className="spinner" style={{ marginBottom: '1rem' }}></div>
                       <p style={{ margin: 0 }}>Cargando fraternidades nacionales...</p>
                     </div>
                   ) : filteredFraternidades.length === 0 ? (
-                    <div className="directory-empty-state" style={{ background: '#160e08', border: '1px solid rgba(255,255,255,0.08)', color: '#f5efe8' }}>
+                    <div className="directory-empty-state">
                       <span>🕊️</span>
-                      <h4 style={{ color: '#ffffff' }}>Paz y Bien</h4>
-                      <p style={{ color: '#9c8d80' }}>No se encontraron fraternidades registradas con los filtros seleccionados.</p>
+                      <h4>Paz y Bien</h4>
+                      <p>No se encontraron fraternidades registradas con los filtros seleccionados.</p>
                       <button
                         className="btn btn-primary mt-4"
                         onClick={() => { setSelectedDepto('todos'); setSelectedZona('todas'); setSearchFrat(''); }}
@@ -1991,7 +1990,7 @@ const LandingView = () => {
                                         target="_blank"
                                         rel="noreferrer"
                                         className="frat-card-text-link"
-                                        style={{ color: '#4ade80' }}
+                                        style={{ color: '#15803d' }}
                                       >
                                         <span>WhatsApp</span>
                                         <ExternalLink size={12} strokeWidth={2.2} />
