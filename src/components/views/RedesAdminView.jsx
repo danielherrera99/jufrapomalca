@@ -14,6 +14,7 @@ import {
   ExternalLink,
   Pencil,
   Trash2,
+  RefreshCw,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -157,6 +158,7 @@ export default function RedesAdminView({ headerFratTitle = 'JUFRA Pomalca' }) {
     editingPost: null,
     saving: false,
   });
+  const [syncing, setSyncing] = useState(false);
 
   const loadDashboardData = useCallback(async () => {
     try {
@@ -190,6 +192,46 @@ export default function RedesAdminView({ headerFratTitle = 'JUFRA Pomalca' }) {
   useEffect(() => {
     loadDashboardData();
   }, [loadDashboardData]);
+
+  const handleManualSync = async () => {
+    if (syncing) return;
+    setSyncing(true);
+    try {
+      const res = await api.post('/metricas-sociales/sync');
+      await loadDashboardData();
+
+      const statsSummary = res.data?.data?.statsSummary || [];
+      const okList = statsSummary.filter((s) => s.success).map((s) => s.plataforma.toUpperCase());
+      const failList = statsSummary
+        .filter((s) => !s.success)
+        .map((s) => `• ${s.plataforma.toUpperCase()}: ${s.error}`);
+
+      const fechaSync = res.data?.data?.fecha || '';
+      const htmlDetail = [
+        okList.length > 0
+          ? `<div style="margin-bottom:8px;"><strong>Actualizado (${fechaSync}):</strong> ${okList.join(', ')}</div>`
+          : '',
+        failList.length > 0
+          ? `<div style="text-align:left;font-size:0.84rem;color:#b91c1c;background:#fef2f2;padding:10px;border-radius:8px;border:1px solid #fecaca;"><strong>Con observaciones:</strong><br/>${failList.join('<br/>')}</div>`
+          : '<div style="font-size:0.86rem;color:#57534e;">Todas las plataformas sincronizaron correctamente.</div>',
+      ].join('');
+
+      Swal.fire({
+        icon: failList.length === 0 ? 'success' : okList.length > 0 ? 'warning' : 'error',
+        title: failList.length === 0 ? 'Métricas sincronizadas' : 'Sincronización completada con observaciones',
+        html: htmlDetail,
+        confirmButtonColor: '#c2410c',
+      });
+    } catch (error) {
+      Swal.fire(
+        'Error al sincronizar',
+        error.response?.data?.message || error.message || 'No se pudo conectar con las APIs sociales.',
+        'error'
+      );
+    } finally {
+      setSyncing(false);
+    }
+  };
 
   const dailyData = useMemo(() => buildDailySeries(metricas), [metricas]);
 
@@ -515,26 +557,57 @@ export default function RedesAdminView({ headerFratTitle = 'JUFRA Pomalca' }) {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setPostModal({ open: true, editingPost: null, saving: false })}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '8px',
-            backgroundColor: '#c2410c',
-            color: '#ffffff',
-            border: 'none',
-            borderRadius: '11px',
-            padding: '10px 18px',
-            fontSize: '0.86rem',
-            fontWeight: 600,
-            cursor: 'pointer',
-            boxShadow: '0 2px 8px rgba(194, 65, 12, 0.24)',
-          }}
-        >
-          <Plus size={16} /> Añadir Publicación
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={handleManualSync}
+            disabled={syncing}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '8px',
+              backgroundColor: '#ffffff',
+              color: '#3b2b20',
+              border: '1px solid #e2d7cc',
+              borderRadius: '11px',
+              padding: '10px 16px',
+              fontSize: '0.86rem',
+              fontWeight: 600,
+              cursor: syncing ? 'wait' : 'pointer',
+              opacity: syncing ? 0.75 : 1,
+              boxShadow: '0 1px 4px rgba(28, 20, 15, 0.05)',
+            }}
+          >
+            <RefreshCw
+              size={15}
+              style={{
+                animation: syncing ? 'spin 1s linear infinite' : 'none',
+              }}
+            />
+            {syncing ? 'Sincronizando...' : 'Sincronizar ahora'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setPostModal({ open: true, editingPost: null, saving: false })}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '8px',
+              backgroundColor: '#c2410c',
+              color: '#ffffff',
+              border: 'none',
+              borderRadius: '11px',
+              padding: '10px 18px',
+              fontSize: '0.86rem',
+              fontWeight: 600,
+              cursor: 'pointer',
+              boxShadow: '0 2px 8px rgba(194, 65, 12, 0.24)',
+            }}
+          >
+            <Plus size={16} /> Añadir Publicación
+          </button>
+        </div>
       </div>
 
       {/* Section: Nuestro Impacto Digital */}
