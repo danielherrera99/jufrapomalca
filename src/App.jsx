@@ -48,6 +48,7 @@ import MantenimientoView from './components/views/MantenimientoView';
 import MiPortalWebView from './components/views/MiPortalWebView';
 import { FraternidadProvider, useFraternidad, POMALCA_ID } from './context/FraternidadContext';
 import FraternidadSelector from './components/FraternidadSelector';
+import SolicitudesAccesoModal from './components/SolicitudesAccesoModal';
 import { format, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
 import 'leaflet/dist/leaflet.css';
@@ -1538,6 +1539,8 @@ const Dashboard = ({ user, onLogout }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const [navBadges, setNavBadges] = useState({ Hermanos: 0, Chat: 0 });
+  const [solicitudesPendingCount, setSolicitudesPendingCount] = useState(0);
+  const [isAccessModalOpen, setIsAccessModalOpen] = useState(false);
 
   const isPomalca = (selectedFraternidadId === POMALCA_ID) || 
     (!selectedFraternidadId && user?.fraternidadId === POMALCA_ID) ||
@@ -1603,7 +1606,8 @@ const Dashboard = ({ user, onLogout }) => {
       try {
         const requests = [api.get('/mensajes/conversaciones')];
         if (esConsejo) requests.push(api.get('/hermanos?pendientes=true'));
-        const [chatRes, hermRes] = await Promise.allSettled(requests);
+        if (esAdmin) requests.push(api.get('/accesos/resumen'));
+        const [chatRes, hermRes, accRes] = await Promise.allSettled(requests);
         if (!active) return;
 
         let unreadChat = 0;
@@ -1616,6 +1620,10 @@ const Dashboard = ({ user, onLogout }) => {
           pendingHerm = Number(hermRes.value?.data?.count ?? hermRes.value?.data?.hermanos?.length ?? 0) || 0;
         }
 
+        if (esAdmin && accRes?.status === 'fulfilled' && accRes.value?.data?.counts) {
+          setSolicitudesPendingCount(Number(accRes.value.data.counts.pendientesTotal) || 0);
+        }
+
         setNavBadges({ Hermanos: pendingHerm, Chat: unreadChat });
       } catch {
         // Ignorar silenciosamente errores de contadores
@@ -1623,7 +1631,7 @@ const Dashboard = ({ user, onLogout }) => {
     };
     loadNavBadges();
     return () => { active = false; };
-  }, [esConsejo, selectedFraternidadId]);
+  }, [esConsejo, esAdmin, selectedFraternidadId]);
 
   const getModuleById = (id) => modules.find(m => m.id === id);
 
@@ -1857,6 +1865,25 @@ const Dashboard = ({ user, onLogout }) => {
             
             <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexShrink: 0, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
               <FraternidadSelector user={user} isSidebar={false} />
+              {esAdmin && (
+                <button
+                  type="button"
+                  onClick={() => setIsAccessModalOpen(true)}
+                  className="header-solicitudes-btn"
+                  title="Aprobación de Cuentas, Accesos y Auditoría"
+                >
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                    <circle cx="9" cy="7" r="4" />
+                    <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                  </svg>
+                  <span>Solicitudes</span>
+                  {solicitudesPendingCount > 0 && (
+                    <span className="header-solicitudes-badge">{solicitudesPendingCount}</span>
+                  )}
+                </button>
+              )}
               <a 
                 href="/" 
                 target="_blank" 
@@ -1930,7 +1957,24 @@ const Dashboard = ({ user, onLogout }) => {
         </Routes>
         </div>
 
-
+        {esAdmin && (
+          <SolicitudesAccesoModal
+            isOpen={isAccessModalOpen}
+            onClose={() => setIsAccessModalOpen(false)}
+            user={user}
+            onCountsUpdated={(counts) => {
+              if (counts && counts.pendientesTotal !== undefined) {
+                setSolicitudesPendingCount(Number(counts.pendientesTotal) || 0);
+              }
+              if (counts && counts.pendientesPanel !== undefined) {
+                setNavBadges((prev) => ({
+                  ...prev,
+                  Hermanos: Number(counts.pendientesPanel) || 0,
+                }));
+              }
+            }}
+          />
+        )}
 
       </main>
     </div>
