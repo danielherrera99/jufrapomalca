@@ -178,9 +178,13 @@ const Login = ({ onLogin }) => {
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmNewPassword, setShowConfirmNewPassword] = useState(false);
   const [recoverLoading, setRecoverLoading] = useState(false);
   const [recoverError, setRecoverError] = useState('');
   const [recoverSuccess, setRecoverSuccess] = useState('');
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [codeExpireSeconds, setCodeExpireSeconds] = useState(900);
+  const otpRefs = useRef([]);
 
   useEffect(() => {
     const savedUser = localStorage.getItem('rememberedUser');
@@ -378,12 +382,103 @@ const Login = ({ onLogin }) => {
     }
   };
 
+  useEffect(() => {
+    if (view !== 'forgot' || recoverStep !== 2) return;
+    const timer = setInterval(() => {
+      setResendCooldown((prev) => (prev > 0 ? prev - 1 : 0));
+      setCodeExpireSeconds((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [view, recoverStep]);
+
+  const maskRecoveryTarget = (value) => {
+    const trimmed = String(value || '').trim();
+    if (!trimmed) return '';
+    if (trimmed.includes('@')) {
+      const [local, domain] = trimmed.split('@');
+      if (!domain) return trimmed;
+      const visibleCount = local.length <= 2 ? 1 : 2;
+      const starsCount = Math.max(3, local.length - visibleCount);
+      return `${local.slice(0, visibleCount)}${'*'.repeat(starsCount)}@${domain}`;
+    }
+    const visibleCount = trimmed.length <= 2 ? 1 : 2;
+    return `${trimmed.slice(0, visibleCount)}${'*'.repeat(Math.max(3, trimmed.length - visibleCount))}`;
+  };
+
+  const formatCountdown = (totalSeconds) => {
+    const mins = Math.floor(totalSeconds / 60);
+    const secs = totalSeconds % 60;
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  };
+
+  const handleOtpChange = (index, rawValue) => {
+    const digits = rawValue.replace(/\D/g, '');
+    if (digits.length > 1) {
+      const nextCode = digits.slice(0, 6);
+      setRecoverCode(nextCode);
+      const targetIndex = Math.min(nextCode.length, 5);
+      otpRefs.current[targetIndex]?.focus();
+      return;
+    }
+    const chars = Array.from({ length: 6 }, (_, i) => recoverCode[i] || '');
+    chars[index] = digits;
+    setRecoverCode(chars.join('').replace(/\s/g, ''));
+    if (digits && index < 5) {
+      otpRefs.current[index + 1]?.focus();
+    }
+  };
+
+  const handleOtpKeyDown = (index, e) => {
+    if (e.key === 'Backspace' && !recoverCode[index] && index > 0) {
+      e.preventDefault();
+      const chars = Array.from({ length: 6 }, (_, i) => recoverCode[i] || '');
+      chars[index - 1] = '';
+      setRecoverCode(chars.join('').replace(/\s/g, ''));
+      otpRefs.current[index - 1]?.focus();
+    } else if (e.key === 'ArrowLeft' && index > 0) {
+      e.preventDefault();
+      otpRefs.current[index - 1]?.focus();
+    } else if (e.key === 'ArrowRight' && index < 5) {
+      e.preventDefault();
+      otpRefs.current[index + 1]?.focus();
+    }
+  };
+
+  const handleOtpPaste = (e) => {
+    e.preventDefault();
+    const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
+    if (!pasted) return;
+    setRecoverCode(pasted);
+    otpRefs.current[Math.min(pasted.length - 1, 5)]?.focus();
+  };
+
+  const renderEyeIcon = (isVisible) => (
+    isVisible ? (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/>
+        <line x1="1" y1="1" x2="23" y2="23"/>
+      </svg>
+    ) : (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+        <circle cx="12" cy="12" r="3"/>
+      </svg>
+    )
+  );
+
   // --- Handlers de Recuperación de Contraseña ---
   const handleOpenForgot = () => {
     setView('forgot');
     setRecoverStep(1);
+    setRecoverCode('');
+    setNewPassword('');
+    setConfirmPassword('');
+    setShowNewPassword(false);
+    setShowConfirmNewPassword(false);
     setRecoverError('');
     setRecoverSuccess('');
+    setResendCooldown(0);
+    setCodeExpireSeconds(900);
     if (username.trim()) {
       setRecoverUser(username.trim());
     }
@@ -401,7 +496,10 @@ const Login = ({ onLogin }) => {
     try {
       const res = await api.post('/auth/recuperar-password', { usernameOrEmail: recoverUser.trim() });
       if (res.data.success) {
+        setRecoverCode('');
         setRecoverSuccess('¡Código enviado con éxito! Revisa tu bandeja de entrada o spam.');
+        setCodeExpireSeconds(900);
+        setResendCooldown(60);
         setRecoverStep(2);
       }
     } catch (err) {
@@ -1141,6 +1239,14 @@ const Login = ({ onLogin }) => {
               <div className="animate-fade">
                 {/* Indicador de pasos */}
                 <div className="login-step-indicators">
+                  <div className="login-step-track">
+                    <div
+                      className="login-step-track-fill"
+                      style={{
+                        width: recoverStep === 1 ? '0%' : recoverStep === 2 ? '50%' : '100%'
+                      }}
+                    />
+                  </div>
                   <div className={`login-step-item ${recoverStep === 1 ? 'active' : recoverStep > 1 ? 'completed' : ''}`}>
                     <div className="login-step-circle">{recoverStep > 1 ? '✓' : '1'}</div>
                     <span className="login-step-label">Correo</span>
@@ -1163,7 +1269,13 @@ const Login = ({ onLogin }) => {
 
                 {recoverSuccess && (
                   <div className="login-alert-success animate-fade">
-                    {recoverSuccess}
+                    {recoverStep === 3 && (
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                        <polyline points="22 4 12 14.01 9 11.01"/>
+                      </svg>
+                    )}
+                    <span>{recoverSuccess}</span>
                   </div>
                 )}
 
@@ -1189,6 +1301,9 @@ const Login = ({ onLogin }) => {
                           autoFocus
                         />
                       </div>
+                      <p className="login-recover-security-note">
+                        Por seguridad no confirmaremos públicamente si la cuenta existe antes de enviar el correo.
+                      </p>
                     </div>
 
                     <button 
@@ -1210,41 +1325,54 @@ const Login = ({ onLogin }) => {
                         <label className="login-field-label">Código de seguridad (6 dígitos)</label>
                         <button 
                           type="button" 
-                          onClick={() => { setRecoverStep(1); setRecoverError(''); }} 
+                          onClick={() => { setRecoverStep(1); setRecoverError(''); setRecoverSuccess(''); }} 
                           className="login-forgot-btn"
                         >
                           Cambiar usuario
                         </button>
                       </div>
-                      <div className="login-input-container">
-                        <span className="login-input-icon">
-                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
-                            <circle cx="12" cy="16" r="1"/>
-                            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-                          </svg>
-                        </span>
-                        <input 
-                          type="text" 
-                          value={recoverCode} 
-                          onChange={e => setRecoverCode(e.target.value.replace(/\D/g, '').slice(0, 6))} 
-                          required 
-                          maxLength={6}
-                          placeholder="123456"
-                          className="login-modern-input"
-                          style={{ letterSpacing: '4px', fontSize: '1.25rem', fontWeight: 'bold', textAlign: 'center' }}
-                          autoFocus
-                        />
+
+                      <div className="login-otp-grid" onPaste={handleOtpPaste}>
+                        {Array.from({ length: 6 }).map((_, index) => (
+                          <input
+                            key={index}
+                            ref={(el) => { otpRefs.current[index] = el; }}
+                            type="text"
+                            inputMode="numeric"
+                            pattern="[0-9]*"
+                            autoComplete={index === 0 ? 'one-time-code' : 'off'}
+                            maxLength={6}
+                            value={recoverCode[index] || ''}
+                            onChange={(e) => handleOtpChange(index, e.target.value)}
+                            onKeyDown={(e) => handleOtpKeyDown(index, e)}
+                            onFocus={(e) => e.target.select()}
+                            aria-label={`Dígito ${index + 1} del código`}
+                            className="login-otp-box"
+                            autoFocus={index === 0}
+                          />
+                        ))}
                       </div>
-                      <p style={{ margin: '8px 0 0', fontSize: '0.8rem', color: '#78716c' }}>
-                        Revisa tu bandeja de entrada o spam para <strong>{recoverUser}</strong>. Expira en 15 minutos.
+
+                      <p className="login-recover-meta">
+                        Revisa tu correo para <strong>{maskRecoveryTarget(recoverUser)}</strong>.
                       </p>
+                      <div className={`login-recover-expiry ${codeExpireSeconds === 0 ? 'is-expired' : ''}`}>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <circle cx="12" cy="12" r="10"/>
+                          <polyline points="12 6 12 12 16 14"/>
+                        </svg>
+                        <span>
+                          {codeExpireSeconds > 0
+                            ? `Expira en ${formatCountdown(codeExpireSeconds)}`
+                            : 'Código expirado. Solicita un reenvío.'}
+                        </span>
+                      </div>
                     </div>
 
                     <button 
                       type="submit" 
                       className="login-btn-primary" 
-                      disabled={recoverLoading}
+                      disabled={recoverLoading || recoverCode.length !== 6}
                       style={{ marginTop: '1.25rem' }}
                     >
                       {recoverLoading ? 'Verificando...' : 'Verificar Código'}
@@ -1253,11 +1381,15 @@ const Login = ({ onLogin }) => {
                     <button 
                       type="button" 
                       onClick={handleSolicitarCodigo}
-                      disabled={recoverLoading}
-                      className="login-btn-secondary"
+                      disabled={recoverLoading || resendCooldown > 0}
+                      className="login-btn-secondary login-recover-resend-btn"
                       style={{ marginTop: '0.75rem' }}
                     >
-                      Reenviar código
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <polyline points="23 4 23 10 17 10"/>
+                        <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+                      </svg>
+                      <span>{resendCooldown > 0 ? `Reenviar código en ${resendCooldown}s` : 'Reenviar código'}</span>
                     </button>
                   </form>
                 )}
@@ -1289,17 +1421,7 @@ const Login = ({ onLogin }) => {
                           onClick={() => setShowNewPassword(!showNewPassword)}
                           aria-label={showNewPassword ? "Ocultar" : "Mostrar"}
                         >
-                          {showNewPassword ? (
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                              <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/>
-                              <line x1="1" y1="1" x2="23" y2="23"/>
-                            </svg>
-                          ) : (
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
-                              <circle cx="12" cy="12" r="3"/>
-                            </svg>
-                          )}
+                          {renderEyeIcon(showNewPassword)}
                         </button>
                       </div>
                     </div>
@@ -1314,13 +1436,21 @@ const Login = ({ onLogin }) => {
                           </svg>
                         </span>
                         <input 
-                          type={showNewPassword ? "text" : "password"} 
+                          type={showConfirmNewPassword ? "text" : "password"} 
                           value={confirmPassword} 
                           onChange={e => setConfirmPassword(e.target.value)} 
                           required 
                           placeholder="Repite la nueva contraseña"
                           className="login-modern-input is-password"
                         />
+                        <button 
+                          type="button" 
+                          className="login-toggle-eye"
+                          onClick={() => setShowConfirmNewPassword(!showConfirmNewPassword)}
+                          aria-label={showConfirmNewPassword ? "Ocultar" : "Mostrar"}
+                        >
+                          {renderEyeIcon(showConfirmNewPassword)}
+                        </button>
                       </div>
                     </div>
 
@@ -1336,34 +1466,20 @@ const Login = ({ onLogin }) => {
                 )}
 
                 {/* Ayuda directa por WhatsApp (idéntico a la app) */}
-                <div style={{ marginTop: '1.75rem', paddingTop: '1.25rem', borderTop: '1px solid #e7e5e4', textAlign: 'center' }}>
-                  <p style={{ margin: '0 0 0.75rem', fontSize: '0.85rem', color: '#78716c' }}>
+                <div className="login-recover-help-section">
+                  <p className="login-recover-help-text">
                     ¿No recibes el código o necesitas ayuda?
                   </p>
                   <a 
                     href="https://wa.me/51981574685?text=Hola%20hermano,%20tengo%20un%20problema%20en%20la%20web%20para%20recuperar%20mi%20contrase%C3%B1a,%20por%20favor%20me%20ayudas"
                     target="_blank" 
                     rel="noopener noreferrer"
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '8px',
-                      width: '100%',
-                      padding: '10px 16px',
-                      borderRadius: '8px',
-                      background: '#f0fdf4',
-                      border: '1px solid #bbf7d0',
-                      color: '#166534',
-                      fontSize: '0.875rem',
-                      fontWeight: '600',
-                      textDecoration: 'none',
-                      transition: 'all 0.15s ease'
-                    }}
-                    onMouseEnter={e => e.currentTarget.style.background = '#dcfce7'}
-                    onMouseLeave={e => e.currentTarget.style.background = '#f0fdf4'}
+                    className="login-whatsapp-help-btn"
                   >
-                    <span>💬</span> Ayuda por WhatsApp con el Consejo
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+                    </svg>
+                    <span>Ayuda por WhatsApp con el Consejo</span>
                   </a>
                 </div>
               </div>

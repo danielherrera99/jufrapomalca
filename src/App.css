@@ -617,10 +617,16 @@ input:focus {
   border: 1px solid #bbf7d0;
   color: #166534;
   padding: 0.75rem 1rem;
-  border-radius: 8px;
+  border-radius: 10px;
   font-size: 0.85rem;
+  font-weight: 500;
   margin-bottom: 1.25rem;
   text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  line-height: 1.4;
 }
 
 /* Registration Form Specific Styles */
@@ -662,20 +668,28 @@ input:focus {
   position: relative;
 }
 
-.login-step-indicators::before {
-  content: '';
+.login-step-track {
   position: absolute;
-  top: 14px;
-  left: 20px;
-  right: 20px;
+  top: 13px;
+  left: 38px;
+  right: 38px;
   height: 2px;
   background: #e7e5e4;
   z-index: 0;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.login-step-track-fill {
+  height: 100%;
+  background: #16a34a;
+  transition: width 0.25s ease;
 }
 
 .login-step-item {
   position: relative;
   z-index: 1;
+  width: 76px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -714,6 +728,7 @@ input:focus {
   font-size: 0.75rem;
   font-weight: 600;
   color: #78716c;
+  text-align: center;
 }
 
 .login-step-item.active .login-step-label {
@@ -722,6 +737,104 @@ input:focus {
 
 .login-step-item.completed .login-step-label {
   color: #16a34a;
+}
+
+.login-recover-security-note {
+  margin: 0.5rem 0 0;
+  font-size: 0.775rem;
+  color: #78716c;
+  line-height: 1.4;
+}
+
+.login-otp-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.login-otp-box {
+  width: 100%;
+  height: 48px;
+  border-radius: 10px;
+  border: 1.5px solid #d6d3d1;
+  background-color: #ffffff;
+  color: #1c1917;
+  font-size: 1.2rem;
+  font-weight: 700;
+  text-align: center;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.login-otp-box:focus {
+  border-color: #c2410c;
+  box-shadow: 0 0 0 3px rgba(194, 65, 12, 0.14);
+}
+
+.login-recover-meta {
+  margin: 0.75rem 0 0;
+  font-size: 0.8rem;
+  color: #57534e;
+  line-height: 1.45;
+}
+
+.login-recover-meta strong {
+  color: #1c1917;
+  word-break: break-all;
+}
+
+.login-recover-expiry {
+  margin-top: 0.4rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #57534e;
+}
+
+.login-recover-expiry.is-expired {
+  color: #b45309;
+}
+
+.login-recover-resend-btn {
+  gap: 7px;
+  font-size: 0.85rem;
+}
+
+.login-recover-help-section {
+  margin-top: 1.5rem;
+  padding-top: 1.15rem;
+  border-top: 1px solid #e7e5e4;
+  text-align: center;
+}
+
+.login-recover-help-text {
+  margin: 0 0 0.7rem;
+  font-size: 0.825rem;
+  color: #78716c;
+}
+
+.login-whatsapp-help-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  color: #166534;
+  font-size: 0.86rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.login-whatsapp-help-btn:hover {
+  background: #dcfce7;
+  border-color: #86efac;
 }
 
 /* Responsive adjustments */
