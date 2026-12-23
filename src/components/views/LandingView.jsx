@@ -1466,31 +1466,32 @@ const LandingView = () => {
         </section>
 
         {/* Sección Ubicación / Mapa */}
-        <section id="ubicacion" className="section-padding" style={{ textAlign: 'center', background: 'white' }}>
-          <h2 className="section-title">Encuéntranos</h2>
-          <p style={{ color: 'var(--text-muted)', marginBottom: '3rem', maxWidth: '600px', margin: '0 auto 3rem' }}>
+        <section id="ubicacion" className="ubicacion-section">
+          <h2 className="ubicacion-title">Encuéntranos</h2>
+          <p className="ubicacion-subtitle">
             Te esperamos en nuestra fraternidad en Pomalca. ¡Ven a compartir con nosotros!
           </p>
-          <div className="map-container zoom-hover" style={{ boxShadow: '0 20px 50px rgba(0,0,0,0.1)', borderRadius: '24px', overflow: 'hidden', border: '1px solid var(--border)' }}>
-            <iframe 
-              src={`https://www.google.com/maps?q=${encodeURIComponent(config.mapQuery || 'Parroquia María del Perpetuo Socorro, Pomalca')}&t=&z=16&ie=UTF8&iwloc=&output=embed`} 
-              width="100%" 
-              height="450" 
-              style={{ border: 0 }} 
-              allowFullScreen="" 
-              loading="lazy" 
+          <div className="map-container">
+            <iframe
+              title="Mapa de ubicación JUFRA Pomalca"
+              src={`https://www.google.com/maps?q=${encodeURIComponent(config.mapQuery || 'Parroquia María del Perpetuo Socorro, Pomalca')}&t=&z=16&ie=UTF8&iwloc=&output=embed`}
+              width="100%"
+              height="420"
+              style={{ border: 0, display: 'block' }}
+              allowFullScreen=""
+              loading="lazy"
               referrerPolicy="no-referrer-when-downgrade"
             ></iframe>
           </div>
-          <div style={{ marginTop: '2.5rem' }}>
-            <a 
-              href={`https://www.google.com/maps/search/${encodeURIComponent(config.mapQuery || 'Parroquia María del Perpetuo Socorro, Pomalca')}`} 
-              target="_blank" 
+          <div style={{ marginTop: '1.85rem' }}>
+            <a
+              href={`https://www.google.com/maps/search/${encodeURIComponent(config.mapQuery || 'Parroquia María del Perpetuo Socorro, Pomalca')}`}
+              target="_blank"
               rel="noopener noreferrer"
-              className="btn btn-primary"
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.8rem', textDecoration: 'none', background: 'transparent', border: '2px solid var(--primary)', color: 'var(--primary)', padding: '0.8rem 2.5rem' }}
+              className="ubicacion-btn-maps"
             >
-              <span>📍</span> Abrir en Google Maps
+              <MapPin size={15} strokeWidth={2.2} color="#8b4513" />
+              <span>Abrir en Google Maps</span>
             </a>
           </div>
         </section>
