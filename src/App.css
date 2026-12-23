@@ -3990,3 +3990,460 @@ input:focus {
   background-color: #dcfce7;
 }
 
+/* ==========================================
+   SECCIÓN NUESTRAS REDES (PUBLICACIONES OFICIALES)
+   ========================================== */
+.redes-section {
+  background-color: #fcfaf7;
+  padding: 4rem 1.5rem;
+  border-top: 1px solid #efe7de;
+}
+
+.redes-container {
+  max-width: 1240px;
+  margin: 0 auto;
+}
+
+.redes-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.75rem;
+}
+
+.redes-kicker {
+  color: #0284c7;
+  font-size: 0.84rem;
+  font-weight: 700;
+  margin-bottom: 0.35rem;
+}
+
+.redes-title {
+  color: #1c140f;
+  font-size: clamp(1.55rem, 2.8vw, 2.1rem);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+
+.redes-tabs-pill {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  background-color: #faf6f0;
+  border: 1px solid #e6ddd3;
+  border-radius: 12px;
+}
+
+.redes-tab-btn {
+  border: none;
+  background: transparent;
+  color: #57534e;
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 0.48rem 0.95rem;
+  border-radius: 8px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.redes-tab-btn:hover {
+  color: #1c140f;
+}
+
+.redes-tab-btn.active {
+  background-color: #381f0f;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(56, 31, 15, 0.2);
+}
+
+.redes-carousel-grid {
+  display: flex;
+  gap: 1.25rem;
+  overflow-x: auto;
+  padding: 0.25rem 0.15rem 1.25rem;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  align-items: stretch;
+}
+
+.redes-empty {
+  text-align: center;
+  padding: 3rem 1.5rem;
+  background-color: #ffffff;
+  border: 1px dashed #e2d7cc;
+  border-radius: 16px;
+  color: #78716c;
+  font-size: 0.92rem;
+}
+
+.redes-card {
+  flex: 0 0 300px;
+  max-width: 85vw;
+  scroll-snap-align: start;
+  background-color: #ffffff;
+  border: 1px solid #e7ded4;
+  border-radius: 16px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 4px 16px rgba(44, 30, 22, 0.04);
+  transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+}
+
+.redes-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 26px rgba(44, 30, 22, 0.08);
+  border-color: #d6c8b9;
+}
+
+.redes-card--social {
+  flex: 0 0 355px;
+}
+
+.redes-card--youtube {
+  flex: 0 0 375px;
+}
+
+/* Tarjeta Overlay (Todos y TikTok) */
+.redes-card-media-wrap {
+  position: relative;
+  width: 100%;
+  height: 400px;
+  background-color: #160e08;
+  overflow: hidden;
+}
+
+.redes-platform-pill {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  background-color: rgba(24, 15, 10, 0.85);
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.28rem 0.68rem;
+  border-radius: 8px;
+  backdrop-filter: blur(6px);
+  z-index: 2;
+}
+
+.redes-play-circle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background-color: rgba(255, 255, 255, 0.94);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  z-index: 2;
+  transition: transform 0.2s ease, background-color 0.2s ease;
+}
+
+.redes-play-circle:hover {
+  transform: translate(-50%, -50%) scale(1.08);
+  background-color: #ffffff;
+}
+
+.redes-card-gradient-overlay {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 3.2rem 1rem 0.95rem;
+  background: linear-gradient(to top, rgba(16, 10, 6, 0.95) 0%, rgba(16, 10, 6, 0.72) 55%, rgba(16, 10, 6, 0) 100%);
+  z-index: 2;
+}
+
+.redes-overlay-author {
+  color: #fbbf24;
+  font-size: 0.75rem;
+  font-weight: 700;
+  margin-bottom: 0.28rem;
+}
+
+.redes-overlay-caption {
+  color: #ffffff;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  margin: 0 0 0.6rem 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.redes-overlay-stats {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  color: #f5efe8;
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.redes-stat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.redes-card-footer {
+  padding: 0.8rem 0.9rem;
+  background-color: #ffffff;
+  margin-top: auto;
+}
+
+/* Botones CTA por plataforma */
+.redes-cta-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  padding: 0.58rem 0.9rem;
+  border-radius: 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-decoration: none;
+  box-sizing: border-box;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.redes-cta-btn--neutral {
+  background-color: #faf6f0;
+  border: 1px solid #ede5dc;
+  color: #1c140f;
+}
+
+.redes-cta-btn--neutral:hover {
+  background-color: #f3ebe1;
+  border-color: #d6c8b9;
+  color: #1c140f;
+}
+
+.redes-cta-btn--fb {
+  background-color: #eff6ff;
+  border: 1px solid #dbeafe;
+  color: #1d4ed8;
+}
+
+.redes-cta-btn--fb:hover {
+  background-color: #dbeafe;
+  color: #1e40af;
+}
+
+.redes-cta-btn--yt {
+  background-color: #fef2f2;
+  border: 1px solid #fee2e2;
+  color: #dc2626;
+}
+
+.redes-cta-btn--yt:hover {
+  background-color: #fee2e2;
+  color: #b91c1c;
+}
+
+/* Instagram */
+.redes-ig-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 0.95rem;
+}
+
+.redes-author-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.redes-author-name {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #1c140f;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.redes-card-date {
+  font-size: 0.71rem;
+  color: #8a7a6e;
+  white-space: nowrap;
+}
+
+.redes-ig-media {
+  width: 100%;
+  height: 265px;
+  background-color: #faf6f0;
+  overflow: hidden;
+}
+
+.redes-ig-body {
+  padding: 0.8rem 0.95rem 0.95rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  flex: 1;
+}
+
+.redes-ig-actions-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.redes-ig-icons {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.redes-ig-likes {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #1c140f;
+}
+
+.redes-ig-caption {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.48;
+  color: #44403c;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  flex: 1;
+}
+
+/* Facebook */
+.redes-fb-header {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.8rem 0.95rem;
+}
+
+.redes-fb-media {
+  width: 100%;
+  height: 240px;
+  background-color: #faf6f0;
+  overflow: hidden;
+}
+
+.redes-fb-body {
+  padding: 0.85rem 0.95rem 0.95rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  flex: 1;
+}
+
+.redes-fb-caption {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: #292524;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  flex: 1;
+}
+
+.redes-fb-stats {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  font-size: 0.75rem;
+  color: #78716c;
+}
+
+/* YouTube */
+.redes-yt-media {
+  position: relative;
+  width: 100%;
+  height: 210px;
+  background-color: #111111;
+  overflow: hidden;
+}
+
+.redes-yt-play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 48px;
+  height: 34px;
+  border-radius: 9px;
+  background-color: rgba(220, 38, 38, 0.95);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+  transition: transform 0.2s ease, background-color 0.2s ease;
+}
+
+.redes-yt-play:hover {
+  transform: translate(-50%, -50%) scale(1.08);
+  background-color: #dc2626;
+}
+
+.redes-yt-body {
+  padding: 0.95rem 1rem 1rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.9rem;
+  flex: 1;
+}
+
+.redes-yt-title {
+  margin: 0 0 0.4rem 0;
+  font-size: 0.88rem;
+  font-weight: 700;
+  line-height: 1.38;
+  color: #1c140f;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.redes-yt-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: 0.74rem;
+  color: #78716c;
+}
+
+@media (max-width: 640px) {
+  .redes-section {
+    padding: 3rem 1rem;
+  }
+  .redes-card,
+  .redes-card--social,
+  .redes-card--youtube {
+    flex: 0 0 285px;
+  }
+}
+
