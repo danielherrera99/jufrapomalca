@@ -572,15 +572,17 @@ const LandingView = () => {
         const eventosRes = await api.get('/eventos');
         
         if (eventosRes.data.success) {
-          const now = new Date();
+          const todayStart = new Date();
+          todayStart.setHours(0, 0, 0, 0);
           const proximos = eventosRes.data.data
             .filter(e => {
-              const isFuture = new Date(e.fecha) >= now;
+              const eventDate = parseEventDate(e.fecha);
+              const isFuture = eventDate ? eventDate >= todayStart : false;
               const isVisibleOnWeb = !e.visibilidad || e.visibilidad === 'web' || e.visibilidad === 'todos';
               return isFuture && isVisibleOnWeb;
             })
-            .sort((a, b) => new Date(a.fecha) - new Date(b.fecha))
-            .slice(0, 3);
+            .sort((a, b) => (parseEventDate(a.fecha)?.getTime() || 0) - (parseEventDate(b.fecha)?.getTime() || 0))
+            .slice(0, 4);
           setEventos(proximos);
         }
       } catch (err) {
@@ -590,11 +592,34 @@ const LandingView = () => {
     fetchData();
   }, []);
 
+  const parseEventDate = (dateStr) => {
+    if (!dateStr) return null;
+    const isoDateMatch = String(dateStr).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (isoDateMatch) {
+      return new Date(Number(isoDateMatch[1]), Number(isoDateMatch[2]) - 1, Number(isoDateMatch[3]));
+    }
+    const parsed = new Date(dateStr);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+  };
+
   const formatDate = (dateStr) => {
-    const d = new Date(dateStr);
+    const d = parseEventDate(dateStr);
+    if (!d) return { day: '--', month: '' };
     const day = d.getDate();
-    const month = d.toLocaleString('es', { month: 'short' });
+    const month = d.toLocaleString('es-ES', { month: 'short' }).replace('.', '');
     return { day, month };
+  };
+
+  const formatFullEventDate = (dateStr) => {
+    const d = parseEventDate(dateStr);
+    if (!d) return 'Por confirmar';
+    const formatted = d.toLocaleDateString('es-ES', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric'
+    });
+    return formatted.replace(/\b\p{L}/gu, (ch) => ch.toUpperCase());
   };
 
   const handleHeroTarget = (target) => {
@@ -1428,38 +1453,53 @@ const LandingView = () => {
         />
 
         {/* Próximos Eventos Section */}
-        <section id="eventos" className="events-section section-padding">
-          <div style={{ textAlign: 'center', marginBottom: '4rem' }}>
-            <span style={{ color: 'var(--secondary)', fontWeight: 'bold', fontSize: '0.9rem', textTransform: 'uppercase', letterSpacing: '2px' }}>Agenda</span>
-            <h2 className="section-title" style={{ marginTop: '0.5rem', marginBottom: '1rem' }}>Próximos Encuentros</h2>
-            <p style={{ color: 'var(--text-muted)' }}>Espacios de alegría, formación y fe para toda la juventud.</p>
+        <section id="eventos" className="events-section">
+          <div className="events-section-header">
+            <span className="events-section-eyebrow">Agenda</span>
+            <h2 className="events-section-title">Próximos Encuentros</h2>
+            <p className="events-section-subtitle">
+              Espacios de alegría, formación y fe para toda la juventud.
+            </p>
           </div>
-          <div style={{ maxWidth: '1100px', margin: '0 auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(400px, 1fr))', gap: '1.5rem', padding: '0 1rem' }}>
+          <div className="events-agenda-grid">
             {eventos.length > 0 ? (
               eventos.map(event => {
                 const { day, month } = formatDate(event.fecha);
                 return (
-                  <div key={event._id} className="event-mini-card zoom-hover" style={{ padding: '1.5rem', background: 'white', border: '1px solid var(--border)', borderRadius: '20px', display: 'flex', alignItems: 'center', gap: '2rem' }}>
-                    <div className="event-date-box" style={{ background: 'var(--secondary)', minWidth: '80px', height: '80px', borderRadius: '15px' }}>
-                      <div className="event-date-day" style={{ fontSize: '1.8rem' }}>{day}</div>
-                      <div className="event-date-month" style={{ fontSize: '0.8rem', textTransform: 'uppercase' }}>{month}</div>
+                  <div key={event._id} className="event-agenda-card">
+                    <div className="event-agenda-date">
+                      <span className="event-agenda-day">{day}</span>
+                      <span className="event-agenda-month">{month}</span>
                     </div>
-                    <div style={{ flex: 1 }}>
-                      <span style={{ fontSize: '0.75rem', color: 'var(--secondary)', fontWeight: 'bold', textTransform: 'uppercase' }}>{event.tipo || 'Encuentro'}</span>
-                      <h4 style={{ color: 'var(--primary)', fontSize: '1.3rem', margin: '5px 0' }}>{event.titulo}</h4>
-                      <p style={{ fontSize: '0.95rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <span style={{ opacity: 0.7 }}>📍</span> {event.lugar || 'Fraternidad Pomalca'}
+                    <div className="event-agenda-body">
+                      <span className="event-agenda-type">{event.tipo || 'Encuentro'}</span>
+                      <h4 className="event-agenda-title" title={event.titulo}>{event.titulo}</h4>
+                      <p className="event-agenda-location">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
+                          <circle cx="12" cy="10" r="3"/>
+                        </svg>
+                        <span>{event.lugar || 'Fraternidad Pomalca'}</span>
                       </p>
                     </div>
-                    <button onClick={() => setSelectedEvento(event)} className="btn btn-ghost" style={{ borderRadius: '50px', padding: '0.6rem 1.5rem', fontSize: '0.85rem' }}>Ver detalles</button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedEvento(event)}
+                      className="event-agenda-btn"
+                    >
+                      Ver detalles
+                    </button>
                   </div>
                 );
               })
             ) : (
-              <div style={{ textAlign: 'center', padding: '4rem', background: '#F9FAFB', borderRadius: '30px', border: '2px dashed var(--border)' }}>
-                <span style={{ fontSize: '3rem', display: 'block', marginBottom: '1rem' }}>📅</span>
-                <p style={{ color: 'var(--text-muted)', fontSize: '1.1rem' }}>Pronto anunciaremos nuestras próximas actividades.</p>
-                <p style={{ fontSize: '0.9rem', color: 'var(--primary)', marginTop: '0.5rem', fontWeight: 'bold' }}>¡Mantente conectado!</p>
+              <div className="events-agenda-empty">
+                <p style={{ color: '#6b5e54', fontSize: '1.05rem', margin: 0 }}>
+                  Pronto anunciaremos nuestras próximas actividades.
+                </p>
+                <p style={{ fontSize: '0.88rem', color: '#c2410c', marginTop: '0.45rem', marginBottom: 0, fontWeight: 700 }}>
+                  ¡Mantente conectado!
+                </p>
               </div>
             )}
           </div>
@@ -2216,77 +2256,87 @@ const LandingView = () => {
       )}
 
       {selectedEvento && (
-        <div className="modal-overlay" onClick={() => setSelectedEvento(null)} style={{ zIndex: 2000 }}>
-          <div className="modal-content animate-fade" onClick={e => e.stopPropagation()} style={{ maxWidth: '600px', borderRadius: '25px', overflow: 'hidden', padding: 0 }}>
-            {selectedEvento.imagenUrl ? (
-              <div style={{ height: '250px', position: 'relative' }}>
-                <SafeImage src={getImageUrl(selectedEvento.imagenUrl)} alt={selectedEvento.titulo} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                <div style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, background: 'linear-gradient(to bottom, transparent, rgba(0,0,0,0.8))' }}></div>
-                <button onClick={() => setSelectedEvento(null)} style={{ position: 'absolute', top: '15px', right: '15px', background: 'rgba(255,255,255,0.2)', border: 'none', color: 'white', width: '35px', height: '35px', borderRadius: '50%', cursor: 'pointer', fontSize: '1.2rem', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>×</button>
-                <div style={{ position: 'absolute', bottom: '20px', left: '20px', right: '20px' }}>
-                  <span style={{ display: 'inline-block', background: 'var(--secondary)', color: 'var(--text-main)', padding: '0.3rem 1rem', borderRadius: '50px', fontSize: '0.8rem', fontWeight: 'bold', textTransform: 'uppercase', marginBottom: '10px' }}>
-                    {selectedEvento.tipo || 'Encuentro'}
-                  </span>
-                  <h3 style={{ color: 'white', fontSize: '1.8rem', margin: 0, textShadow: '0 2px 5px rgba(0,0,0,0.3)' }}>{selectedEvento.titulo}</h3>
-                </div>
-              </div>
-            ) : (
-              <div style={{ padding: '2rem 2rem 0', position: 'relative' }}>
-                <button onClick={() => setSelectedEvento(null)} style={{ position: 'absolute', top: '20px', right: '20px', background: '#F5F5F5', border: 'none', color: 'var(--text-main)', width: '35px', height: '35px', borderRadius: '50%', cursor: 'pointer', fontSize: '1.2rem', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>×</button>
-                <span style={{ display: 'inline-block', background: 'var(--secondary)', color: 'var(--text-main)', padding: '0.3rem 1rem', borderRadius: '50px', fontSize: '0.8rem', fontWeight: 'bold', textTransform: 'uppercase', marginBottom: '10px' }}>
-                  {selectedEvento.tipo || 'Encuentro'}
-                </span>
-                <h3 style={{ color: 'var(--primary)', fontSize: '1.8rem', margin: 0 }}>{selectedEvento.titulo}</h3>
+        <div className="event-detail-overlay" onClick={() => setSelectedEvento(null)}>
+          <div className="event-detail-modal animate-fade" onClick={e => e.stopPropagation()}>
+            {selectedEvento.imagenUrl && (
+              <div className="event-detail-banner">
+                <SafeImage src={getImageUrl(selectedEvento.imagenUrl)} alt={selectedEvento.titulo} />
               </div>
             )}
-            
-            <div style={{ padding: '2rem' }}>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1.5rem', marginBottom: '2rem', padding: '1rem', background: '#F9FAFB', borderRadius: '15px', border: '1px solid var(--border)' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  <span style={{ fontSize: '1.5rem' }}>📅</span>
-                  <div>
-                    <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 'bold' }}>Fecha</div>
-                    <div style={{ fontWeight: '600', color: 'var(--text-main)' }}>{new Date(selectedEvento.fecha).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })}</div>
-                  </div>
+
+            <div className="event-detail-body">
+              <div className="event-detail-header">
+                <span className="event-detail-type">{selectedEvento.tipo || 'Encuentro'}</span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedEvento(null)}
+                  className="event-detail-x-btn"
+                  aria-label="Cerrar detalles"
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <line x1="18" y1="6" x2="6" y2="18"/>
+                    <line x1="6" y1="6" x2="18" y2="18"/>
+                  </svg>
+                </button>
+              </div>
+
+              <h3 className="event-detail-title">{selectedEvento.titulo}</h3>
+
+              {selectedEvento.descripcion && (
+                <p className="event-detail-desc">{selectedEvento.descripcion}</p>
+              )}
+
+              <div className="event-detail-meta-box">
+                <div className="event-detail-meta-row">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#c2410c" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+                    <line x1="16" y1="2" x2="16" y2="6"/>
+                    <line x1="8" y1="2" x2="8" y2="6"/>
+                    <line x1="3" y1="10" x2="21" y2="10"/>
+                  </svg>
+                  <span>{formatFullEventDate(selectedEvento.fecha)}</span>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  <span style={{ fontSize: '1.5rem' }}>⏰</span>
-                  <div>
-                    <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 'bold' }}>Hora</div>
-                    <div style={{ fontWeight: '600', color: 'var(--text-main)' }}>{selectedEvento.hora || 'Por confirmar'}</div>
-                  </div>
+                <div className="event-detail-meta-row">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#d97706" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="12" cy="12" r="10"/>
+                    <polyline points="12 6 12 12 16 14"/>
+                  </svg>
+                  <span>{selectedEvento.hora || 'Por confirmar'}</span>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', width: '100%', justifyContent: 'space-between' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <span style={{ fontSize: '1.5rem' }}>📍</span>
-                    <div>
-                      <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 'bold' }}>Lugar</div>
-                      <div style={{ fontWeight: '600', color: 'var(--text-main)' }}>{selectedEvento.lugar || 'Fraternidad Pomalca'}</div>
-                    </div>
-                  </div>
-                  {selectedEvento.latitud && selectedEvento.longitud && (
-                    <a 
-                      href={`https://www.google.com/maps?q=${selectedEvento.latitud},${selectedEvento.longitud}`} 
-                      target="_blank" 
-                      rel="noopener noreferrer"
-                      className="btn btn-ghost"
-                      style={{ fontSize: '0.8rem', padding: '0.5rem 1rem', borderRadius: '50px', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '5px' }}
-                    >
-                      🗺️ Ver en mapa
-                    </a>
-                  )}
+                <div className="event-detail-meta-row">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#16a34a" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
+                    <circle cx="12" cy="10" r="3"/>
+                  </svg>
+                  <span>{selectedEvento.lugar || 'Fraternidad Pomalca'}</span>
                 </div>
               </div>
 
-              {selectedEvento.descripcion && (
-                <div style={{ marginBottom: '2rem' }}>
-                  <h4 style={{ color: 'var(--text-main)', marginBottom: '10px', fontSize: '1.1rem' }}>Sobre este encuentro:</h4>
-                  <p style={{ color: 'var(--text-muted)', lineHeight: '1.7', whiteSpace: 'pre-line' }}>{selectedEvento.descripcion}</p>
-                </div>
-              )}
-
-              <div style={{ textAlign: 'center' }}>
-                <button onClick={() => setSelectedEvento(null)} className="btn btn-primary" style={{ width: '100%', borderRadius: '15px', padding: '1rem', fontSize: '1rem', fontWeight: 'bold' }}>Cerrar</button>
+              <div className="event-detail-actions">
+                <a
+                  href={
+                    selectedEvento.latitud && selectedEvento.longitud
+                      ? `https://www.google.com/maps?q=${selectedEvento.latitud},${selectedEvento.longitud}`
+                      : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(selectedEvento.lugar || 'Parroquia María del Perpetuo Socorro, Pomalca')}`
+                  }
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="event-detail-maps-btn"
+                >
+                  <span>Cómo llegar</span>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+                    <polyline points="15 3 21 3 21 9"/>
+                    <line x1="10" y1="14" x2="21" y2="3"/>
+                  </svg>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setSelectedEvento(null)}
+                  className="event-detail-close-btn"
+                >
+                  Cerrar
+                </button>
               </div>
             </div>
           </div>
