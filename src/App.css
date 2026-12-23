@@ -4999,6 +4999,10 @@ input:focus {
   padding: 1rem;
 }
 
+.swal2-container {
+  z-index: 20000 !important;
+}
+
 .access-modal-card {
   width: 100%;
   max-width: 780px;
