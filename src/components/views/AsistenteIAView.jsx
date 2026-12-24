@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { KeyRound, Loader2, RotateCcw, Send, Sparkles } from 'lucide-react';
+import api from '../../config/api';
 import { getGeminiApiKey } from '../../config/gemini';
 import { useFraternidad, POMALCA_ID } from '../../context/FraternidadContext';
 
@@ -80,7 +81,7 @@ const AsistenteIAView = () => {
 
   const activeKey = getGeminiApiKey();
   const [apiKey, setApiKey] = useState(activeKey || '');
-  const [isConfiguring, setIsConfiguring] = useState(!activeKey);
+  const [isConfiguring, setIsConfiguring] = useState(false);
   const messagesEndRef = useRef(null);
 
   useEffect(() => {
@@ -109,7 +110,7 @@ const AsistenteIAView = () => {
 
   const handleSend = async (textToSend = input, promptCardId = null) => {
     const trimmed = String(textToSend || '').trim();
-    if (!trimmed || !apiKey || isLoading) return;
+    if (!trimmed || isLoading) return;
 
     if (promptCardId) {
       setSelectedPromptId(promptCardId);
@@ -123,27 +124,26 @@ const AsistenteIAView = () => {
     setIsLoading(true);
 
     try {
-      const genAI = new GoogleGenerativeAI(apiKey);
-      const systemInstruction = `Eres un asistente virtual llamado "Asistente Seráfico" para la Juventud Franciscana (${headerFratTitle}), con espiritualidad de San Francisco y Santa Clara de Asís. Tu tono debe ser amable, franciscano y práctico para los líderes del consejo al redactar comunicados, actas, esquemas de formación y oraciones.`;
-
-      const recentConversation = nextHistory
-        .slice(-8)
-        .map((m) => `${m.role === 'user' ? 'Usuario' : 'Asistente Seráfico'}: ${m.content}`)
-        .join('\n\n');
-      const prompt = `${systemInstruction}\n\n${recentConversation}\n\nAsistente Seráfico:`;
-
-      let result;
-      try {
-        const model = genAI.getGenerativeModel({ model: 'gemini-3-flash-preview' });
-        result = await model.generateContent(prompt);
-      } catch (primaryErr) {
-        console.warn('Reintentando con modelo gemini-2.5-flash...', primaryErr);
-        const fallbackModel = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
-        result = await fallbackModel.generateContent(prompt);
+      let text = '';
+      if (apiKey) {
+        const genAI = new GoogleGenerativeAI(apiKey);
+        const systemInstruction = `Eres un asistente virtual llamado "Asistente Seráfico" para la Juventud Franciscana (${headerFratTitle}), con espiritualidad de San Francisco y Santa Clara de Asís. Tu tono debe ser amable, franciscano y práctico para los líderes del consejo al redactar comunicados, actas, esquemas de formación y oraciones.`;
+        const recentConversation = nextHistory
+          .slice(-8)
+          .map((m) => `${m.role === 'user' ? 'Usuario' : 'Asistente Seráfico'}: ${m.content}`)
+          .join('\n\n');
+        const prompt = `${systemInstruction}\n\n${recentConversation}\n\nAsistente Seráfico:`;
+        const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
+        const result = await model.generateContent(prompt);
+        text = (await result.response).text();
+      } else {
+        const res = await api.post('/ia/asistente', {
+          message: trimmed,
+          fraternidadNombre: headerFratTitle,
+          history: messages.slice(-8),
+        });
+        text = res.data?.reply || '';
       }
-
-      const response = await result.response;
-      const text = response.text();
 
       setMessages((prev) => [
         ...prev,
@@ -151,11 +151,18 @@ const AsistenteIAView = () => {
       ]);
     } catch (error) {
       console.error(error);
+      const code = error.response?.data?.code;
+      if (code === 'IA_NOT_CONFIGURED' && !apiKey) {
+        setIsConfiguring(true);
+        return;
+      }
       setMessages((prev) => [
         ...prev,
         {
           role: 'system',
-          content: `Error de conexión: ${error.message}. Si acabas de cambiar la clave, usa el botón de llave para actualizar tu Gemini API Key.`,
+          content:
+            error.response?.data?.message ||
+            `Error de conexión: ${error.message}. Si usas una llave personal, puedes actualizarla con el botón de llave.`,
           time: currentHourStr(),
         },
       ]);
