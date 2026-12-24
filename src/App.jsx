@@ -1,5 +1,5 @@
 import { getImageUrl } from './config/api';
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import Swal from 'sweetalert2';
 import api from './config/api';
@@ -1633,6 +1633,18 @@ const Dashboard = ({ user, onLogout }) => {
     return () => { active = false; };
   }, [esConsejo, esAdmin, selectedFraternidadId]);
 
+  const handleAccessCountsUpdated = useCallback((counts) => {
+    if (!counts) return;
+    if (counts.pendientesTotal !== undefined) {
+      const nextTotal = Number(counts.pendientesTotal) || 0;
+      setSolicitudesPendingCount((prev) => (prev === nextTotal ? prev : nextTotal));
+    }
+    if (counts.pendientesPanel !== undefined) {
+      const nextPanel = Number(counts.pendientesPanel) || 0;
+      setNavBadges((prev) => (prev.Hermanos === nextPanel ? prev : { ...prev, Hermanos: nextPanel }));
+    }
+  }, []);
+
   const getModuleById = (id) => modules.find(m => m.id === id);
 
   const renderNavLink = (mod) => {
@@ -1962,17 +1974,7 @@ const Dashboard = ({ user, onLogout }) => {
             isOpen={isAccessModalOpen}
             onClose={() => setIsAccessModalOpen(false)}
             user={user}
-            onCountsUpdated={(counts) => {
-              if (counts && counts.pendientesTotal !== undefined) {
-                setSolicitudesPendingCount(Number(counts.pendientesTotal) || 0);
-              }
-              if (counts && counts.pendientesPanel !== undefined) {
-                setNavBadges((prev) => ({
-                  ...prev,
-                  Hermanos: Number(counts.pendientesPanel) || 0,
-                }));
-              }
-            }}
+            onCountsUpdated={handleAccessCountsUpdated}
           />
         )}
 

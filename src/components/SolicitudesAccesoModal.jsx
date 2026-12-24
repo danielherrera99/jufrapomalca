@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Swal from 'sweetalert2';
 import {
   AlertTriangle,
@@ -149,6 +149,11 @@ export default function SolicitudesAccesoModal({ isOpen, onClose, user, onCounts
   const [activeSearch, setActiveSearch] = useState('');
   const [auditArea, setAuditArea] = useState('todas');
   const [roleSelections, setRoleSelections] = useState({});
+  const onCountsUpdatedRef = useRef(onCountsUpdated);
+
+  useEffect(() => {
+    onCountsUpdatedRef.current = onCountsUpdated;
+  }, [onCountsUpdated]);
 
   const currentUserId = String(user?.id || user?._id || '');
   const esSuperAdmin =
@@ -176,8 +181,8 @@ export default function SolicitudesAccesoModal({ isOpen, onClose, user, onCounts
           }
           return next;
         });
-        if (onCountsUpdated && res.data.counts) {
-          onCountsUpdated(res.data.counts);
+        if (onCountsUpdatedRef.current && res.data.counts) {
+          onCountsUpdatedRef.current(res.data.counts);
         }
       }
     } catch (err) {
@@ -191,7 +196,7 @@ export default function SolicitudesAccesoModal({ isOpen, onClose, user, onCounts
     } finally {
       setLoading(false);
     }
-  }, [isOpen, onCountsUpdated, selectedFraternidadId]);
+  }, [isOpen, selectedFraternidadId]);
 
   const fetchAuditoria = useCallback(async () => {
     if (!isOpen) return;
@@ -213,9 +218,14 @@ export default function SolicitudesAccesoModal({ isOpen, onClose, user, onCounts
   useEffect(() => {
     if (isOpen) {
       fetchResumen();
+    }
+  }, [isOpen, fetchResumen]);
+
+  useEffect(() => {
+    if (isOpen) {
       fetchAuditoria();
     }
-  }, [isOpen, fetchResumen, fetchAuditoria]);
+  }, [isOpen, fetchAuditoria]);
 
   const allPendingItems = useMemo(() => {
     const merged = [...pendientesPanel, ...pendientesWeb].sort(
