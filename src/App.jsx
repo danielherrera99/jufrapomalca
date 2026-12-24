@@ -1605,8 +1605,10 @@ const Dashboard = ({ user, onLogout }) => {
     const loadNavBadges = async () => {
       try {
         const requests = [api.get('/mensajes/conversaciones')];
-        if (esConsejo) requests.push(api.get('/hermanos?pendientes=true'));
-        if (esAdmin) requests.push(api.get('/accesos/resumen'));
+        if (esConsejo) {
+          requests.push(api.get('/hermanos?pendientes=true'));
+          requests.push(api.get('/accesos/resumen'));
+        }
         const [chatRes, hermRes, accRes] = await Promise.allSettled(requests);
         if (!active) return;
 
@@ -1620,7 +1622,7 @@ const Dashboard = ({ user, onLogout }) => {
           pendingHerm = Number(hermRes.value?.data?.count ?? hermRes.value?.data?.hermanos?.length ?? 0) || 0;
         }
 
-        if (esAdmin && accRes?.status === 'fulfilled' && accRes.value?.data?.counts) {
+        if (esConsejo && accRes?.status === 'fulfilled' && accRes.value?.data?.counts) {
           setSolicitudesPendingCount(Number(accRes.value.data.counts.pendientesTotal) || 0);
         }
 
@@ -1631,7 +1633,7 @@ const Dashboard = ({ user, onLogout }) => {
     };
     loadNavBadges();
     return () => { active = false; };
-  }, [esConsejo, esAdmin, selectedFraternidadId]);
+  }, [esConsejo, selectedFraternidadId]);
 
   const handleAccessCountsUpdated = useCallback((counts) => {
     if (!counts) return;
@@ -1877,12 +1879,12 @@ const Dashboard = ({ user, onLogout }) => {
             
             <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexShrink: 0, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
               <FraternidadSelector user={user} isSidebar={false} />
-              {esAdmin && (
+              {esConsejo && (
                 <button
                   type="button"
                   onClick={() => setIsAccessModalOpen(true)}
                   className="header-solicitudes-btn"
-                  title="Aprobación de Cuentas, Accesos y Auditoría"
+                  title={esSuperAdmin ? 'Aprobación de Cuentas, Accesos y Auditoría' : 'Aprobación de Cuentas y Solicitudes'}
                 >
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
@@ -1969,7 +1971,7 @@ const Dashboard = ({ user, onLogout }) => {
         </Routes>
         </div>
 
-        {esAdmin && (
+        {esConsejo && (
           <SolicitudesAccesoModal
             isOpen={isAccessModalOpen}
             onClose={() => setIsAccessModalOpen(false)}

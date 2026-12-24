@@ -156,9 +156,12 @@ export default function SolicitudesAccesoModal({ isOpen, onClose, user, onCounts
   }, [onCountsUpdated]);
 
   const currentUserId = String(user?.id || user?._id || '');
+  const callerRole = String(user?.rol || '').toLowerCase().trim();
   const esSuperAdmin =
-    ['superadmin', 'admin_nacional'].includes(String(user?.rol || '').toLowerCase()) ||
+    ['superadmin', 'admin_nacional'].includes(callerRole) ||
     Boolean(user?.isSuperAdmin);
+  const canAssignAdminRole = esSuperAdmin || callerRole === 'admin';
+  const showAuditoria = esSuperAdmin;
 
   const fetchResumen = useCallback(async () => {
     if (!isOpen) return;
@@ -199,7 +202,7 @@ export default function SolicitudesAccesoModal({ isOpen, onClose, user, onCounts
   }, [isOpen, selectedFraternidadId]);
 
   const fetchAuditoria = useCallback(async () => {
-    if (!isOpen) return;
+    if (!isOpen || !showAuditoria) return;
     setAuditLoading(true);
     try {
       const res = await api.get('/accesos/auditoria', {
@@ -213,7 +216,7 @@ export default function SolicitudesAccesoModal({ isOpen, onClose, user, onCounts
     } finally {
       setAuditLoading(false);
     }
-  }, [isOpen, auditArea, selectedFraternidadId]);
+  }, [isOpen, showAuditoria, auditArea, selectedFraternidadId]);
 
   useEffect(() => {
     if (isOpen) {
@@ -222,10 +225,16 @@ export default function SolicitudesAccesoModal({ isOpen, onClose, user, onCounts
   }, [isOpen, fetchResumen]);
 
   useEffect(() => {
-    if (isOpen) {
+    if (!showAuditoria && activeTab === 'auditoria') {
+      setActiveTab('pendientes');
+    }
+  }, [showAuditoria, activeTab]);
+
+  useEffect(() => {
+    if (isOpen && showAuditoria) {
       fetchAuditoria();
     }
-  }, [isOpen, fetchAuditoria]);
+  }, [isOpen, showAuditoria, fetchAuditoria]);
 
   const allPendingItems = useMemo(() => {
     const merged = [...pendientesPanel, ...pendientesWeb].sort(
@@ -467,7 +476,9 @@ export default function SolicitudesAccesoModal({ isOpen, onClose, user, onCounts
             <div>
               <h2 className="access-modal-title">Aprobación de Cuentas y Accesos</h2>
               <p className="access-modal-subtitle">
-                Control exclusivo del Administrador · {currentFratLabel} · Solicitudes del equipo y web pública
+                {showAuditoria
+                  ? `Control Nacional y Auditoría · ${currentFratLabel} · Solicitudes del equipo y web pública`
+                  : `Gestión de Consejo y Administración · ${currentFratLabel} · Solicitudes y cuentas de tu fraternidad`}
               </p>
             </div>
           </div>
@@ -483,7 +494,10 @@ export default function SolicitudesAccesoModal({ isOpen, onClose, user, onCounts
 
         {/* Segmented Tabs */}
         <div className="access-modal-tabs-wrap">
-          <div className="access-modal-tabs">
+          <div
+            className="access-modal-tabs"
+            style={{ gridTemplateColumns: showAuditoria ? 'repeat(3, 1fr)' : 'repeat(2, 1fr)' }}
+          >
             <button
               type="button"
               className={`access-modal-tab ${activeTab === 'pendientes' ? 'is-active' : ''}`}
@@ -505,14 +519,16 @@ export default function SolicitudesAccesoModal({ isOpen, onClose, user, onCounts
               <span>Activos ({activos.length})</span>
             </button>
 
-            <button
-              type="button"
-              className={`access-modal-tab ${activeTab === 'auditoria' ? 'is-active' : ''}`}
-              onClick={() => setActiveTab('auditoria')}
-            >
-              <ShieldCheck size={15} className="tab-icon-blue" />
-              <span>Auditoría</span>
-            </button>
+            {showAuditoria && (
+              <button
+                type="button"
+                className={`access-modal-tab ${activeTab === 'auditoria' ? 'is-active' : ''}`}
+                onClick={() => setActiveTab('auditoria')}
+              >
+                <ShieldCheck size={15} className="tab-icon-blue" />
+                <span>Auditoría</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -655,7 +671,7 @@ export default function SolicitudesAccesoModal({ isOpen, onClose, user, onCounts
                                 >
                                   <option value="miembro">Hermano (Miembro)</option>
                                   <option value="consejo">Animador / Comisión</option>
-                                  <option value="admin">Administrador</option>
+                                  {canAssignAdminRole && <option value="admin">Administrador</option>}
                                 </select>
                               </div>
 
@@ -760,7 +776,8 @@ export default function SolicitudesAccesoModal({ isOpen, onClose, user, onCounts
                     const isBusy = busyId === item.id;
                     const roleKey = normalizeRoleKey(item.rol);
                     const isTargetSuper = ['superadmin', 'admin_nacional'].includes(roleKey);
-                    const roleLocked = isSelf || isBusy || (isTargetSuper && !esSuperAdmin);
+                    const isTargetAdminProtected = !canAssignAdminRole && roleKey === 'admin';
+                    const roleLocked = isSelf || isBusy || (isTargetSuper && !esSuperAdmin) || isTargetAdminProtected;
                     const etapaTexto =
                       ETAPA_LABELS[item.padronEtapa || item.etapaFormacion] || 'Aspirante';
 
@@ -812,13 +829,17 @@ export default function SolicitudesAccesoModal({ isOpen, onClose, user, onCounts
                                 ? 'No puedes modificar tu propio rol'
                                 : isTargetSuper && !esSuperAdmin
                                   ? 'Cuenta nacional protegida'
-                                  : 'Cambiar rol en vivo'
+                                  : isTargetAdminProtected
+                                    ? 'Solo un Administrador puede editar cuentas de Administrador'
+                                    : 'Cambiar rol en vivo'
                             }
                             className={`access-live-role-select ${getRoleSelectClass(roleKey)}`}
                           >
                             <option value="miembro">Hermano (Miembro)</option>
                             <option value="consejo">Animador / Comisión</option>
-                            <option value="admin">Administrador</option>
+                            {(canAssignAdminRole || roleKey === 'admin') && (
+                              <option value="admin">Administrador</option>
+                            )}
                             {(isTargetSuper || esSuperAdmin) && (
                               <option value={isTargetSuper ? roleKey : 'superadmin'}>
                                 Admin. Nacional
@@ -828,7 +849,7 @@ export default function SolicitudesAccesoModal({ isOpen, onClose, user, onCounts
 
                           <button
                             type="button"
-                            disabled={isSelf || isBusy || (isTargetSuper && !esSuperAdmin)}
+                            disabled={isSelf || isBusy || (isTargetSuper && !esSuperAdmin) || isTargetAdminProtected}
                             onClick={() => handleRejectOrRevokePanel(item, true)}
                             className="access-icon-trash-btn"
                             title={
@@ -848,7 +869,7 @@ export default function SolicitudesAccesoModal({ isOpen, onClose, user, onCounts
             </div>
           )}
 
-          {activeTab === 'auditoria' && (
+          {showAuditoria && activeTab === 'auditoria' && (
             <div>
               <div className="access-audit-toolbar-header">
                 <Shield size={16} color="#C2410C" />
@@ -965,7 +986,7 @@ export default function SolicitudesAccesoModal({ isOpen, onClose, user, onCounts
             {activeTab === 'pendientes' && (
               <span className="access-footer-dot">· Pendientes: {totalPendingCount}</span>
             )}
-            {activeTab === 'auditoria' && (
+            {showAuditoria && activeTab === 'auditoria' && (
               <span className="access-footer-dot">· Registros mostrados: {auditLogs.length}</span>
             )}
           </div>
