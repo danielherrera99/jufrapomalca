@@ -1452,90 +1452,6 @@ const LandingView = () => {
           socialPosts={socialPosts}
         />
 
-        {/* Próximos Eventos Section */}
-        <section id="eventos" className="events-section">
-          <div className="events-section-header">
-            <span className="events-section-eyebrow">Agenda</span>
-            <h2 className="events-section-title">Próximos Encuentros</h2>
-            <p className="events-section-subtitle">
-              Espacios de alegría, formación y fe para toda la juventud.
-            </p>
-          </div>
-          <div className="events-agenda-grid">
-            {eventos.length > 0 ? (
-              eventos.map(event => {
-                const { day, month } = formatDate(event.fecha);
-                return (
-                  <div key={event._id} className="event-agenda-card">
-                    <div className="event-agenda-date">
-                      <span className="event-agenda-day">{day}</span>
-                      <span className="event-agenda-month">{month}</span>
-                    </div>
-                    <div className="event-agenda-body">
-                      <span className="event-agenda-type">{event.tipo || 'Encuentro'}</span>
-                      <h4 className="event-agenda-title" title={event.titulo}>{event.titulo}</h4>
-                      <p className="event-agenda-location">
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
-                          <circle cx="12" cy="10" r="3"/>
-                        </svg>
-                        <span>{event.lugar || 'Fraternidad Pomalca'}</span>
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedEvento(event)}
-                      className="event-agenda-btn"
-                    >
-                      Ver detalles
-                    </button>
-                  </div>
-                );
-              })
-            ) : (
-              <div className="events-agenda-empty">
-                <p style={{ color: '#6b5e54', fontSize: '1.05rem', margin: 0 }}>
-                  Pronto anunciaremos nuestras próximas actividades.
-                </p>
-                <p style={{ fontSize: '0.88rem', color: '#c2410c', marginTop: '0.45rem', marginBottom: 0, fontWeight: 700 }}>
-                  ¡Mantente conectado!
-                </p>
-              </div>
-            )}
-          </div>
-        </section>
-
-        {/* Sección Ubicación / Mapa */}
-        <section id="ubicacion" className="ubicacion-section">
-          <h2 className="ubicacion-title">Encuéntranos</h2>
-          <p className="ubicacion-subtitle">
-            Te esperamos en nuestra fraternidad en Pomalca. ¡Ven a compartir con nosotros!
-          </p>
-          <div className="map-container">
-            <iframe
-              title="Mapa de ubicación JUFRA Pomalca"
-              src={`https://www.google.com/maps?q=${encodeURIComponent(config.mapQuery || 'Parroquia María del Perpetuo Socorro, Pomalca')}&t=&z=16&ie=UTF8&iwloc=&output=embed`}
-              width="100%"
-              height="420"
-              style={{ border: 0, display: 'block' }}
-              allowFullScreen=""
-              loading="lazy"
-              referrerPolicy="no-referrer-when-downgrade"
-            ></iframe>
-          </div>
-          <div style={{ marginTop: '1.85rem' }}>
-            <a
-              href={`https://www.google.com/maps/search/${encodeURIComponent(config.mapQuery || 'Parroquia María del Perpetuo Socorro, Pomalca')}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="ubicacion-btn-maps"
-            >
-              <MapPin size={15} strokeWidth={2.2} color="#8b4513" />
-              <span>Abrir en Google Maps</span>
-            </a>
-          </div>
-        </section>
-
         {/* Sección JUFRA en el Perú (Mapa & Directorio Nacional) */}
         <section id="nacional" className="jufra-peru-section">
           <div className="nacional-dark-header">
@@ -1810,7 +1726,90 @@ const LandingView = () => {
           </div>
         </section>
 
-        
+        {/* Próximos Eventos Section */}
+        <section id="eventos" className="events-section">
+          <div className="events-section-header">
+            <span className="events-section-eyebrow">Agenda</span>
+            <h2 className="events-section-title">Próximos Encuentros</h2>
+            <p className="events-section-subtitle">
+              Espacios de alegría, formación y fe para toda la juventud.
+            </p>
+          </div>
+          <div className="events-agenda-grid">
+            {eventos.length > 0 ? (
+              eventos.map(event => {
+                const { day, month } = formatDate(event.fecha);
+                return (
+                  <div key={event._id} className="event-agenda-card">
+                    <div className="event-agenda-date">
+                      <span className="event-agenda-day">{day}</span>
+                      <span className="event-agenda-month">{month}</span>
+                    </div>
+                    <div className="event-agenda-body">
+                      <span className="event-agenda-type">{event.tipo || 'Encuentro'}</span>
+                      <h4 className="event-agenda-title" title={event.titulo}>{event.titulo}</h4>
+                      <p className="event-agenda-location">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
+                          <circle cx="12" cy="10" r="3"/>
+                        </svg>
+                        <span>{event.lugar || 'Fraternidad Pomalca'}</span>
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedEvento(event)}
+                      className="event-agenda-btn"
+                    >
+                      Ver detalles
+                    </button>
+                  </div>
+                );
+              })
+            ) : (
+              <div className="events-agenda-empty">
+                <p style={{ color: '#6b5e54', fontSize: '1.05rem', margin: 0 }}>
+                  Pronto anunciaremos nuestras próximas actividades.
+                </p>
+                <p style={{ fontSize: '0.88rem', color: '#c2410c', marginTop: '0.45rem', marginBottom: 0, fontWeight: 700 }}>
+                  ¡Mantente conectado!
+                </p>
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* Sección Ubicación / Mapa */}
+        <section id="ubicacion" className="ubicacion-section">
+          <h2 className="ubicacion-title">Encuéntranos</h2>
+          <p className="ubicacion-subtitle">
+            Te esperamos en nuestra fraternidad en Pomalca. ¡Ven a compartir con nosotros!
+          </p>
+          <div className="map-container">
+            <iframe
+              title="Mapa de ubicación JUFRA Pomalca"
+              src={`https://www.google.com/maps?q=${encodeURIComponent(config.mapQuery || 'Parroquia María del Perpetuo Socorro, Pomalca')}&t=&z=16&ie=UTF8&iwloc=&output=embed`}
+              width="100%"
+              height="420"
+              style={{ border: 0, display: 'block' }}
+              allowFullScreen=""
+              loading="lazy"
+              referrerPolicy="no-referrer-when-downgrade"
+            ></iframe>
+          </div>
+          <div style={{ marginTop: '1.85rem' }}>
+            <a
+              href={`https://www.google.com/maps/search/${encodeURIComponent(config.mapQuery || 'Parroquia María del Perpetuo Socorro, Pomalca')}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="ubicacion-btn-maps"
+            >
+              <MapPin size={15} strokeWidth={2.2} color="#8b4513" />
+              <span>Abrir en Google Maps</span>
+            </a>
+          </div>
+        </section>
+
         {/* Familia Franciscana Section */}
         <FamiliaFranciscanaPublicSection config={config} />
 
