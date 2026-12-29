@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-export const INACTIVITY_TIMEOUT_MS = 4 * 60 * 60 * 1000; // 4 horas sin actividad
+export const INACTIVITY_TIMEOUT_MS = 15 * 60 * 1000; // 15 minutos sin actividad
 export const LAST_ACTIVITY_KEY = 'lastActivityAt';
 
 export const clearAuthSession = () => {

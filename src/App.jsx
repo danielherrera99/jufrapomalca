@@ -2051,7 +2051,7 @@ function App() {
     setUser(null);
   }, []);
 
-  // Cerrar sesión automáticamente tras 4 horas de inactividad (persistente entre pestañas y recargas)
+  // Cerrar sesión automáticamente tras 15 minutos de inactividad (persistente entre pestañas y recargas)
   useEffect(() => {
     if (!user) return undefined;
 
