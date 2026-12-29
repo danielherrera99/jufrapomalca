@@ -1,4 +1,4 @@
-import { getImageUrl } from './config/api';
+import { getImageUrl, LAST_ACTIVITY_KEY, clearAuthSession, isSessionInactiveExpired } from './config/api';
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import Swal from 'sweetalert2';
@@ -359,6 +359,7 @@ const Login = ({ onLogin }) => {
       if (data && data.usuario && data.token) {
         localStorage.setItem('token', data.token);
         localStorage.setItem('user', JSON.stringify(data.usuario));
+        localStorage.setItem(LAST_ACTIVITY_KEY, String(Date.now()));
         if (data.usuario.fraternidadId) {
           localStorage.setItem('selected_fraternidad_id', data.usuario.fraternidadId);
         }
@@ -2032,20 +2033,83 @@ import FloatingChat from './components/FloatingChat';
 function App() {
   const [user, setUser] = useState(() => {
     try {
+      if (localStorage.getItem('token') && isSessionInactiveExpired()) {
+        clearAuthSession();
+        return null;
+      }
       const saved = localStorage.getItem('user');
       return saved ? JSON.parse(saved) : null;
     } catch(e) {
       console.error("Error al cargar sesión:", e);
-      localStorage.removeItem('user');
+      clearAuthSession();
       return null;
     }
   });
 
-  const handleLogout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
+  const handleLogout = useCallback(() => {
+    clearAuthSession();
     setUser(null);
-  };
+  }, []);
+
+  // Cerrar sesión automáticamente tras 4 horas de inactividad (persistente entre pestañas y recargas)
+  useEffect(() => {
+    if (!user) return undefined;
+
+    if (!localStorage.getItem(LAST_ACTIVITY_KEY)) {
+      localStorage.setItem(LAST_ACTIVITY_KEY, String(Date.now()));
+    }
+
+    let lastWriteAt = 0;
+
+    const checkInactivity = () => {
+      if (!localStorage.getItem('token') || isSessionInactiveExpired()) {
+        handleLogout();
+        return true;
+      }
+      return false;
+    };
+
+    const recordActivity = (force = false) => {
+      if (checkInactivity()) return;
+      const now = Date.now();
+      if (!force && now - lastWriteAt < 15000) return;
+      lastWriteAt = now;
+      localStorage.setItem(LAST_ACTIVITY_KEY, String(now));
+    };
+
+    if (checkInactivity()) return undefined;
+
+    const handleImmediateEvent = () => recordActivity(true);
+    const handleThrottledEvent = () => recordActivity(false);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        checkInactivity();
+      }
+    };
+    const handleStorage = (e) => {
+      if (e.key === 'token' && !e.newValue) {
+        setUser(null);
+      }
+    };
+
+    const immediateEvents = ['mousedown', 'keydown', 'touchstart', 'click'];
+    const throttledEvents = ['mousemove', 'scroll'];
+
+    immediateEvents.forEach((ev) => window.addEventListener(ev, handleImmediateEvent, { passive: true }));
+    throttledEvents.forEach((ev) => window.addEventListener(ev, handleThrottledEvent, { passive: true }));
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('storage', handleStorage);
+
+    const intervalId = setInterval(checkInactivity, 30 * 1000);
+
+    return () => {
+      immediateEvents.forEach((ev) => window.removeEventListener(ev, handleImmediateEvent));
+      throttledEvents.forEach((ev) => window.removeEventListener(ev, handleThrottledEvent));
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('storage', handleStorage);
+      clearInterval(intervalId);
+    };
+  }, [user, handleLogout]);
 
   return (
     <BrowserRouter>
