@@ -1726,6 +1726,9 @@ const LandingView = () => {
           </div>
         </section>
 
+        {/* Familia Franciscana Section */}
+        <FamiliaFranciscanaPublicSection config={config} />
+
         {/* Próximos Eventos Section */}
         <section id="eventos" className="events-section">
           <div className="events-section-header">
@@ -1810,10 +1813,6 @@ const LandingView = () => {
           </div>
         </section>
 
-        {/* Familia Franciscana Section */}
-        <FamiliaFranciscanaPublicSection config={config} />
-
-        
         {/* Sección Encuéntranos · Contacto (Imágenes 2 y 3) */}
         <section id="contacto" className="modern-contacto-section">
           <div className="modern-contacto-container">
