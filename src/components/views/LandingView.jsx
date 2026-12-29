@@ -2074,7 +2074,7 @@ const LandingView = () => {
                   🔒 Acceso interno
                 </Link>
                 <a
-                  href={config.appApkUrl || "https://expo.dev/artifacts/eas/bQTvc5GzYECx-h_1a35aXslI5iIfQC5SouF-vnir4-Q.apk"}
+                  href={config.appApkUrl || "https://github.com/danielherrera99/jufra-mobile/releases/latest/download/Jufra-Pomalca.apk"}
                   target="_blank"
                   rel="noopener noreferrer"
                   download="Jufra-Pomalca.apk"
