@@ -1438,18 +1438,18 @@ const LandingView = () => {
           </div>
         </section>
 
-        {/* Sección Redes Sociales */}
-        <RedesPublicSection
-          activeSocialTab={activeSocialTab}
-          setActiveSocialTab={setActiveSocialTab}
-          socialPosts={socialPosts}
-        />
-
         {/* Sección Galería Interactiva */}
         <GaleriaPublicSection
           galleryItems={galleryItems}
           activeCategory={activeCategory}
           onSelectCategory={setActiveCategory}
+        />
+
+        {/* Sección Redes Sociales */}
+        <RedesPublicSection
+          activeSocialTab={activeSocialTab}
+          setActiveSocialTab={setActiveSocialTab}
+          socialPosts={socialPosts}
         />
 
         {/* Próximos Eventos Section */}
