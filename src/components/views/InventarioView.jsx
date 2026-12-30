@@ -188,6 +188,7 @@ const InventarioView = ({ ActivityIndicator }) => {
   const [hermanos, setHermanos] = useState([]);
   const [historial, setHistorial] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [exporting, setExporting] = useState(false);
   const [loadingHistorial, setLoadingHistorial] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -511,6 +512,32 @@ const InventarioView = ({ ActivityIndicator }) => {
     window.open(url, '_blank');
   };
 
+  const handleExportExcel = async () => {
+    try {
+      setExporting(true);
+      const response = await api.get('/inventario/exportar/excel', {
+        responseType: 'blob',
+      });
+      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `Inventario_JUFRA_${new Date().toISOString().split('T')[0]}.xlsx`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (error) {
+      Swal.fire({
+        icon: 'error',
+        title: 'Error al exportar',
+        text: error.response?.data?.message || error.message,
+        confirmButtonColor: '#c2410c',
+      });
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const historialBadgeCount = stats.totalPrestamos ?? historial.length;
 
   return (
@@ -542,26 +569,51 @@ const InventarioView = ({ ActivityIndicator }) => {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => handleOpenArticuloModal(null)}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-            padding: '10px 18px',
-            borderRadius: '10px',
-            border: 'none',
-            backgroundColor: '#c2410c',
-            color: '#ffffff',
-            fontSize: '0.84rem',
-            fontWeight: 600,
-            cursor: 'pointer',
-          }}
-        >
-          <span>+</span>
-          <span>Registrar artículo</span>
-        </button>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}>
+          <button
+            type="button"
+            onClick={handleExportExcel}
+            disabled={exporting}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '10px 16px',
+              borderRadius: '10px',
+              border: '1px solid #d6d3d1',
+              backgroundColor: '#ffffff',
+              color: '#15803d',
+              fontSize: '0.84rem',
+              fontWeight: 600,
+              cursor: exporting ? 'wait' : 'pointer',
+              opacity: exporting ? 0.7 : 1,
+            }}
+          >
+            <span>📊</span>
+            <span>{exporting ? 'Exportando...' : 'Exportar Excel'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleOpenArticuloModal(null)}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '10px 18px',
+              borderRadius: '10px',
+              border: 'none',
+              backgroundColor: '#c2410c',
+              color: '#ffffff',
+              fontSize: '0.84rem',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            <span>+</span>
+            <span>Registrar artículo</span>
+          </button>
+        </div>
       </div>
 
       {/* ── 4 TARJETAS KPI ── */}
