@@ -1,10 +1,12 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
+  Bell,
   CheckCircle2,
   MapPin,
   Megaphone,
   QrCode,
 } from 'lucide-react';
+import Swal from 'sweetalert2';
 import { 
   BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, 
   PieChart, Pie, Cell, Legend, AreaChart, Area 
@@ -75,8 +77,9 @@ const DashboardView = ({ user, formatSafeDate, setActiveTab, ActivityIndicator, 
   const isPomalca = (selectedFraternidadId === POMALCA_ID) || 
     (!selectedFraternidadId && user?.fraternidadId === POMALCA_ID) ||
     (activeFraternidad?.nombre && activeFraternidad.nombre.toUpperCase().includes('POMALCA'));
-  const [data, setData] = useState({ hermanos: [], anuncios: [], eventos: [], asistencias: [], peticiones: [], metricas: null });
+  const [data, setData] = useState({ hermanos: [], anuncios: [], eventos: [], asistencias: [], peticiones: [], metricas: null, recordatorios: null });
   const [loading, setLoading] = useState(true);
+  const [sendingReminders, setSendingReminders] = useState(false);
   const [showQRModal, setShowQRModal] = useState(false);
   const [selectedAttIndex, setSelectedAttIndex] = useState(null);
 
@@ -92,14 +95,15 @@ const DashboardView = ({ user, formatSafeDate, setActiveTab, ActivityIndicator, 
   const fetchData = useCallback(async () => {
     setLoading(true);
     try {
-      const [hermanosRes, resumenRes, anunciosRes, eventosRes, asisRes, peticionesRes, metricasRes] = await Promise.all([
+      const [hermanosRes, resumenRes, anunciosRes, eventosRes, asisRes, peticionesRes, metricasRes, recordatoriosRes] = await Promise.all([
         api.get('/hermanos?todos=true'),
         api.get('/historial-hermanos/resumen').catch(() => ({ data: null })),
         api.get('/anuncios'),
         api.get('/eventos?todos=true'),
         api.get('/asistencia'),
         api.get('/peticiones').catch(() => ({ data: { peticiones: [] } })),
-        api.get('/metricas-sociales').catch(() => ({ data: { data: {} } }))
+        api.get('/metricas-sociales').catch(() => ({ data: { data: {} } })),
+        api.get('/recordatorios/hoy').catch(() => ({ data: null }))
       ]);
       setData({
         hermanos: hermanosRes.data.hermanos || [],
@@ -108,7 +112,8 @@ const DashboardView = ({ user, formatSafeDate, setActiveTab, ActivityIndicator, 
         eventos: eventosRes.data.eventos || [],
         asistencias: asisRes.data.asistencias || (Array.isArray(asisRes.data) ? asisRes.data : []),
         peticiones: peticionesRes.data?.peticiones || (Array.isArray(peticionesRes.data) ? peticionesRes.data : []),
-        metricas: metricasRes?.data?.data || {}
+        metricas: metricasRes?.data?.data || {},
+        recordatorios: recordatoriosRes?.data?.success ? recordatoriosRes.data : null
       });
     } catch (error) {
       console.error('Error fetching dashboard data:', error);
@@ -179,7 +184,11 @@ const DashboardView = ({ user, formatSafeDate, setActiveTab, ActivityIndicator, 
     }
 
     const birthdays = [];
-    const todayStr = new Date().toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' });
+    const padToday = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Lima',
+      month: '2-digit',
+      day: '2-digit'
+    }).format(new Date()); // MM-DD
 
     (data.hermanos || []).forEach(h => {
       if (!h) return;
@@ -190,21 +199,18 @@ const DashboardView = ({ user, formatSafeDate, setActiveTab, ActivityIndicator, 
 
       const fNac = h.fechaNacimiento || h.fecha_nacimiento;
       if (fNac) {
-        try {
-          const dNac = new Date(fNac);
-          if (!isNaN(dNac.getTime())) {
-            const bdayStr = dNac.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' });
-            if (bdayStr === todayStr) birthdays.push(h);
-          }
-        } catch {
-          // Ignorar error de fecha de cumpleanos invalida
+        const isoPart = String(fNac).split('T')[0];
+        const parts = isoPart.split('-');
+        if (parts.length === 3 && `${parts[1]}-${parts[2]}` === padToday) {
+          birthdays.push(h);
         }
       }
     });
 
+    const finalBirthdays = data.recordatorios?.cumpleanos || birthdays;
     const distribution = Object.values(stagesMap).filter(s => s.value > 0);
 
-    return { attendance, distribution, birthdays };
+    return { attendance, distribution, birthdays: finalBirthdays };
   }, [data, formatSafeDate]);
 
   if (loading) return <div style={{ textAlign: 'center', padding: '5rem' }}><ActivityIndicator /> Generando resumen del panel...</div>;
@@ -227,6 +233,31 @@ const DashboardView = ({ user, formatSafeDate, setActiveTab, ActivityIndicator, 
       ? selectedAttIndex
       : chartData.attendance.length - 1;
   const activeAttPoint = resolvedAttIndex >= 0 ? chartData.attendance[resolvedAttIndex] : null;
+
+  const handleSendManualReminders = async () => {
+    if (sendingReminders) return;
+    setSendingReminders(true);
+    try {
+      const res = await api.post('/recordatorios/enviar');
+      Swal.fire({
+        icon: 'success',
+        title: 'Recordatorios procesados',
+        text: res.data?.message || 'Notificaciones enviadas a la app móvil.',
+        confirmButtonColor: '#C2410C'
+      });
+    } catch (err) {
+      Swal.fire({
+        icon: 'error',
+        title: 'Error',
+        text: err.response?.data?.message || 'No se pudieron enviar los recordatorios.',
+        confirmButtonColor: '#C2410C'
+      });
+    } finally {
+      setSendingReminders(false);
+    }
+  };
+
+  const proximosEncuentrosRecordatorio = data.recordatorios?.eventos || [];
 
   return (
     <div
@@ -298,18 +329,91 @@ const DashboardView = ({ user, formatSafeDate, setActiveTab, ActivityIndicator, 
         </div>
       </div>
 
-      {/* Alertas Comunitarias (Cumpleaños) */}
+      {/* Alertas Comunitarias (Cumpleaños desde Padrón y Encuentros de hoy/mañana) */}
       {chartData.birthdays.length > 0 && (
-        <div className="glass-card animate-fade" style={{ background: 'linear-gradient(135deg, #FFF1F2, #FFE4E6)', border: '1px solid #FDA4AF', padding: '1rem 1.5rem', marginBottom: '2rem', display: 'flex', alignItems: 'center', gap: '15px' }}>
-          <span style={{ fontSize: '2rem' }}>🎂</span>
-          <div>
-            <h4 style={{ margin: 0, color: '#BE123C' }}>¡Hoy tenemos fiesta en la fraternidad!</h4>
-            <p style={{ margin: 0, fontSize: '0.9rem', color: '#E11D48' }}>
-              Cumpleaños de: {chartData.birthdays.map((h, i) => (
-                <strong key={h._id || h.id || i}>{h.nombre} {h.apellido}{i < chartData.birthdays.length - 1 ? ', ' : ''}</strong>
-              ))}
-            </p>
+        <div className="glass-card animate-fade" style={{ background: 'linear-gradient(135deg, #FFF1F2, #FFE4E6)', border: '1px solid #FDA4AF', padding: '1rem 1.5rem', marginBottom: proximosEncuentrosRecordatorio.length > 0 ? '0.25rem' : '2rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '15px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
+            <span style={{ fontSize: '2rem' }}>🎂</span>
+            <div>
+              <h4 style={{ margin: 0, color: '#BE123C' }}>¡Hoy tenemos fiesta en la fraternidad!</h4>
+              <p style={{ margin: 0, fontSize: '0.9rem', color: '#E11D48' }}>
+                Cumpleaños de: {chartData.birthdays.map((h, i) => (
+                  <strong key={h._id || h.id || i}>{h.nombre} {h.apellido}{i < chartData.birthdays.length - 1 ? ', ' : ''}</strong>
+                ))}
+              </p>
+            </div>
           </div>
+          {esConsejo && (
+            <button
+              type="button"
+              onClick={handleSendManualReminders}
+              disabled={sendingReminders}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '8px 14px',
+                borderRadius: '10px',
+                border: '1px solid #FB7185',
+                background: '#FFFFFF',
+                color: '#BE123C',
+                fontWeight: 700,
+                fontSize: '0.8rem',
+                cursor: sendingReminders ? 'wait' : 'pointer'
+              }}
+            >
+              <Bell size={14} />
+              <span>{sendingReminders ? 'Enviando...' : 'Notificar en App'}</span>
+            </button>
+          )}
+        </div>
+      )}
+
+      {proximosEncuentrosRecordatorio.length > 0 && (
+        <div className="glass-card animate-fade" style={{ background: 'linear-gradient(135deg, #FFFBEB, #FEF3C7)', border: '1px solid #FCD34D', padding: '0.95rem 1.4rem', marginBottom: '1.25rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <span style={{ fontSize: '1.65rem' }}>📅</span>
+            <div>
+              <h4 style={{ margin: 0, color: '#92400E', fontSize: '0.95rem' }}>
+                {proximosEncuentrosRecordatorio.some((e) => e.esHoy)
+                  ? 'Encuentro programado para hoy'
+                  : 'Recordatorio de encuentro para mañana'}
+              </h4>
+              <p style={{ margin: 0, fontSize: '0.84rem', color: '#B45309' }}>
+                {proximosEncuentrosRecordatorio.map((ev, idx) => (
+                  <span key={ev.id || idx}>
+                    <strong>{ev.titulo}</strong>
+                    {ev.hora ? ` (${ev.hora})` : ''}
+                    {ev.lugar ? ` · ${ev.lugar}` : ''}
+                    {idx < proximosEncuentrosRecordatorio.length - 1 ? ' | ' : ''}
+                  </span>
+                ))}
+              </p>
+            </div>
+          </div>
+          {esConsejo && chartData.birthdays.length === 0 && (
+            <button
+              type="button"
+              onClick={handleSendManualReminders}
+              disabled={sendingReminders}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '8px 14px',
+                borderRadius: '10px',
+                border: '1px solid #F59E0B',
+                background: '#FFFFFF',
+                color: '#92400E',
+                fontWeight: 700,
+                fontSize: '0.8rem',
+                cursor: sendingReminders ? 'wait' : 'pointer'
+              }}
+            >
+              <Bell size={14} />
+              <span>{sendingReminders ? 'Enviando...' : 'Recordar por App'}</span>
+            </button>
+          )}
         </div>
       )}
       
