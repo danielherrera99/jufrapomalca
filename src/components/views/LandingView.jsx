@@ -1,7 +1,7 @@
 import { getImageUrl } from '../../config/api';
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Compass, ChevronRight, Sun, HeartHandshake, Globe, ArrowUpRight, MapPin, Search, ExternalLink } from 'lucide-react';
+import { Compass, ChevronRight, Sun, HeartHandshake, Globe, ArrowUpRight, MapPin, Search, ExternalLink, Smartphone, Download, X } from 'lucide-react';
 import api from '../../config/api';
 import { DEPARTAMENTOS_MAPA } from '../../config/mapData';
 import SafeImage from '../SafeImage';
@@ -256,6 +256,8 @@ const LandingView = () => {
   
   // Modal de Interés
   const [isInterestModalOpen, setIsInterestModalOpen] = useState(false);
+  const [isAppModalOpen, setIsAppModalOpen] = useState(false);
+  const [appApkMeta, setAppApkMeta] = useState({ qrDataUrl: '', sizeMb: null });
   const [interestData, setInterestData] = useState({ nombre: '', edad: '', telefono: '', mensaje: '' });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState(false);
@@ -531,6 +533,10 @@ const LandingView = () => {
         if (res.data.success) {
           const fetchedConfig = res.data.data || {};
           setConfig(prev => ({ ...prev, ...fetchedConfig }));
+          setAppApkMeta({
+            qrDataUrl: res.data.appApkQr || '',
+            sizeMb: res.data.appSizeMb || null
+          });
           if (Array.isArray(res.data.heroSlides)) {
             setHeroSlides(res.data.heroSlides);
           }
@@ -2073,16 +2079,15 @@ const LandingView = () => {
                 <Link to="/admin" className="footer-pill-btn footer-pill-admin">
                   🔒 Acceso interno
                 </Link>
-                <a
-                  href={config.appApkUrl || "https://github.com/danielherrera99/jufra-mobile/releases/latest/download/Jufra-Pomalca.apk"}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  download="Jufra-Pomalca.apk"
+                <button
+                  type="button"
+                  onClick={() => setIsAppModalOpen(true)}
                   className="footer-pill-btn footer-pill-app"
                   title={config.appVersion ? `Descargar APK JUFRA Pomalca (${config.appVersion})` : "Descargar APK JUFRA Pomalca"}
                 >
-                  📱 App móvil {config.appVersion && <span style={{ fontSize: '0.72rem', opacity: 0.85, marginLeft: '4px', fontWeight: 600 }}>({config.appVersion})</span>}
-                </a>
+                  <Smartphone size={15} strokeWidth={2.2} />
+                  <span>App móvil {config.appVersion ? `(${config.appVersion})` : ''}</span>
+                </button>
               </div>
             </div>
 
@@ -2387,6 +2392,80 @@ const LandingView = () => {
         onClose={() => setQuickModalSlide(null)}
         onCta={() => setIsInterestModalOpen(true)}
       />
+
+      {/* Modal de Descarga de App Móvil (Android APK + QR) */}
+      {isAppModalOpen && (() => {
+        const apkDownloadUrl = config.appApkUrl || 'https://github.com/danielherrera99/jufra-mobile/releases/latest/download/Jufra-Pomalca.apk';
+        const rawVer = String(config.appVersion || '').trim();
+        const apkVersionText = rawVer ? (rawVer.toLowerCase().startsWith('v') ? rawVer : `v${rawVer}`) : '';
+        const apkQrSrc = appApkMeta.qrDataUrl || `https://api.qrserver.com/v1/create-qr-code/?size=160x160&margin=4&data=${encodeURIComponent(apkDownloadUrl)}`;
+        const metaParts = ['Android'];
+        if (apkVersionText) metaParts.push(apkVersionText);
+        if (appApkMeta.sizeMb) metaParts.push(`~${appApkMeta.sizeMb} MB`);
+        metaParts.push('Descarga directa');
+
+        return (
+          <div className="modal-overlay modal-overlay-blur app-modal-overlay" onClick={() => setIsAppModalOpen(false)}>
+            <div className="app-modal-card modal-elastic" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="app-modal-title">
+              <div className="app-modal-header">
+                <div className="app-modal-brand">
+                  <div className="app-modal-logo-box">
+                    <img src="/logo_jufra.png" alt="Logo JUFRA Pomalca" />
+                  </div>
+                  <div>
+                    <h3 id="app-modal-title" className="app-modal-title">App Móvil JUFRA Pomalca</h3>
+                    <p className="app-modal-meta">{metaParts.join(' · ')}</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="app-modal-close"
+                  onClick={() => setIsAppModalOpen(false)}
+                  aria-label="Cerrar modal"
+                >
+                  <X size={18} strokeWidth={2.2} />
+                </button>
+              </div>
+
+              <div className="app-modal-qr-box">
+                <div className="app-modal-qr-frame">
+                  <img src={apkQrSrc} alt="Código QR descarga APK JUFRA Pomalca" />
+                </div>
+                <div className="app-modal-qr-copy">
+                  <strong>¿Estás en computadora?</strong>
+                  <p>
+                    Escanea este código QR con la cámara de tu Android para iniciar la descarga directa en tu celular.
+                  </p>
+                </div>
+              </div>
+
+              <div className="app-modal-steps">
+                <h4>Cómo instalar en Android (3 pasos):</h4>
+                <ol>
+                  <li>Pulsa <strong>Descargar APK directo</strong> (descarga oficial directa, sin pantallas de espera).</li>
+                  <li>Al abrir el archivo, permite instalar apps desde tu navegador si Android lo solicita.</li>
+                  <li>Instala <strong>Jufra-Pomalca.apk</strong> e ingresa con tu cuenta fraterna.</li>
+                </ol>
+              </div>
+
+              <a
+                href={apkDownloadUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                download="Jufra-Pomalca.apk"
+                className="app-modal-download-btn"
+              >
+                <Download size={18} strokeWidth={2.3} />
+                <span>Descargar APK directo{apkVersionText ? ` (${apkVersionText})` : ''}</span>
+              </a>
+
+              <p className="app-modal-ios-note">
+                ¿Usas iPhone? Abre este portal en Safari y toca <strong>Compartir → Agregar a pantalla de inicio</strong>.
+              </p>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };
